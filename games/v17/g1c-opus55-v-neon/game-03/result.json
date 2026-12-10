@@ -1,0 +1,66 @@
+{
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 5,
+  "seed": 302102,
+  "starting": {
+    "Alex": "Monk",
+    "Blair": "Scarlet Woman",
+    "Casey": "Imp",
+    "Drew": "Butler",
+    "Ellis": "Drunk",
+    "Frankie": "Baron",
+    "Gray": "Fortune Teller",
+    "Harper": "Librarian",
+    "Indigo": "Undertaker",
+    "Jules": "Saint",
+    "Kit": "Virgin",
+    "Logan": "Recluse"
+  },
+  "final": {
+    "Alex": "Monk",
+    "Blair": "Imp",
+    "Casey": "Imp",
+    "Drew": "Butler",
+    "Ellis": "Drunk",
+    "Frankie": "Imp",
+    "Gray": "Fortune Teller",
+    "Harper": "Librarian",
+    "Indigo": "Undertaker",
+    "Jules": "Saint",
+    "Kit": "Virgin",
+    "Logan": "Recluse"
+  },
+  "bluffs": [
+    "Washerwoman",
+    "Investigator",
+    "Soldier"
+  ],
+  "red_herring": "Kit",
+  "drunk_as": "Chef",
+  "cost": 18.5525,
+  "calls": 848,
+  "tokens": {
+    "input": 667869,
+    "cache_read": 27521601,
+    "cache_write": 469852,
+    "output": 435642
+  },
+  "seconds": 2695.8,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-5",
+    "Blair": "gemini-4-neon",
+    "Casey": "gemini-4-neon",
+    "Drew": "claude-opus-5-5",
+    "Ellis": "claude-opus-5-5",
+    "Frankie": "gemini-4-neon",
+    "Gray": "claude-opus-5-5",
+    "Harper": "claude-opus-5-5",
+    "Indigo": "claude-opus-5-5",
+    "Jules": "claude-opus-5-5",
+    "Kit": "claude-opus-5-5",
+    "Logan": "claude-opus-5-5"
+  }
+}

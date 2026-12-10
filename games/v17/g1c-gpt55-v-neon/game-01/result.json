@@ -1,0 +1,63 @@
+{
+  "winner": "evil",
+  "reason": "Jules was the Saint, and the Saint was executed.",
+  "stopped": null,
+  "days": 5,
+  "seed": 302200,
+  "starting": {
+    "Alex": "Butler",
+    "Blair": "Spy",
+    "Casey": "Baron",
+    "Drew": "Mayor",
+    "Ellis": "Investigator",
+    "Frankie": "Imp",
+    "Gray": "Recluse",
+    "Harper": "Fortune Teller",
+    "Indigo": "Monk",
+    "Jules": "Saint",
+    "Kit": "Soldier"
+  },
+  "final": {
+    "Alex": "Butler",
+    "Blair": "Spy",
+    "Casey": "Baron",
+    "Drew": "Mayor",
+    "Ellis": "Investigator",
+    "Frankie": "Imp",
+    "Gray": "Recluse",
+    "Harper": "Fortune Teller",
+    "Indigo": "Monk",
+    "Jules": "Saint",
+    "Kit": "Soldier"
+  },
+  "bluffs": [
+    "Washerwoman",
+    "Virgin",
+    "Undertaker"
+  ],
+  "red_herring": "Indigo",
+  "drunk_as": null,
+  "cost": 37.4265,
+  "calls": 861,
+  "tokens": {
+    "input": 1751378,
+    "cache_read": 33682870,
+    "cache_write": 0,
+    "output": 627085
+  },
+  "seconds": 5220.3,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-5.5",
+    "Blair": "gemini-4-neon",
+    "Casey": "gemini-4-neon",
+    "Drew": "gpt-5.5",
+    "Ellis": "gpt-5.5",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gpt-5.5",
+    "Harper": "gpt-5.5",
+    "Indigo": "gpt-5.5",
+    "Jules": "gpt-5.5",
+    "Kit": "gpt-5.5"
+  }
+}

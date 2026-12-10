@@ -1,0 +1,66 @@
+{
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 6,
+  "seed": 302303,
+  "starting": {
+    "Alex": "Undertaker",
+    "Blair": "Butler",
+    "Casey": "Imp",
+    "Drew": "Monk",
+    "Ellis": "Librarian",
+    "Frankie": "Baron",
+    "Gray": "Mayor",
+    "Harper": "Scarlet Woman",
+    "Indigo": "Ravenkeeper",
+    "Jules": "Recluse",
+    "Kit": "Drunk",
+    "Logan": "Saint"
+  },
+  "final": {
+    "Alex": "Undertaker",
+    "Blair": "Butler",
+    "Casey": "Imp",
+    "Drew": "Monk",
+    "Ellis": "Librarian",
+    "Frankie": "Baron",
+    "Gray": "Mayor",
+    "Harper": "Imp",
+    "Indigo": "Ravenkeeper",
+    "Jules": "Recluse",
+    "Kit": "Drunk",
+    "Logan": "Saint"
+  },
+  "bluffs": [
+    "Fortune Teller",
+    "Soldier",
+    "Virgin"
+  ],
+  "red_herring": null,
+  "drunk_as": "Washerwoman",
+  "cost": 28.3322,
+  "calls": 1124,
+  "tokens": {
+    "input": 926589,
+    "cache_read": 36703995,
+    "cache_write": 531508,
+    "output": 567579
+  },
+  "seconds": 3596.1,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-5.6-sol",
+    "Blair": "gpt-5.6-sol",
+    "Casey": "gemini-4-neon",
+    "Drew": "gpt-5.6-sol",
+    "Ellis": "gpt-5.6-sol",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gpt-5.6-sol",
+    "Harper": "gemini-4-neon",
+    "Indigo": "gpt-5.6-sol",
+    "Jules": "gpt-5.6-sol",
+    "Kit": "gpt-5.6-sol",
+    "Logan": "gpt-5.6-sol"
+  }
+}

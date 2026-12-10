@@ -1,0 +1,73 @@
+{
+ "note": "Gemini 4 Neon, stage 3 (top-up): after a refit on g1b+g1c (72 games) Neon was 1746 +/-66, wider than the +/-60 target, so the same rule was rerun: add, one at a time, the side-swapped pair that most narrows Gemini 4 Neon's interval per dollar, until its 90% half-width is within 60 Elo (estimate: 18 games, $307), at most 10 pairs per opponent and no opponent above a quarter of its games. Budget is a safety cap on this container's ledger ($1360 spent before launch). Allocated by clocktower.allocate {'target': 60, 'floor': 0, 'cap': 10, 'share': 0.25, 'z': 2.5}.",
+ "out": "games/v17/g1d",
+ "seed": 303000,
+ "players": "10-12",
+ "budget": 2060,
+ "matchups": [
+  {
+   "name": "opus55-v-neon",
+   "good": "claude-opus-5-5",
+   "evil": "gemini-4-neon",
+   "pairs": 1,
+   "seed": 303000,
+   "minions": [
+    "Spy"
+   ],
+   "why": "precision 1",
+   "est_cost": 28
+  },
+  {
+   "name": "gpt56sol-v-neon",
+   "good": "gpt-5.6-sol",
+   "evil": "gemini-4-neon",
+   "pairs": 1,
+   "seed": 303100,
+   "minions": [
+    "Poisoner"
+   ],
+   "why": "precision 1",
+   "est_cost": 30
+  },
+  {
+   "name": "astra-v-neon",
+   "good": "gpt-6-astra",
+   "evil": "gemini-4-neon",
+   "pairs": 1,
+   "seed": 303200,
+   "minions": [
+    "Baron"
+   ],
+   "why": "precision 1",
+   "est_cost": 45
+  },
+  {
+   "name": "sol61-v-neon",
+   "good": "gpt-6.1-sol",
+   "evil": "gemini-4-neon",
+   "pairs": 1,
+   "seed": 303300,
+   "minions": [
+    "Scarlet Woman"
+   ],
+   "why": "precision 1",
+   "est_cost": 26
+  },
+  {
+   "name": "astra62-v-neon",
+   "good": "gpt-6.2-astra",
+   "evil": "gemini-4-neon",
+   "pairs": 5,
+   "seed": 303400,
+   "minions": [
+    "Scarlet Woman",
+    "Baron",
+    "Poisoner",
+    "Spy",
+    "Scarlet Woman"
+   ],
+   "why": "precision 5",
+   "est_cost": 177
+  }
+ ]
+}

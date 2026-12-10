@@ -1,4 +1,4 @@
-# Gemini 4 Neon: rating plan (stage 1 done; stage 2 running)
+# Gemini 4 Neon: rating plan (stages 1-2 done; top-up running)
 
 Status, Nov 27: the pilot has run (one pair vs GPT-6.1 Sol, 1-1). The adapter works against the live API with no
 changes: schema honoured, thought parts and `thoughtSignature`s carried across turns, no errors. Model id
@@ -6,6 +6,23 @@ changes: schema honoured, thought parts and `thoughtSignature`s carried across t
 
 Status, Dec 10: stage 1 (`g1b`, 24 games) is done and refit: **Neon 1692, 90% interval [1593, 1794] (±100)**.
 Stage 2 (`g1c`, 48 games chosen by `allocate`) was launched the same day.
+
+Status, Dec 10 (later): stage 2 is done: **Neon 1746, 90% interval [1690, 1821] (±66) on 72 games** (detection 1847,
+deception 1655). That is wider than the ±60 target (the allocator's Fisher estimate was ±59; Neon's rating rose
+toward Astra, where each game tells less), so the same rule was rerun: stage 3 (`g1d`, 18 games, about $307).
+
+## Stage 2 results (Dec 10)
+
+| Opponent | Neon's record |
+|---|---|
+| GPT-5.6 Sol | 13-5 |
+| GPT-6.1 Sol | 5-5 |
+| Opus 5.5 | 8-2 |
+| GPT-5.5 | 6-2 |
+| Fable 5.1 | 1-1 |
+
+Neon won all 24 games as good and 9 of 24 as evil. Cost $818: Gemini $496, OpenAI $240 (GPT-5.5 $126, GPT-5.6 Sol
+$93, GPT-6.1 Sol $21), Anthropic $81 (Opus 5.5 $47, Fable 5.1 $34). No errors, no stopped games.
 
 ## Stage 1 results (Dec 10)
 
@@ -59,7 +76,7 @@ from ±70 after the go-ahead; ±50 would need about twice the games).
 | 1 | `g1b-neon.json` | 24 | Four pairs each vs GPT-6.1 Sol (1745), Opus 5.5 (1540), GPT-6.2 Astra (1945) |
 | — | refit | | `python -m clocktower ratings`, then `allocate --only gemini-4-neon --floor 0 --target 60 --cap 10` |
 | 2 | `g1c-neon.json` (from `allocate`) | 48 | By information per dollar, at most 10 pairs per opponent, until ±60 (estimated ±59, $865): 9 pairs vs GPT-5.6 Sol, 5 vs GPT-6.1 Sol, 5 vs Opus 5.5, 4 vs GPT-5.5, 1 vs Fable 5.1; Neon plays evil first in each pair |
-| — | refit | | top up only if Neon is still wider than ±60 |
+| 3 | `g1d-neon.json` (from `allocate`) | 18 | Top-up after Neon came in at ±66: 5 pairs vs GPT-6.2 Astra, 1 each vs GPT-6 Astra, GPT-6.1 Sol, GPT-5.6 Sol, Opus 5.5 |
 
 Stop after stage 0 to check the cost, time and pass rate (see Risks) before launching stage 1.
 
