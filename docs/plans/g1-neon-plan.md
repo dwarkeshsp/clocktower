@@ -1,9 +1,25 @@
-# Gemini 4 Neon: rating plan (pilot done; stages 1-2 not run)
+# Gemini 4 Neon: rating plan (stage 1 done; stage 2 running)
 
 Status, Nov 27: the pilot has run (one pair vs GPT-6.1 Sol, 1-1). The adapter works against the live API with no
 changes: schema honoured, thought parts and `thoughtSignature`s carried across turns, no errors. Model id
-`gemini-4-neon`. Neon does not accept `thinkingLevel: minimal`, so the ceiling retry stays at `low`. **Stages 1-2
-are not run: waiting for the go-ahead.**
+`gemini-4-neon`. Neon does not accept `thinkingLevel: minimal`, so the ceiling retry stays at `low`.
+
+Status, Dec 10: stage 1 (`g1b`, 24 games) is done and refit: **Neon 1692, 90% interval [1593, 1794] (±100)**.
+Stage 2 (`g1c`, 48 games chosen by `allocate`) was launched the same day.
+
+## Stage 1 results (Dec 10)
+
+| Opponent (rating) | Neon's record | Neon good | Neon evil |
+|---|---|---|---|
+| GPT-6.2 Astra (1955) | 1-7 | 1-3 | 0-4 |
+| GPT-6.1 Sol (1742) | 4-4 | 3-1 | 1-3 |
+| Opus 5.5 (1536) | 6-2 | 4-0 | 2-2 |
+
+Cost $417: Gemini $312 (about $13 a game), OpenAI $75 (Astra $56, Sol $19), Anthropic $31. Games took 0.3-1.9 h.
+No errors and no passes from errors; 74 turns hit the 8,000-token ceiling and were retried at low. The run stopped
+once on Google's monthly spending cap (HTTP 429), and the stopped games were resumed from their checkpoints after
+the cap was raised. The opponents' intervals barely move with 8 extra games each (GPT-6.1 Sol ±58 to ±56, Opus 5.5
+±56 to ±55, GPT-6.2 Astra ±72 to ±75, within bootstrap noise).
 
 ## Standardization (Nov 28)
 
@@ -32,8 +48,8 @@ over" line, so they measure cost and time but are **not rated**. Stage 1 was lau
 ## Target
 
 Match the other ratings rather than beat them. On the current fit, 90% intervals are ±50 to ±110, with the recent
-additions at ±70 (Fable 5.2, 88 games) and ±72 (GPT-6.2 Astra, 96 games). **Target: about ±70 (90%), roughly 90-100
-Neon games.** ±50 would need about twice the games and is not worth it for one model.
+additions at ±70 (Fable 5.2, 88 games) and ±72 (GPT-6.2 Astra, 96 games). **Target: ±60 (90%)** (set Dec 10, raised
+from ±70 after the go-ahead; ±50 would need about twice the games).
 
 ## Stages
 
@@ -41,12 +57,13 @@ Neon games.** ±50 would need about twice the games and is not worth it for one 
 |---|---|---|---|
 | 0 | `g1-neon-pilot.json` | 2 | One side-swapped pair vs GPT-6.1 Sol: adapter end to end, real cost and time per game |
 | 1 | `g1b-neon.json` | 24 | Four pairs each vs GPT-6.1 Sol (1745), Opus 5.5 (1540), GPT-6.2 Astra (1945) |
-| — | refit | | `python -m clocktower ratings`, then `allocate --only gemini-4-neon --target 70` |
-| 2 | `g1c-neon.json` (from `allocate`) | ~60-70 | By information per dollar, at most 10 pairs per opponent, until ±70 |
+| — | refit | | `python -m clocktower ratings`, then `allocate --only gemini-4-neon --floor 0 --target 60 --cap 10` |
+| 2 | `g1c-neon.json` (from `allocate`) | 48 | By information per dollar, at most 10 pairs per opponent, until ±60 (estimated ±59, $865): 9 pairs vs GPT-5.6 Sol, 5 vs GPT-6.1 Sol, 5 vs Opus 5.5, 4 vs GPT-5.5, 1 vs Fable 5.1; Neon plays evil first in each pair |
+| — | refit | | top up only if Neon is still wider than ±60 |
 
 Stop after stage 0 to check the cost, time and pass rate (see Risks) before launching stage 1.
 
-## Cost (from the pilot)
+## Cost (estimated from the pilot, before stage 1; see stage 1 results for actuals)
 
 Neon is about $14 a game (average of the two sides). The opponents' seats are estimated from whole-game totals in
 f6/f7: about $2 a game for GPT-6.1 Sol (as measured), about $5 for Opus 5.5 or GPT-6.2 Astra. Stage 2's split

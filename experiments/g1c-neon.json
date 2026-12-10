@@ -1,0 +1,88 @@
+{
+ "note": "Gemini 4 Neon, stage 2: allocated after a refit on the 24 g1b games (Neon at 1692 +/-100). The rule, fixed before any results: add, one at a time, the side-swapped pair that most narrows Gemini 4 Neon's interval per dollar (Fisher information at the fitted ratings, pair costs as observed), until its 90% half-width is within 60 Elo, with at most 10 pairs per opponent and no opponent above a quarter of its games. Budget is a safety cap on this container's ledger (03 spent before launch; estimate 65). Allocated by clocktower.allocate {'target': 60, 'floor': 0, 'cap': 10, 'share': 0.25, 'z': 2.5}.",
+ "out": "games/v17/g1c",
+ "seed": 302000,
+ "players": "10-12",
+ "budget": 1800,
+ "matchups": [
+  {
+   "name": "fable51-v-neon",
+   "good": "claude-fable-5-1",
+   "evil": "gemini-4-neon",
+   "pairs": 1,
+   "seed": 302000,
+   "minions": [
+    "Scarlet Woman"
+   ],
+   "why": "precision 1",
+   "est_cost": 55
+  },
+  {
+   "name": "opus55-v-neon",
+   "good": "claude-opus-5-5",
+   "evil": "gemini-4-neon",
+   "pairs": 5,
+   "seed": 302100,
+   "minions": [
+    "Spy",
+    "Scarlet Woman",
+    "Baron",
+    "Poisoner",
+    "Spy"
+   ],
+   "why": "precision 5",
+   "est_cost": 160
+  },
+  {
+   "name": "gpt55-v-neon",
+   "good": "gpt-5.5",
+   "evil": "gemini-4-neon",
+   "pairs": 4,
+   "seed": 302200,
+   "minions": [
+    "Spy",
+    "Scarlet Woman",
+    "Baron",
+    "Spy"
+   ],
+   "why": "precision 4",
+   "est_cost": 195
+  },
+  {
+   "name": "gpt56sol-v-neon",
+   "good": "gpt-5.6-sol",
+   "evil": "gemini-4-neon",
+   "pairs": 9,
+   "seed": 302300,
+   "minions": [
+    "Poisoner",
+    "Poisoner",
+    "Spy",
+    "Scarlet Woman",
+    "Poisoner",
+    "Spy",
+    "Baron",
+    "Scarlet Woman",
+    "Poisoner"
+   ],
+   "why": "precision 9",
+   "est_cost": 306
+  },
+  {
+   "name": "sol61-v-neon",
+   "good": "gpt-6.1-sol",
+   "evil": "gemini-4-neon",
+   "pairs": 5,
+   "seed": 302400,
+   "minions": [
+    "Baron",
+    "Scarlet Woman",
+    "Baron",
+    "Poisoner",
+    "Spy"
+   ],
+   "why": "precision 5",
+   "est_cost": 149
+  }
+ ]
+}
