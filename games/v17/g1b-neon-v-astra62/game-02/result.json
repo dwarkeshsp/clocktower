@@ -1,0 +1,63 @@
+{
+  "winner": "evil",
+  "reason": "Blair was the Saint, and the Saint was executed.",
+  "stopped": null,
+  "days": 5,
+  "seed": 301201,
+  "starting": {
+    "Alex": "Monk",
+    "Blair": "Saint",
+    "Casey": "Butler",
+    "Drew": "Mayor",
+    "Ellis": "Fortune Teller",
+    "Frankie": "Spy",
+    "Gray": "Imp",
+    "Harper": "Investigator",
+    "Indigo": "Baron",
+    "Jules": "Drunk",
+    "Kit": "Slayer"
+  },
+  "final": {
+    "Alex": "Monk",
+    "Blair": "Saint",
+    "Casey": "Butler",
+    "Drew": "Mayor",
+    "Ellis": "Fortune Teller",
+    "Frankie": "Spy",
+    "Gray": "Imp",
+    "Harper": "Investigator",
+    "Indigo": "Baron",
+    "Jules": "Drunk",
+    "Kit": "Slayer"
+  },
+  "bluffs": [
+    "Washerwoman",
+    "Recluse",
+    "Undertaker"
+  ],
+  "red_herring": "Kit",
+  "drunk_as": "Librarian",
+  "cost": 34.8704,
+  "calls": 850,
+  "tokens": {
+    "input": 2641692,
+    "cache_read": 33836507,
+    "cache_write": 116913,
+    "output": 942808
+  },
+  "seconds": 4907.2,
+  "errors": [],
+  "models": {
+    "Alex": "gemini-4-neon",
+    "Blair": "gemini-4-neon",
+    "Casey": "gemini-4-neon",
+    "Drew": "gemini-4-neon",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gpt-6.2-astra",
+    "Gray": "gpt-6.2-astra",
+    "Harper": "gemini-4-neon",
+    "Indigo": "gpt-6.2-astra",
+    "Jules": "gemini-4-neon",
+    "Kit": "gemini-4-neon"
+  }
+}
