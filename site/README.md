@@ -20,7 +20,7 @@ the dataset are sections of About (`about.html#run-your-own`, `#data`); `run.htm
 
 ## Build
 
-The game logs must be on disk (`python -m clocktower fetch v16/f2-* v17/f3* v17/f4-* v17/f5-* v17/f6* v17/f7* v17/b1-* v17/b2-*`, or
+The game logs must be on disk (`python -m clocktower fetch v16/f2-* v17/f3* v17/f4-* v17/f5-* v17/f6* v17/f7* v17/g1[b-z]-* v17/b1-* v17/b2-*`, or
 point `--games` at a checkout that has them):
 
 ```sh
@@ -33,7 +33,7 @@ on `127.0.0.1:8000` (`--port` changes it) with Play pointed at a local table on 
 separately with `python -m clocktower play`). Re-run it after editing `site/src/`. Do not deploy a `--serve` build.
 Without downloaded game logs, the leaderboard works and Games and Highlights are empty.
 
-- About 30 s; writes `site/dist/` (~85 MB with the 8 MB explainer video; ~76 MB of it is 712 gzipped games).
+- About 30 s; writes `site/dist/` (~92 MB with the 8 MB explainer video; ~83 MB of it is 802 gzipped games).
 - `--media` is optional: without it the video plays from the Hugging Face dataset (`explainerFallback`).
 - `--pages-only` re-renders pages and assets over an existing build in a second (for design work).
 - `--limit 20` builds a quick site with the highlight games plus 20 others.

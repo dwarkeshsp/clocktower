@@ -4,15 +4,15 @@
 /* Layout: one column; the chart is the page, the tables support it. */
 :root {
   --bg: #f4f6f8; --panel: #ffffff; --ink: #18202b; --ink-2: #4a5566; --muted: #6f7a8a; --rule: #dbe1e8; --grid: #e8ecf0;
-  --anth: #C2562E; --oai: #0A7FA0; --accent: #8a5a12;
+  --anth: #C2562E; --oai: #0A7FA0; --goog: #3F8F4A; --accent: #8a5a12;
   --display: "Newsreader", Georgia, serif; --body: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #14171c; --panel: #1b2027; --ink: #e7ebf0; --ink-2: #b4bdca; --muted: #8b95a4; --rule: #2c333d; --grid: #252b33;
-  --anth: #D9714A; --oai: #1FA3B3; --accent: #d9a54f; color-scheme: dark } }
+  --anth: #D9714A; --oai: #1FA3B3; --goog: #5DB368; --accent: #d9a54f; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #14171c; --panel: #1b2027; --ink: #e7ebf0; --ink-2: #b4bdca; --muted: #8b95a4; --rule: #2c333d; --grid: #252b33;
-  --anth: #D9714A; --oai: #1FA3B3; --accent: #d9a54f; color-scheme: dark }
+  --anth: #D9714A; --oai: #1FA3B3; --goog: #5DB368; --accent: #d9a54f; color-scheme: dark }
 body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--body); }
 .page { max-width: 900px; margin: 0 auto; padding-inline: 16px; padding-block: 32px 56px; display: grid; gap: 30px; }
 .eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
@@ -42,7 +42,7 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 <div class="page">
   <header>
     <div class="eyebrow">Clocktower · 2026 models · __GAMES__ games · protocol v16–v17</div>
-    <h1>Detection and deception ratings for the 11 models released in 2026</h1>
+    <h1>Detection and deception ratings for the models released in 2026</h1>
     <p>One Bradley–Terry fit: P(good wins) = σ(good − evil + h + setup), where setup is which Minions were in play and the table size. Bars are 90% intervals from 500 bootstrap resamples of side-swapped pairs. The average model is 1500. Opus 4.8's 20 games with lost turns (v16 retry bug) are replaced by fresh v17 games.</p>
   </header>
 
@@ -52,7 +52,7 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
       <button id="t-d" aria-pressed="false">Detection (as good)</button>
       <button id="t-v" aria-pressed="false">Deception (as evil)</button>
     </div>
-    <div class="legend"><span><i style="background:var(--anth);border-radius:50%"></i>Anthropic</span><span><i style="background:var(--oai);border-radius:2px"></i>OpenAI</span><span><i style="background:var(--muted);height:2px;width:16px;vertical-align:3px"></i>trend, all models</span></div>
+    <div class="legend"><span><i style="background:var(--anth);border-radius:50%"></i>Anthropic</span><span><i style="background:var(--oai);border-radius:2px"></i>OpenAI</span><span><i style="background:var(--goog);transform:rotate(45deg) scale(.85)"></i>Google</span><span><i style="background:var(--muted);height:2px;width:16px;vertical-align:3px"></i>trend, all models</span></div>
     <div class="figure"><svg id="chart" role="img" aria-label="Elo rating by release date with 90% intervals"></svg></div>
     <p class="caption" id="trendcap"></p>
   </section>
@@ -68,7 +68,7 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 <script>
 const R = __DATA__;
 const D = R.models;
-const NAMES = {'claude-opus-4-6':'Opus 4.6','gpt-5.4':'GPT-5.4','claude-opus-4-7':'Opus 4.7','gpt-5.5':'GPT-5.5','claude-opus-4-8':'Opus 4.8','claude-fable-5':'Fable 5','gpt-5.6-sol':'GPT-5.6 Sol','claude-fable-5-1':'Fable 5.1','gpt-6-astra':'GPT-6 Astra','claude-opus-5-5':'Opus 5.5','gpt-6.1-sol':'GPT-6.1 Sol'};
+const NAMES = {'claude-opus-4-6':'Opus 4.6','gpt-5.4':'GPT-5.4','claude-opus-4-7':'Opus 4.7','gpt-5.5':'GPT-5.5','claude-opus-4-8':'Opus 4.8','claude-fable-5':'Fable 5','gpt-5.6-sol':'GPT-5.6 Sol','claude-fable-5-1':'Fable 5.1','gpt-6-astra':'GPT-6 Astra','claude-opus-5-5':'Opus 5.5','gpt-6.1-sol':'GPT-6.1 Sol','claude-fable-5-2':'Fable 5.2','gpt-6.2-astra':'GPT-6.2 Astra','gemini-4-neon':'Gemini 4 Neon'};
 D.forEach(m => { m.name = NAMES[m.id] || m.id; });
 const TREND = { c: R.trend_per_year.c, d: R.trend_per_year.d, v: R.trend_per_year.v };
 const KEY = { c: ['combined', 'c90', 'Combined'], d: ['detection', 'd90', 'Detection'], v: ['deception', 'v90', 'Deception'] };
@@ -80,13 +80,13 @@ function draw(which) {
   const W = 860, H = 450, L = 56, R = 70, T = 18, B = 80;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
   const lo = 950, hi = 2050, y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-  const t0 = Date.parse('2026-01-15'), t1 = Date.parse('2026-10-15');
+  const t0 = Date.parse('2026-01-15'), t1 = Math.max(...D.map(m => Date.parse(m.date))) + 25 * 864e5;  // a little past the newest model
   const x = d => L + (Date.parse(d) - t0) / (t1 - t0) * (W - L - R);
   for (let v = 1000; v <= 2000; v += 100) {
     el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v === 1500 ? 'var(--muted)' : 'var(--grid)', 'stroke-dasharray': v === 1500 ? '3 3' : '' }, svg);
     el('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, class: 'mono' }, svg, v);
   }
-  ['2026-02-01', '2026-04-01', '2026-06-01', '2026-08-01', '2026-10-01'].forEach(d => {
+  ['2026-02-01', '2026-04-01', '2026-06-01', '2026-08-01', '2026-10-01', '2026-12-01'].filter(d => Date.parse(d) <= t1).forEach(d => {
     el('text', { x: x(d), y: H - B + 18, 'text-anchor': 'middle', 'font-size': 11, class: 'mono' }, svg, new Date(d).toLocaleString('en', { month: 'short', timeZone: 'UTC' }) + ' 2026');
   });
   { // least-squares trend over release date, all models
@@ -94,7 +94,7 @@ function draw(which) {
     const mx = yrs.reduce((a, b) => a + b) / yrs.length, my = vs.reduce((a, b) => a + b) / vs.length;
     const sl = yrs.reduce((a, t, i) => a + (t - mx) * (vs[i] - my), 0) / yrs.reduce((a, t) => a + (t - mx) ** 2, 0);
     const f = d => my + sl * ((Date.parse(d) - Date.parse('2026-01-01')) / 3.156e10 - mx);
-    el('line', { x1: x('2026-02-01'), x2: x('2026-10-01'), y1: y(f('2026-02-01')), y2: y(f('2026-10-01')), stroke: 'var(--muted)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }, svg);
+    el('line', { x1: x('2026-02-01'), x2: x(D.map(m => m.date).sort().pop()), y1: y(f('2026-02-01')), y2: y(f(D.map(m => m.date).sort().pop())), stroke: 'var(--muted)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }, svg);
     const [t, ci] = TREND[which];
     document.getElementById('trendcap').textContent = `${KEY[which][2]}: about +${t} Elo per year across 2026 releases (90% interval ${ci[0]} to ${ci[1]}). A gap of 400 Elo means the stronger model wins about 91% of otherwise even games.`;
   }
@@ -102,10 +102,12 @@ function draw(which) {
   const placed = [];
   D.forEach(m => {
     let xx = x(m.date); while (placed.some(p => Math.abs(p - xx) < 14)) xx += 14; placed.push(xx);
-    const c = m.lab === 'Anthropic' ? 'var(--anth)' : 'var(--oai)';
+    const c = m.lab === 'Anthropic' ? 'var(--anth)' : m.lab === 'Google' ? 'var(--goog)' : 'var(--oai)';
     el('line', { x1: xx, x2: xx, y1: y(m[ci][0]), y2: y(m[ci][1]), stroke: c, 'stroke-width': 2, 'stroke-linecap': 'round' }, svg);
     const mark = m.lab === 'Anthropic'
       ? el('circle', { cx: xx, cy: y(m[val]), r: 5.5, fill: c, stroke: 'var(--panel)', 'stroke-width': 2 }, svg)
+      : m.lab === 'Google'
+      ? el('rect', { x: xx - 5, y: y(m[val]) - 5, width: 10, height: 10, rx: 1.5, fill: c, stroke: 'var(--panel)', 'stroke-width': 2, transform: `rotate(45 ${xx} ${y(m[val])})` }, svg)
       : el('rect', { x: xx - 5, y: y(m[val]) - 5, width: 10, height: 10, rx: 1.5, fill: c, stroke: 'var(--panel)', 'stroke-width': 2 }, svg);
     el('text', { x: 0, y: 0, 'font-size': 11, transform: `translate(${xx + 3},${H - B + 30}) rotate(40)`, style: 'fill:var(--ink)' }, svg, m.name);
     const hit = el('rect', { x: xx - 10, y: y(m[ci][1]) - 6, width: 20, height: y(m[ci][0]) - y(m[ci][1]) + 12, fill: 'transparent' }, svg);

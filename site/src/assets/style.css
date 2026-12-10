@@ -14,8 +14,8 @@
   --gold: #e0b052; --gold-2: #f3cd7a;
   --good: #73adf0; --evil: #f06e64; --good-bg: rgba(115,173,240,.12); --evil-bg: rgba(240,110,100,.12);
   /* labs: light versions for lines and bars on the dark page; ink versions for the mark on a token's face */
-  --anth-lt: #e48a63; --oai-lt: #5cb8cb; --mixed-lt: #ad91d4;
-  --anth: #aa4626; --oai: #165c6c; --mixed: #6a4c8c;
+  --anth-lt: #e48a63; --oai-lt: #5cb8cb; --goog-lt: #7cc488; --mixed-lt: #ad91d4;
+  --anth: #aa4626; --oai: #165c6c; --goog: #2f6e39; --mixed: #6a4c8c;
   /* the token (and chart markers) */
   --outline: #08060a; --wood: #3a2418; --wood-2: #684428; --parch: #e4d2aa; --parch-hi: #f4e3b6;
   /* chart ink on the dark page (names kept for the chart code in site.js) */
@@ -114,6 +114,7 @@ pre code { background: none; padding: 0; font-size: .82rem; color: var(--text-2)
 .tok svg { width: 58%; height: 58%; }
 .tok.Anthropic { color: var(--anth); }
 .tok.OpenAI { color: var(--oai); }
+.tok.Google { color: var(--goog); }
 .tok.Mixed svg { width: 40%; height: 40%; }
 .tok.Mixed { grid-auto-flow: column; }
 .tok.Mixed .a { color: var(--anth); } .tok.Mixed .o { color: var(--oai); }
@@ -170,7 +171,7 @@ table.board .labname { display: block; font-size: .78rem; color: var(--faint); f
 table.board .barcell { width: 32%; min-width: 140px; }
 .bar { position: relative; height: 16px; }
 .bar .fill { position: absolute; left: 0; top: 4px; bottom: 4px; opacity: .85; }
-.bar .fill.Anthropic { background: var(--anth-lt); } .bar .fill.OpenAI { background: var(--oai-lt); } .bar .fill.Mixed { background: var(--mixed-lt); }
+.bar .fill.Anthropic { background: var(--anth-lt); } .bar .fill.OpenAI { background: var(--oai-lt); } .bar .fill.Google { background: var(--goog-lt); } .bar .fill.Mixed { background: var(--mixed-lt); }
 .bar .ci { position: absolute; top: 50%; height: 1.5px; margin-top: -.75px; background: var(--text-2); }
 .bar .ci::before, .bar .ci::after { content: ""; position: absolute; top: -2px; width: 1.5px; height: 5px; background: var(--text-2); }
 .bar .ci::before { left: 0; } .bar .ci::after { right: 0; }

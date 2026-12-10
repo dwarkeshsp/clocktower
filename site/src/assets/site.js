@@ -51,8 +51,8 @@
   };
   CT.labMark = (R, id) => CT.token(R, id, 'xs');
   CT.css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-  CT.labColor = (lab) => CT.css(lab === 'Anthropic' ? '--anth-lt' : lab === 'OpenAI' ? '--oai-lt' : '--mixed-lt');   // lines and bars on the page
-  CT.labInk = (lab) => CT.css(lab === 'Anthropic' ? '--anth' : lab === 'OpenAI' ? '--oai' : '--mixed');            // the mark on a token's face
+  CT.labColor = (lab) => CT.css(lab === 'Anthropic' ? '--anth-lt' : lab === 'OpenAI' ? '--oai-lt' : lab === 'Google' ? '--goog-lt' : '--mixed-lt');   // lines and bars on the page
+  CT.labInk = (lab) => CT.css(lab === 'Anthropic' ? '--anth' : lab === 'OpenAI' ? '--oai' : lab === 'Google' ? '--goog' : '--mixed');            // the mark on a token's face
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   CT.fmtDate = (s) => `${MON[+s.slice(5, 7) - 1]} ${+s.slice(8, 10)}, ${s.slice(0, 4)}`;
   CT.pct = (p) => Math.round(p * 100) + '%';
@@ -170,7 +170,7 @@
     const lo = Math.floor((Math.min(...vals) - 30) / 100) * 100, hi = Math.ceil((Math.max(...vals) + 30) / 100) * 100;
     const day = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
     const last = Math.max(...ms.map((m) => day(m.date)));  // the axis runs a little past the newest model
-    const t0 = Date.UTC(2026, 0, 15), t1 = last + 18 * 864e5;
+    const t0 = Date.UTC(2026, 0, 15), t1 = last + 40 * 864e5;  // room for the newest label on its right
     const x = (s) => L + (day(s) - t0) / (t1 - t0) * (W - L - Rm), y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
     const { s, el } = svgIn(host, W, H, `${metric} rating of each model by release date`);
     const step = small ? 200 : 100;
@@ -224,7 +224,7 @@
       el('text', { x: L - 7, y: y(v) + 4, 'text-anchor': 'end' }, v);
     }
     el('line', { x1: x(lo), y1: y(lo), x2: x(hi), y2: y(hi), stroke: CT.css('--p-mute'), 'stroke-dasharray': '6 5', 'stroke-width': 1.4 });
-    el('text', { x: x(1880), y: y(1950) - 4, 'text-anchor': 'end', 'font-size': 11 }, 'equal at both');
+    el('text', { x: x(hi) - 2, y: y(1785), 'text-anchor': 'end', 'font-size': 11 }, 'equal at both');  // below the line, clear of the top models
     el('text', { x: (L + W - Rm) / 2, y: H - 6, 'text-anchor': 'middle', class: 'lbl', style: `fill:${CT.css('--good')}` }, 'Detection (playing good) →');
     el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', class: 'lbl', style: `fill:${CT.css('--evil')}`, transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'Deception (playing evil) →');
     const pts = ms.map((m) => ({ m, lab: CT.lab(R, m.id), x: x(m.detection), y: y(m.deception) }));
@@ -234,7 +234,7 @@
       const m = p.m;
       CT.hover(h, () => `<b>${CT.esc(CT.name(R, m.id))}</b><br>Detection ${m.detection} (${m.d90[0]}–${m.d90[1]})<br>Deception ${m.deception} (${m.v90[0]}–${m.v90[1]})<br>Won ${m.good_wins}/${m.good_games} as good, ${m.evil_wins}/${m.evil_games} as evil`);
     }
-    const ticks = [];
+    const ticks = [{ x: x(hi) - 78, y: y(1785) - 12, w: 76, h: 16 }];  // the 'equal at both' note
     for (let v = lo + 100; v <= hi; v += 100) if (!(small && v % 200)) ticks.push({ x: 0, y: y(v) - 8, w: L - 4, h: 16 });
     placeLabels(el, pts.map((p) => ({ x: p.x, y: p.y, r: 10, text: CT.name(R, p.m.id) })), { x0: 20, x1: W, y0: 0, y1: H - B }, pts.map((p) => ({ x: p.x - 11, y: p.y - 11, w: 22, h: 22 })).concat(ticks));
   });

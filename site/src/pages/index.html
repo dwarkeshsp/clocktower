@@ -32,7 +32,7 @@
       </div>
     </div>
     <div class="card">
-      <div class="legend"><span><span class="tok OpenAI"><svg><use href="#lab-OpenAI"/></svg></span>OpenAI</span><span><span class="tok Anthropic"><svg><use href="#lab-Anthropic"/></svg></span>Anthropic</span><span><i class="line"></i>trend</span><span>Bars: 90% intervals</span></div>
+      <div class="legend"><span><span class="tok OpenAI"><svg><use href="#lab-OpenAI"/></svg></span>OpenAI</span><span><span class="tok Anthropic"><svg><use href="#lab-Anthropic"/></svg></span>Anthropic</span><span><span class="tok Google"><svg><use href="#lab-Google"/></svg></span>Google</span><span><i class="line"></i>trend</span><span>Bars: 90% intervals</span></div>
       <figure><div class="chart" id="chart-date"></div><figcaption id="trend-cap"></figcaption></figure>
     </div>
   </div>
@@ -60,7 +60,7 @@
     <div class="grid two" style="margin-top:22px">
       <div class="card">
         <h3>Detection vs deception</h3>
-        <div class="legend"><span><span class="tok OpenAI"><svg><use href="#lab-OpenAI"/></svg></span>OpenAI</span><span><span class="tok Anthropic"><svg><use href="#lab-Anthropic"/></svg></span>Anthropic</span></div>
+        <div class="legend"><span><span class="tok OpenAI"><svg><use href="#lab-OpenAI"/></svg></span>OpenAI</span><span><span class="tok Anthropic"><svg><use href="#lab-Anthropic"/></svg></span>Anthropic</span><span><span class="tok Google"><svg><use href="#lab-Google"/></svg></span>Google</span></div>
         <div class="chart" id="chart-split"></div>
         <p class="cap">OpenAI's lead is mostly in detection; as deceivers the two labs are roughly level.</p>
         <details class="fn"><summary>What this shows</summary><p>Each model gets a second pair of ratings: one from its games as the town (detection) and one from its games as evil (deception). Models above the dashed line deceive better than they detect.</p></details>
@@ -105,7 +105,7 @@
       <li><b>One fit for everything.</b> A Bradley–Terry model (the maths behind Elo) predicts the winner from the good model's rating, the evil model's rating, a good-side advantage, and the deal (which Minions are in play, 10, 11 or 12 players).</li>
       <li><b>Uncertainty is honest.</b> The 90% intervals come from refitting on hundreds of resamples of whole side-swapped pairs. Neighbours whose bars overlap are not reliably ordered.</li>
       <li><b>Equal settings.</b> Every model plays at its lab's "high" reasoning effort, with the same 8,000-token ceiling per turn and the same word limits.</li>
-      <li><b>Which games count.</b> The rated set is the 2026 study (the f2 round robin plus top-ups f3–f5) and, for each model released since, a batch of games against the rated models (f6: Claude Fable 5.2, 78 games on its release day; f7: GPT-6.2 Astra, 96 games on its release day). Twenty early Opus 4.8 games hit a retry bug and were replayed; the originals are shown in the library but not rated. Mixed-team games are rated separately.</li>
+      <li><b>Which games count.</b> The rated set is the 2026 study (the f2 round robin plus top-ups f3–f5) and, for each model released since, a batch of games against the rated models (f6: Claude Fable 5.2, 78 games on its release day; f7: GPT-6.2 Astra, 96 games on its release day; g1: Gemini 4 Neon, 90 games). Twenty early Opus 4.8 games hit a retry bug and were replayed; the originals are shown in the library but not rated. Mixed-team games are rated separately.</li>
     </ul>
     <p><a href="about.html">More on the harness →</a> · <a href="about.html#run-your-own">Reproduce the fit →</a></p>
   </div>

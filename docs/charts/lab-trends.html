@@ -4,10 +4,10 @@
 /* Layout: one column; a summary table of per-lab gains, then two stacked panels on one shared Elo scale
    (playing good, playing evil), then the numbers. Lab colors match the leaderboard page. */
 :root{--bg:#f4f6f8;--panel:#fff;--ink:#18202b;--ink-2:#4a5566;--muted:#6f7a8a;--rule:#dbe1e8;--grid:#e8ecf0;
---anth:#C2562E;--oai:#0A7FA0;--accent:#8a5a12;
+--anth:#C2562E;--oai:#0A7FA0;--goog:#3F8F4A;--accent:#8a5a12;
 --display:"Newsreader",Georgia,serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171c;--panel:#1b2027;--ink:#e7ebf0;--ink-2:#b4bdca;--muted:#8b95a4;--rule:#2c333d;--grid:#252b33;--anth:#D9714A;--oai:#1FA3B3;--accent:#d9a54f;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#14171c;--panel:#1b2027;--ink:#e7ebf0;--ink-2:#b4bdca;--muted:#8b95a4;--rule:#2c333d;--grid:#252b33;--anth:#D9714A;--oai:#1FA3B3;--accent:#d9a54f;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171c;--panel:#1b2027;--ink:#e7ebf0;--ink-2:#b4bdca;--muted:#8b95a4;--rule:#2c333d;--grid:#252b33;--anth:#D9714A;--oai:#1FA3B3;--goog:#5DB368;--accent:#d9a54f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171c;--panel:#1b2027;--ink:#e7ebf0;--ink-2:#b4bdca;--muted:#8b95a4;--rule:#2c333d;--grid:#252b33;--anth:#D9714A;--oai:#1FA3B3;--goog:#5DB368;--accent:#d9a54f;color-scheme:dark}
 body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body)}
 .page{max-width:860px;margin:0 auto;padding-inline:16px;padding-block:32px 56px;display:grid;gap:20px}
 .page>*{min-width:0}
@@ -21,7 +21,7 @@ p{margin:0;max-width:68ch;color:var(--ink-2)}
 .legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2);align-items:center}
 .legend span{white-space:nowrap}
 .key{display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:0}
-.key.a{background:var(--anth);border-radius:50%}.key.o{background:var(--oai);border-radius:1px}
+.key.a{background:var(--anth);border-radius:50%}.key.o{background:var(--oai);border-radius:1px}.key.g{background:var(--goog);transform:rotate(45deg) scale(.85)}
 .legend b{font:500 12.5px var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
 svg{display:block;width:100%}
 svg text{font-family:var(--body);fill:var(--ink-2);font-size:11.5px}
@@ -40,9 +40,9 @@ tr.hl td{font-weight:600}
 </style>
 <div class="page">
   <header>
-    <div class="eyebrow">Clocktower · 2026 models · 560 games</div>
+    <div class="eyebrow">Clocktower · 2026 models · 650 games</div>
     <h1>OpenAI's models got much better at catching the Demon. Both labs got better at lying.</h1>
-    <p>Elo by release date for the 11 models released in 2026, rated separately as the good team (finding the Demon) and as the evil team (hiding it). Dashed lines are each lab's straight-line trend. Bars are 90% intervals. The average model is 1500; a 400-point gap is 10-to-1 odds.</p>
+    <p>Elo by release date for the models released in 2026, rated separately as the good team (finding the Demon) and as the evil team (hiding it). Dashed lines are the Anthropic and OpenAI straight-line trends (Google has one model, Gemini 4 Neon, so no line). Bars are 90% intervals. The average model is 1500; a 400-point gap is 10-to-1 odds.</p>
   </header>
 
   <div class="figure scroll">
@@ -65,9 +65,9 @@ tr.hl td{font-weight:600}
 </div>
 <div id="tip" hidden></div>
 <script>
-const R = {"games": 560, "evil_win_rate": 0.336, "good_advantage": 63, "setup_effects": {"Spy": 106, "Scarlet Woman": -16, "Baron": 72, "11 players": 16, "12 players": 82}, "trend_per_year": {"c": [734, [650, 870]], "d": [719, [623, 863]], "v": [717, [614, 874]]}, "models": [{"id": "claude-opus-4-6", "date": "2026-02-05", "lab": "Anthropic", "combined": 1429, "c90": [1351, 1497], "detection": 1491, "d90": [1371, 1603], "deception": 1336, "v90": [1200, 1447], "good_games": 30, "good_wins": 19, "evil_games": 30, "evil_wins": 5}, {"id": "gpt-5.4", "date": "2026-03-05", "lab": "OpenAI", "combined": 1270, "c90": [1187, 1330], "detection": 1300, "d90": [1182, 1404], "deception": 1242, "v90": [1129, 1326], "good_games": 34, "good_wins": 15, "evil_games": 34, "evil_wins": 3}, {"id": "claude-opus-4-7", "date": "2026-04-16", "lab": "Anthropic", "combined": 1233, "c90": [1113, 1338], "detection": 1257, "d90": [1139, 1364], "deception": 1233, "v90": [1069, 1365], "good_games": 35, "good_wins": 14, "evil_games": 35, "evil_wins": 4}, {"id": "gpt-5.5", "date": "2026-04-23", "lab": "OpenAI", "combined": 1494, "c90": [1433, 1561], "detection": 1417, "d90": [1313, 1533], "deception": 1561, "v90": [1460, 1668], "good_games": 42, "good_wins": 26, "evil_games": 42, "evil_wins": 19}, {"id": "claude-opus-4-8", "date": "2026-05-28", "lab": "Anthropic", "combined": 1196, "c90": [1069, 1287], "detection": 1147, "d90": [1005, 1256], "deception": 1323, "v90": [1183, 1427], "good_games": 29, "good_wins": 9, "evil_games": 29, "evil_wins": 6}, {"id": "claude-fable-5", "date": "2026-06-09", "lab": "Anthropic", "combined": 1532, "c90": [1435, 1633], "detection": 1436, "d90": [1295, 1584], "deception": 1626, "v90": [1494, 1775], "good_games": 20, "good_wins": 12, "evil_games": 20, "evil_wins": 8}, {"id": "gpt-5.6-sol", "date": "2026-07-09", "lab": "OpenAI", "combined": 1581, "c90": [1535, 1634], "detection": 1656, "d90": [1574, 1748], "deception": 1496, "v90": [1416, 1579], "good_games": 73, "good_wins": 53, "evil_games": 73, "evil_wins": 19}, {"id": "claude-fable-5-1", "date": "2026-09-01", "lab": "Anthropic", "combined": 1560, "c90": [1505, 1621], "detection": 1542, "d90": [1445, 1640], "deception": 1563, "v90": [1453, 1663], "good_games": 44, "good_wins": 28, "evil_games": 44, "evil_wins": 14}, {"id": "gpt-6-astra", "date": "2026-09-03", "lab": "OpenAI", "combined": 1920, "c90": [1851, 2010], "detection": 1921, "d90": [1831, 2071], "deception": 1892, "v90": [1794, 2000], "good_games": 43, "good_wins": 39, "evil_games": 43, "evil_wins": 25}, {"id": "claude-opus-5-5", "date": "2026-09-22", "lab": "Anthropic", "combined": 1540, "c90": [1485, 1598], "detection": 1519, "d90": [1440, 1609], "deception": 1551, "v90": [1452, 1638], "good_games": 65, "good_wins": 35, "evil_games": 65, "evil_wins": 16}, {"id": "gpt-6.1-sol", "date": "2026-09-27", "lab": "OpenAI", "combined": 1745, "c90": [1694, 1809], "detection": 1814, "d90": [1729, 1923], "deception": 1676, "v90": [1591, 1772], "good_games": 53, "good_wins": 44, "evil_games": 53, "evil_wins": 21}, {"id": "claude-fable-5-2", "date": "2026-11-09", "lab": "Anthropic", "combined": 1748, "c90": [1685, 1825], "detection": 1734, "d90": [1640, 1846], "deception": 1734, "v90": [1651, 1837], "good_games": 44, "good_wins": 34, "evil_games": 44, "evil_wins": 19}, {"id": "gpt-6.2-astra", "date": "2026-11-17", "lab": "OpenAI", "combined": 1945, "c90": [1889, 2034], "detection": 1936, "d90": [1849, 2075], "deception": 1931, "v90": [1839, 2057], "good_games": 48, "good_wins": 44, "evil_games": 48, "evil_wins": 29}]}, T = {"Anthropic|c": {"slope": 514, "intercept": 1155, "ci": [403, 648]}, "Anthropic|d": {"slope": 437, "intercept": 1179, "ci": [272, 611]}, "Anthropic|v": {"slope": 556, "intercept": 1155, "ci": [404, 759]}, "OpenAI|c": {"slope": 920, "intercept": 1102, "ci": [811, 1087]}, "OpenAI|d": {"slope": 963, "intercept": 1096, "ci": [819, 1182]}, "OpenAI|v": {"slope": 853, "intercept": 1115, "ci": [696, 1065]}, "all|c": {"slope": 734, "intercept": 1119, "ci": [646, 863]}, "all|d": {"slope": 719, "intercept": 1127, "ci": [628, 871]}, "all|v": {"slope": 717, "intercept": 1128, "ci": [614, 885]}, "gap|d": {"slope": 526, "ci": [328, 793], "p_openai_faster": 1.0}, "gap|v": {"slope": 298, "ci": [85, 553], "p_openai_faster": 0.985}, "gap|c": {"slope": 406, "ci": [271, 585], "p_openai_faster": 1.0}};
+const R = {"games": 650, "evil_win_rate": 0.322, "good_advantage": 113, "setup_effects": {"Spy": 66, "Scarlet Woman": -9, "Baron": 56, "11 players": -14, "12 players": 78}, "trend_per_year": {"c": [730, [652, 864]], "d": [736, [654, 887]], "v": [670, [570, 818]]}, "models": [{"id": "claude-opus-4-6", "date": "2026-02-05", "lab": "Anthropic", "combined": 1427, "c90": [1351, 1497], "detection": 1478, "d90": [1372, 1600], "deception": 1348, "v90": [1203, 1460], "good_games": 30, "good_wins": 19, "evil_games": 30, "evil_wins": 5}, {"id": "gpt-5.4", "date": "2026-03-05", "lab": "OpenAI", "combined": 1265, "c90": [1174, 1335], "detection": 1298, "d90": [1175, 1400], "deception": 1245, "v90": [1128, 1329], "good_games": 34, "good_wins": 15, "evil_games": 34, "evil_wins": 3}, {"id": "claude-opus-4-7", "date": "2026-04-16", "lab": "Anthropic", "combined": 1228, "c90": [1107, 1327], "detection": 1254, "d90": [1140, 1351], "deception": 1239, "v90": [1073, 1371], "good_games": 35, "good_wins": 14, "evil_games": 35, "evil_wins": 4}, {"id": "gpt-5.5", "date": "2026-04-23", "lab": "OpenAI", "combined": 1494, "c90": [1435, 1558], "detection": 1424, "d90": [1324, 1527], "deception": 1557, "v90": [1465, 1655], "good_games": 46, "good_wins": 28, "evil_games": 46, "evil_wins": 19}, {"id": "claude-opus-4-8", "date": "2026-05-28", "lab": "Anthropic", "combined": 1191, "c90": [1072, 1278], "detection": 1144, "d90": [1010, 1255], "deception": 1330, "v90": [1180, 1443], "good_games": 29, "good_wins": 9, "evil_games": 29, "evil_wins": 6}, {"id": "claude-fable-5", "date": "2026-06-09", "lab": "Anthropic", "combined": 1535, "c90": [1444, 1628], "detection": 1428, "d90": [1287, 1578], "deception": 1634, "v90": [1504, 1775], "good_games": 20, "good_wins": 12, "evil_games": 20, "evil_wins": 8}, {"id": "gpt-5.6-sol", "date": "2026-07-09", "lab": "OpenAI", "combined": 1576, "c90": [1530, 1627], "detection": 1629, "d90": [1547, 1713], "deception": 1494, "v90": [1417, 1576], "good_games": 83, "good_wins": 58, "evil_games": 83, "evil_wins": 19}, {"id": "claude-fable-5-1", "date": "2026-09-01", "lab": "Anthropic", "combined": 1565, "c90": [1510, 1630], "detection": 1547, "d90": [1448, 1650], "deception": 1560, "v90": [1461, 1667], "good_games": 45, "good_wins": 29, "evil_games": 45, "evil_wins": 14}, {"id": "gpt-6-astra", "date": "2026-09-03", "lab": "OpenAI", "combined": 1928, "c90": [1855, 2017], "detection": 1944, "d90": [1848, 2088], "deception": 1883, "v90": [1781, 1999], "good_games": 44, "good_wins": 40, "evil_games": 44, "evil_wins": 25}, {"id": "claude-opus-5-5", "date": "2026-09-22", "lab": "Anthropic", "combined": 1539, "c90": [1488, 1592], "detection": 1516, "d90": [1436, 1597], "deception": 1543, "v90": [1444, 1633], "good_games": 75, "good_wins": 40, "evil_games": 75, "evil_wins": 16}, {"id": "gpt-6.1-sol", "date": "2026-09-27", "lab": "OpenAI", "combined": 1753, "c90": [1710, 1819], "detection": 1836, "d90": [1756, 1954], "deception": 1669, "v90": [1598, 1759], "good_games": 63, "good_wins": 53, "evil_games": 63, "evil_wins": 22}, {"id": "claude-fable-5-2", "date": "2026-11-09", "lab": "Anthropic", "combined": 1756, "c90": [1692, 1840], "detection": 1731, "d90": [1629, 1841], "deception": 1742, "v90": [1650, 1856], "good_games": 44, "good_wins": 34, "evil_games": 44, "evil_wins": 19}, {"id": "gpt-6.2-astra", "date": "2026-11-17", "lab": "OpenAI", "combined": 1968, "c90": [1908, 2051], "detection": 1917, "d90": [1818, 2056], "deception": 1976, "v90": [1887, 2100], "good_games": 57, "good_wins": 52, "evil_games": 57, "evil_wins": 35}, {"id": "gemini-4-neon", "date": "2026-11-18", "lab": "Google", "combined": 1753, "c90": [1709, 1822], "detection": 1833, "d90": [1738, 1962], "deception": 1671, "v90": [1580, 1790], "good_games": 45, "good_wins": 38, "evil_games": 45, "evil_wins": 14}]}, T = {"Anthropic|c": {"slope": 527, "intercept": 1132, "ci": [413, 671]}, "Anthropic|d": {"slope": 451, "intercept": 1150, "ci": [296, 632]}, "Anthropic|v": {"slope": 540, "intercept": 1154, "ci": [378, 742]}, "OpenAI|c": {"slope": 955, "intercept": 1072, "ci": [851, 1129]}, "OpenAI|d": {"slope": 966, "intercept": 1076, "ci": [828, 1198]}, "OpenAI|v": {"slope": 887, "intercept": 1088, "ci": [749, 1094]}, "all|c": {"slope": 730, "intercept": 1103, "ci": [645, 852]}, "all|d": {"slope": 736, "intercept": 1099, "ci": [649, 889]}, "all|v": {"slope": 670, "intercept": 1135, "ci": [581, 820]}, "gap|d": {"slope": 515, "ci": [323, 798], "p_openai_faster": 1.0}, "gap|v": {"slope": 347, "ci": [121, 613], "p_openai_faster": 0.993}, "gap|c": {"slope": 428, "ci": [301, 610], "p_openai_faster": 1.0}};
 const NAME = {'claude-opus-4-6':'Opus 4.6','gpt-5.4':'GPT-5.4','claude-opus-4-7':'Opus 4.7','gpt-5.5':'GPT-5.5','claude-opus-4-8':'Opus 4.8',
-  'claude-fable-5':'Fable 5','gpt-5.6-sol':'GPT-5.6 Sol','claude-fable-5-1':'Fable 5.1','gpt-6-astra':'GPT-6 Astra','claude-opus-5-5':'Opus 5.5','gpt-6.1-sol':'GPT-6.1 Sol'};
+  'claude-fable-5':'Fable 5','gpt-5.6-sol':'GPT-5.6 Sol','claude-fable-5-1':'Fable 5.1','gpt-6-astra':'GPT-6 Astra','claude-opus-5-5':'Opus 5.5','gpt-6.1-sol':'GPT-6.1 Sol','claude-fable-5-2':'Fable 5.2','gpt-6.2-astra':'GPT-6.2 Astra','gemini-4-neon':'Gemini 4 Neon'};
 const M = R.models.slice().sort((a,b)=>a.date.localeCompare(b.date));
 const fmt = n => (n>0?'+':n<0?'−':'')+Math.abs(n).toLocaleString('en-US');
 const day = s => Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10));
@@ -99,7 +99,7 @@ function el(tag, attrs, parent){const e=document.createElementNS(NS,tag);for(con
   const tb=document.querySelector('#tbl tbody');
   for(const m of M){
     const tr=document.createElement('tr');
-    tr.innerHTML=`<td><span class="key ${m.lab==='Anthropic'?'a':'o'}"></span>${NAME[m.id]}</td><td>${fdate(m.date)}</td>`+
+    tr.innerHTML=`<td><span class="key ${m.lab==='Anthropic'?'a':m.lab==='Google'?'g':'o'}"></span>${NAME[m.id]}</td><td>${fdate(m.date)}</td>`+
       `<td class="n">${m.detection} <span class="ci">${m.d90[0]}–${m.d90[1]}</span></td><td class="n">${m.good_wins}/${m.good_games}</td>`+
       `<td class="n">${m.deception} <span class="ci">${m.v90[0]}–${m.v90[1]}</span></td><td class="n">${m.evil_wins}/${m.evil_games}</td>`;
     tb.appendChild(tr);
@@ -120,7 +120,7 @@ function draw(k){
   const svg=document.getElementById('ch-'+k); svg.innerHTML='';
   const W=Math.max(300, svg.parentNode.clientWidth-28), narrow=W<520, H=narrow?360:400;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('height',H);
-  const m={l:40,r:10,t:10,b:26}, x0=Date.UTC(2026,0,1), x1=Date.UTC(2026,9,15), y0=1000, y1=2000;
+  const m={l:40,r:10,t:10,b:26}, x0=Date.UTC(2026,0,1), x1=Math.max(...M.map(q=>day(q.date)))+25*864e5, y0=1000, y1=2000;
   const X=t=>m.l+(t-x0)/(x1-x0)*(W-m.l-m.r), Y=v=>m.t+(y1-v)/(y1-y0)*(H-m.t-m.b);
   const surface=css('--panel'), grid=css('--grid'), rule=css('--rule');
   // grid + axes
@@ -131,7 +131,7 @@ function draw(k){
   }
   el('line',{x1:m.l,x2:W-m.r,y1:Y(1500),y2:Y(1500),stroke:rule,'stroke-width':1.5,'stroke-dasharray':'2 3'},svg);
   const avg=el('text',{x:m.l+4,y:Y(1500)-5,'text-anchor':'start',class:'tick'},svg); avg.textContent='average 1500';
-  for(let mo=0; mo<=9; mo++){
+  for(let mo=0; mo<=11 && Date.UTC(2026,mo,1)<=x1; mo++){
     if(narrow && mo%2) continue;
     const t=el('text',{x:X(Date.UTC(2026,mo,1)),y:H-8,'text-anchor':'middle',class:'tick'},svg); t.textContent=MON[mo];
     el('line',{x1:X(Date.UTC(2026,mo,1)),x2:X(Date.UTC(2026,mo,1)),y1:H-m.b,y2:H-m.b+4,stroke:rule},svg);
@@ -146,12 +146,13 @@ function draw(k){
   // intervals, then markers on top
   const val=q=>k==='d'?q.detection:q.deception, ci=q=>k==='d'?q.d90:q.v90, pts=[];
   for(const q of M){
-    const c=css(q.lab==='Anthropic'?'--anth':'--oai'), x=X(day(q.date)), [lo,hi]=ci(q);
+    const c=css(q.lab==='Anthropic'?'--anth':q.lab==='Google'?'--goog':'--oai'), x=X(day(q.date)), [lo,hi]=ci(q);
     el('line',{x1:x,x2:x,y1:Y(lo),y2:Y(hi),stroke:c,'stroke-width':2,opacity:.45,'stroke-linecap':'round'},svg);
     pts.push({q,x,y:Y(val(q)),c});
   }
   for(const p of pts){
     if(p.q.lab==='Anthropic') el('circle',{cx:p.x,cy:p.y,r:5,fill:p.c,stroke:surface,'stroke-width':2},svg);
+    else if(p.q.lab==='Google') el('rect',{x:p.x-5,y:p.y-5,width:10,height:10,rx:1.5,fill:p.c,stroke:surface,'stroke-width':2,transform:`rotate(45 ${p.x} ${p.y})`},svg);
     else el('rect',{x:p.x-5,y:p.y-5,width:10,height:10,rx:1.5,fill:p.c,stroke:surface,'stroke-width':2},svg);
   }
   // direct labels: of 8 spots around the marker, take the one inside the plot that overlaps least
