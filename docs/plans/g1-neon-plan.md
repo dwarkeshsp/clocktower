@@ -1,4 +1,4 @@
-# Gemini 4 Neon: rating plan (stages 1-2 done; top-up running)
+# Gemini 4 Neon: rating plan (done: 1753 ±56 on 90 games)
 
 Status, Nov 27: the pilot has run (one pair vs GPT-6.1 Sol, 1-1). The adapter works against the live API with no
 changes: schema honoured, thought parts and `thoughtSignature`s carried across turns, no errors. Model id
@@ -10,6 +10,15 @@ Stage 2 (`g1c`, 48 games chosen by `allocate`) was launched the same day.
 Status, Dec 10 (later): stage 2 is done: **Neon 1746, 90% interval [1690, 1821] (±66) on 72 games** (detection 1847,
 deception 1655). That is wider than the ±60 target (the allocator's Fisher estimate was ±59; Neon's rating rose
 toward Astra, where each game tells less), so the same rule was rerun: stage 3 (`g1d`, 18 games, about $307).
+
+**Final, Dec 10: Gemini 4 Neon 1753, 90% interval [1709, 1822] (±56) on 90 rated games** (detection 1833
+[1738, 1962], deception 1671 [1580, 1790]). Level with GPT-6.1 Sol (1753) and Fable 5.2 (1756), below GPT-6 Astra
+(1928) and GPT-6.2 Astra (1968). Stage 3: 3-7 vs GPT-6.2 Astra, 1-1 each vs GPT-6 Astra, GPT-6.1 Sol and Opus 5.5,
+2-0 vs GPT-5.6 Sol; cost $383 (Gemini $248, OpenAI $126, Anthropic $8).
+
+Total spend on this container's ledger, everything included (pilot, memory checks, the two short aborted launches):
+**$1,743**, of which about $1,170 Gemini, $450 OpenAI and $125 Anthropic. The rated games alone: Gemini $1,056,
+OpenAI $441, Anthropic $120.
 
 ## Stage 2 results (Dec 10)
 

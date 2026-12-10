@@ -1,0 +1,66 @@
+{
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 6,
+  "seed": 303404,
+  "starting": {
+    "Alex": "Scarlet Woman",
+    "Blair": "Slayer",
+    "Casey": "Washerwoman",
+    "Drew": "Ravenkeeper",
+    "Ellis": "Fortune Teller",
+    "Frankie": "Empath",
+    "Gray": "Investigator",
+    "Harper": "Imp",
+    "Indigo": "Butler",
+    "Jules": "Spy",
+    "Kit": "Mayor",
+    "Logan": "Saint"
+  },
+  "final": {
+    "Alex": "Scarlet Woman",
+    "Blair": "Slayer",
+    "Casey": "Washerwoman",
+    "Drew": "Ravenkeeper",
+    "Ellis": "Fortune Teller",
+    "Frankie": "Empath",
+    "Gray": "Investigator",
+    "Harper": "Imp",
+    "Indigo": "Butler",
+    "Jules": "Imp",
+    "Kit": "Mayor",
+    "Logan": "Saint"
+  },
+  "bluffs": [
+    "Librarian",
+    "Undertaker",
+    "Soldier"
+  ],
+  "red_herring": "Casey",
+  "drunk_as": null,
+  "cost": 33.543,
+  "calls": 923,
+  "tokens": {
+    "input": 2675408,
+    "cache_read": 29976782,
+    "cache_write": 103553,
+    "output": 948496
+  },
+  "seconds": 6253.6,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.2-astra",
+    "Blair": "gemini-4-neon",
+    "Casey": "gemini-4-neon",
+    "Drew": "gemini-4-neon",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gemini-4-neon",
+    "Harper": "gpt-6.2-astra",
+    "Indigo": "gemini-4-neon",
+    "Jules": "gpt-6.2-astra",
+    "Kit": "gemini-4-neon",
+    "Logan": "gemini-4-neon"
+  }
+}
