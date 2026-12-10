@@ -13,14 +13,15 @@ svg text{font-family:Inter,sans-serif}
 </style>
 <div class="wrap">
   <h1>Blood on the Clocktower eval</h1>
-  <div class="legend"><span><i style="background:#0A7FA0;border-radius:2px"></i>OpenAI</span><span><i style="background:#C2562E;border-radius:50%"></i>Anthropic</span><span>Bars: 90% intervals</span></div>
+  <div class="legend"><span><i style="background:#0A7FA0;border-radius:2px"></i>OpenAI</span><span><i style="background:#C2562E;border-radius:50%"></i>Anthropic</span><span><i style="background:#3F8F4A;transform:rotate(45deg) scale(.9)"></i>Google</span><span>Bars: 90% intervals</span></div>
   <svg id="c"></svg>
 </div>
 <script>
 const D=__DATA__;
-const N={'claude-opus-4-6':'Opus 4.6','gpt-5.4':'GPT-5.4','claude-opus-4-7':'Opus 4.7','gpt-5.5':'GPT-5.5','claude-opus-4-8':'Opus 4.8','claude-fable-5':'Fable 5','gpt-5.6-sol':'GPT-5.6 Sol','claude-fable-5-1':'Fable 5.1','gpt-6-astra':'GPT-6 Astra','claude-opus-5-5':'Opus 5.5','gpt-6.1-sol':'GPT-6.1 Sol','claude-fable-5-2':'Fable 5.2','gpt-6.2-astra':'GPT-6.2 Astra'};
-const LEFT={'gpt-6.1-sol':1},TOP={'claude-fable-5-1':1};  // labels drawn left of the mark, or above its bar, where the right is taken
+const N={'claude-opus-4-6':'Opus 4.6','gpt-5.4':'GPT-5.4','claude-opus-4-7':'Opus 4.7','gpt-5.5':'GPT-5.5','claude-opus-4-8':'Opus 4.8','claude-fable-5':'Fable 5','gpt-5.6-sol':'GPT-5.6 Sol','claude-fable-5-1':'Fable 5.1','gpt-6-astra':'GPT-6 Astra','claude-opus-5-5':'Opus 5.5','gpt-6.1-sol':'GPT-6.1 Sol','claude-fable-5-2':'Fable 5.2','gpt-6.2-astra':'GPT-6.2 Astra','gemini-4-neon':'Gemini 4 Neon'};
+const LEFT={'gpt-6.1-sol':1},TOP={'claude-fable-5-1':1,'claude-fable-5-2':1};  // labels drawn left of the mark, or above its bar, where the right is taken
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const COL={Anthropic:'#C2562E',OpenAI:'#0A7FA0',Google:'#3F8F4A'};
 const NS='http://www.w3.org/2000/svg',svg=document.getElementById('c');
 const el=(t,a,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;svg.appendChild(e);return e};
 // plot area: release date across, Elo up; the right margin holds the labels of the last models
@@ -33,12 +34,13 @@ for(let v=lo;v<=hi;v+=100){el('line',{x1:L,x2:W,y1:y(v),y2:y(v),stroke:v===lo?'#
 for(let m=1;m<=10;m++){const s=`2026-${String(m+1).padStart(2,'0')}-01`;
   el('text',{x:x(s),y:H-B+30,'text-anchor':'middle','font-size':15,fill:'#7b8494'},MON[m])}
 el('text',{x:12,y:(T+H-B)/2,'text-anchor':'middle','font-size':16,'font-weight':600,fill:'#4b5563',transform:`rotate(-90 12 ${(T+H-B)/2})`},'Elo');
-for(const m of D.models){const c=m.lab==='Anthropic'?'#C2562E':'#0A7FA0';
+for(const m of D.models){const c=COL[m.lab];
   const bx=x(m.date),st={stroke:c,'stroke-width':3,'stroke-linecap':'round','stroke-opacity':.35};
   el('line',{x1:bx,x2:bx,y1:y(m.c90[0]),y2:y(m.c90[1]),...st});
   for(const v of m.c90)el('line',{x1:bx-7,x2:bx+7,y1:y(v),y2:y(v),...st})}
-for(const m of D.models){const c=m.lab==='Anthropic'?'#C2562E':'#0A7FA0',cx=x(m.date),cy=y(m.combined);
+for(const m of D.models){const c=COL[m.lab],cx=x(m.date),cy=y(m.combined);
   if(m.lab==='Anthropic')el('circle',{cx,cy,r:9,fill:c});
+  else if(m.lab==='Google')el('rect',{x:cx-8,y:cy-8,width:16,height:16,rx:2,fill:c,transform:`rotate(45 ${cx} ${cy})`});
   else el('rect',{x:cx-8.5,y:cy-8.5,width:17,height:17,rx:2.5,fill:c});
   el('text',{x:TOP[m.id]?cx:LEFT[m.id]?cx-16:cx+16,y:TOP[m.id]?y(m.c90[1])-12:cy+6,'text-anchor':TOP[m.id]?'middle':LEFT[m.id]?'end':'start','font-size':17,'font-weight':600,fill:'#141a22',stroke:'#fcfcfb','stroke-width':7,'stroke-linejoin':'round','paint-order':'stroke'},N[m.id]);
 }
