@@ -1,97 +1,97 @@
 {
  "Anthropic|c": {
-  "slope": 527,
-  "intercept": 1132,
+  "slope": 529,
+  "intercept": 1109,
   "ci": [
-   413,
-   671
+   421,
+   657
   ]
  },
  "Anthropic|d": {
-  "slope": 451,
-  "intercept": 1150,
+  "slope": 505,
+  "intercept": 1116,
   "ci": [
-   296,
-   632
+   350,
+   664
   ]
  },
  "Anthropic|v": {
-  "slope": 540,
-  "intercept": 1154,
+  "slope": 500,
+  "intercept": 1141,
   "ci": [
-   378,
-   742
+   347,
+   701
   ]
  },
  "OpenAI|c": {
-  "slope": 955,
-  "intercept": 1072,
+  "slope": 897,
+  "intercept": 1064,
   "ci": [
-   851,
-   1129
+   796,
+   1039
   ]
  },
  "OpenAI|d": {
-  "slope": 966,
-  "intercept": 1076,
+  "slope": 864,
+  "intercept": 1075,
   "ci": [
-   828,
-   1198
+   741,
+   1029
   ]
  },
  "OpenAI|v": {
-  "slope": 887,
-  "intercept": 1088,
+  "slope": 881,
+  "intercept": 1072,
   "ci": [
-   749,
-   1094
+   767,
+   1068
   ]
  },
  "all|c": {
-  "slope": 730,
-  "intercept": 1103,
+  "slope": 764,
+  "intercept": 1064,
   "ci": [
-   645,
-   852
+   691,
+   880
   ]
  },
  "all|d": {
-  "slope": 736,
-  "intercept": 1099,
+  "slope": 769,
+  "intercept": 1060,
   "ci": [
-   649,
-   889
+   695,
+   901
   ]
  },
  "all|v": {
-  "slope": 670,
-  "intercept": 1135,
+  "slope": 702,
+  "intercept": 1099,
   "ci": [
-   581,
-   820
+   620,
+   853
   ]
  },
  "gap|d": {
-  "slope": 515,
+  "slope": 358,
   "ci": [
-   323,
-   798
+   169,
+   583
+  ],
+  "p_openai_faster": 0.995
+ },
+ "gap|v": {
+  "slope": 381,
+  "ci": [
+   191,
+   616
   ],
   "p_openai_faster": 1.0
  },
- "gap|v": {
-  "slope": 347,
-  "ci": [
-   121,
-   613
-  ],
-  "p_openai_faster": 0.993
- },
  "gap|c": {
-  "slope": 428,
+  "slope": 368,
   "ci": [
-   301,
-   610
+   239,
+   519
   ],
   "p_openai_faster": 1.0
  }
