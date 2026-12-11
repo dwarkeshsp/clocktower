@@ -57,19 +57,20 @@ HOME = 'https://clocktowerbench.com'
 # What the lobby offers, strongest first: the 2026 rating (docs/plans/f2-ratings.json) and the fitted
 # cost of one AI seat for one game (v16-v17 results), so a host can see roughly what a game costs.
 MODELS = [
-    ('gpt-6.2-astra', 'GPT-6.2 Astra', 1968, 1.51),
-    ('gpt-6-astra', 'GPT-6 Astra', 1928, 1.85),
-    ('claude-fable-5-2', 'Claude Fable 5.2', 1756, 3.88),
-    ('gpt-6.1-sol', 'GPT-6.1 Sol', 1753, 0.11),
-    ('gpt-5.6-sol', 'GPT-5.6 Sol', 1576, 0.74),
-    ('claude-fable-5-1', 'Claude Fable 5.1', 1565, 2.66),
+    ('gpt-6.3-astra', 'GPT-6.3 Astra', 1995, 0.92),
+    ('gpt-6.2-astra', 'GPT-6.2 Astra', 1949, 1.51),
+    ('gpt-6-astra', 'GPT-6 Astra', 1886, 1.85),
+    ('claude-fable-5-2', 'Claude Fable 5.2', 1770, 3.88),
+    ('gpt-6.1-sol', 'GPT-6.1 Sol', 1754, 0.11),
+    ('gpt-5.6-sol', 'GPT-5.6 Sol', 1573, 0.74),
+    ('claude-fable-5-1', 'Claude Fable 5.1', 1569, 2.66),
     ('claude-opus-5-5', 'Claude Opus 5.5', 1539, 0.85),
-    ('claude-fable-5', 'Claude Fable 5', 1535, 10.43),
-    ('gpt-5.5', 'GPT-5.5', 1494, 1.91),
-    ('claude-opus-4-6', 'Claude Opus 4.6', 1427, 3.30),
-    ('gpt-5.4', 'GPT-5.4', 1265, 3.87),
-    ('claude-opus-4-7', 'Claude Opus 4.7', 1228, 2.77),
-    ('claude-opus-4-8', 'Claude Opus 4.8', 1191, 8.44),
+    ('claude-fable-5', 'Claude Fable 5', 1539, 10.43),
+    ('gpt-5.5', 'GPT-5.5', 1498, 1.91),
+    ('claude-opus-4-6', 'Claude Opus 4.6', 1432, 3.30),
+    ('gpt-5.4', 'GPT-5.4', 1273, 3.87),
+    ('claude-opus-4-7', 'Claude Opus 4.7', 1236, 2.77),
+    ('claude-opus-4-8', 'Claude Opus 4.8', 1201, 8.44),
     ('random', 'Practice bots (random moves, free)', None, 0.0),
 ]
 TEAMS = ('good', 'evil', 'any')

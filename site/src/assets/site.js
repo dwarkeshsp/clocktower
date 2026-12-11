@@ -149,7 +149,8 @@
       boxes.some((o) => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y);
     for (const it of items) {
       const w = it.text.length * 7.2 + 4, h = 16, r = it.r + 5;
-      const cands = [[it.x + r, it.y - h / 2, 'start'], [it.x - r - w, it.y - h / 2, 'end'], [it.x - w / 2, it.y - r - h, 'middle'], [it.x - w / 2, it.y + r, 'middle']];
+      const cands = [[it.x + r, it.y - h / 2, 'start'], [it.x - r - w, it.y - h / 2, 'end'], [it.x - w / 2, it.y - r - h, 'middle'], [it.x - w / 2, it.y + r, 'middle'],
+        [it.x + it.r - w, it.y - r - h, 'end'], [it.x + it.r - w, it.y + r, 'end']];  // last resort near the right edge: above or below, ending at the mark
       for (const [x, y, anchor] of cands) {
         const b = { x, y, w, h };
         if (hit(b)) continue;
@@ -213,7 +214,7 @@
   /* ---------- chart: detection vs deception scatter ---------- */
   CT.chartSplit = (host, R) => CT.responsive(host, (W) => {
     const small = W < 560, H = Math.min(W, small ? 380 : 470), L = 48, Rm = 16, T = 12, B = 42;
-    const ms = R.models, lo = 1100, hi = 2000;
+    const ms = R.models, lo = 1100, hi = 2100;
     const x = (v) => L + (v - lo) / (hi - lo) * (W - L - Rm), y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
     const { el } = svgIn(host, W, H, 'Detection rating against deception rating');
     for (let v = lo + 100; v <= hi; v += 100) {

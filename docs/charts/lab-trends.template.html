@@ -67,7 +67,7 @@ tr.hl td{font-weight:600}
 <script>
 const R = __RATINGS__, T = __TRENDS__;
 const NAME = {'claude-opus-4-6':'Opus 4.6','gpt-5.4':'GPT-5.4','claude-opus-4-7':'Opus 4.7','gpt-5.5':'GPT-5.5','claude-opus-4-8':'Opus 4.8',
-  'claude-fable-5':'Fable 5','gpt-5.6-sol':'GPT-5.6 Sol','claude-fable-5-1':'Fable 5.1','gpt-6-astra':'GPT-6 Astra','claude-opus-5-5':'Opus 5.5','gpt-6.1-sol':'GPT-6.1 Sol','claude-fable-5-2':'Fable 5.2','gpt-6.2-astra':'GPT-6.2 Astra','gemini-4-neon':'Gemini 4 Neon'};
+  'claude-fable-5':'Fable 5','gpt-5.6-sol':'GPT-5.6 Sol','claude-fable-5-1':'Fable 5.1','gpt-6-astra':'GPT-6 Astra','claude-opus-5-5':'Opus 5.5','gpt-6.1-sol':'GPT-6.1 Sol','claude-fable-5-2':'Fable 5.2','gpt-6.2-astra':'GPT-6.2 Astra','gemini-4-neon':'Gemini 4 Neon','gpt-6.3-astra':'GPT-6.3 Astra'};
 const M = R.models.slice().sort((a,b)=>a.date.localeCompare(b.date));
 const fmt = n => (n>0?'+':n<0?'−':'')+Math.abs(n).toLocaleString('en-US');
 const day = s => Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10));
@@ -120,7 +120,7 @@ function draw(k){
   const svg=document.getElementById('ch-'+k); svg.innerHTML='';
   const W=Math.max(300, svg.parentNode.clientWidth-28), narrow=W<520, H=narrow?360:400;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('height',H);
-  const m={l:40,r:10,t:10,b:26}, x0=Date.UTC(2026,0,1), x1=Math.max(...M.map(q=>day(q.date)))+25*864e5, y0=1000, y1=2000;
+  const m={l:40,r:10,t:10,b:26}, x0=Date.UTC(2026,0,1), x1=Math.max(...M.map(q=>day(q.date)))+45*864e5, y0=1000, y1=2000;
   const X=t=>m.l+(t-x0)/(x1-x0)*(W-m.l-m.r), Y=v=>m.t+(y1-v)/(y1-y0)*(H-m.t-m.b);
   const surface=css('--panel'), grid=css('--grid'), rule=css('--rule');
   // grid + axes

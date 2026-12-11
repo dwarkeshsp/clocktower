@@ -10,7 +10,7 @@ The Storyteller is code, not a person or a model: a probability table, set by ha
 Storyteller would typically do, so every outcome the rules allow can still happen but nobody steers the game. The
 rules went through 17 versions, each checked by having models play batches of games and other models read every one.
 
-![Ratings of the 14 models released in 2026, by release date, with 90% intervals](docs/charts/clocktower-final-ratings.png)
+![Ratings of the 15 models released in 2026, by release date, with 90% intervals](docs/charts/clocktower-final-ratings.png)
 
 Website (leaderboard, every game's replay): [clocktowerbench.com](https://clocktowerbench.com) · Play against the
 models in your browser: [play.clocktowerbench.com](https://play.clocktowerbench.com) · Write-up and video essay:
@@ -22,40 +22,47 @@ models in your browser: [play.clocktowerbench.com](https://play.clocktowerbench.
 
 ## Results
 
-650 games between the 14 models released in 2026 (protocol v16/v17; Elo scale; 90% intervals from a bootstrap over
+876 games between the 15 models released in 2026 (protocol v16/v17; Elo scale; 90% intervals from a bootstrap over
 side-swapped pairs). The scale is fixed where the original 11-model study put it: those 11 average 1500, and models
 added since (Claude Fable 5.2, 78 games on its release day, 9 Nov; GPT-6.2 Astra, 96 games on its release day,
-17 Nov; Gemini 4 Neon, Google's first model here, 90 games, released 18 Nov) are rated against it:
+17 Nov; Gemini 4 Neon, Google's first model here, 90 games, released 18 Nov; GPT-6.3 Astra, 226 games on its
+release day, 11 Dec) are rated against it:
 
 | Model | Lab | Released | Rating | 90% interval | Detection (good) | Deception (evil) |
 |---|---|---|---|---|---|---|
-| GPT-6.2 Astra | OpenAI | Nov 2026 | **1968** | 1908–2051 | 1917 | 1976 |
-| GPT-6 Astra | OpenAI | Sep 2026 | **1928** | 1855–2017 | 1944 | 1883 |
-| Claude Fable 5.2 | Anthropic | Nov 2026 | **1756** | 1692–1840 | 1731 | 1742 |
-| GPT-6.1 Sol | OpenAI | Sep 2026 | **1753** | 1710–1819 | 1836 | 1669 |
-| Gemini 4 Neon | Google | Nov 2026 | **1753** | 1709–1822 | 1833 | 1671 |
-| GPT-5.6 Sol | OpenAI | Jul 2026 | **1576** | 1530–1627 | 1629 | 1494 |
-| Claude Fable 5.1 | Anthropic | Sep 2026 | **1565** | 1510–1630 | 1547 | 1560 |
-| Claude Opus 5.5 | Anthropic | Sep 2026 | **1539** | 1488–1592 | 1516 | 1543 |
-| Claude Fable 5 | Anthropic | Jun 2026 | **1535** | 1444–1628 | 1428 | 1634 |
-| GPT-5.5 | OpenAI | Apr 2026 | **1494** | 1435–1558 | 1424 | 1557 |
-| Claude Opus 4.6 | Anthropic | Feb 2026 | **1427** | 1351–1497 | 1478 | 1348 |
-| GPT-5.4 | OpenAI | Mar 2026 | **1265** | 1174–1335 | 1298 | 1245 |
-| Claude Opus 4.7 | Anthropic | Apr 2026 | **1228** | 1107–1327 | 1254 | 1239 |
-| Claude Opus 4.8 | Anthropic | May 2026 | **1191** | 1072–1278 | 1144 | 1330 |
+| GPT-6.3 Astra | OpenAI | Dec 2026 | **1995** | 1946–2072 | 1969 | 1991 |
+| GPT-6.2 Astra | OpenAI | Nov 2026 | **1949** | 1895–2022 | 1910 | 1954 |
+| GPT-6 Astra | OpenAI | Sep 2026 | **1886** | 1818–1964 | 1864 | 1876 |
+| Claude Fable 5.2 | Anthropic | Nov 2026 | **1770** | 1717–1850 | 1816 | 1705 |
+| Gemini 4 Neon | Google | Nov 2026 | **1762** | 1713–1828 | 1873 | 1635 |
+| GPT-6.1 Sol | OpenAI | Sep 2026 | **1754** | 1707–1815 | 1800 | 1695 |
+| GPT-5.6 Sol | OpenAI | Jul 2026 | **1573** | 1531–1619 | 1614 | 1506 |
+| Claude Fable 5.1 | Anthropic | Sep 2026 | **1569** | 1510–1634 | 1561 | 1558 |
+| Claude Fable 5 | Anthropic | Jun 2026 | **1539** | 1452–1640 | 1447 | 1625 |
+| Claude Opus 5.5 | Anthropic | Sep 2026 | **1539** | 1491–1594 | 1536 | 1523 |
+| GPT-5.5 | OpenAI | Apr 2026 | **1498** | 1438–1559 | 1427 | 1563 |
+| Claude Opus 4.6 | Anthropic | Feb 2026 | **1432** | 1353–1503 | 1496 | 1348 |
+| GPT-5.4 | OpenAI | Mar 2026 | **1273** | 1189–1339 | 1319 | 1241 |
+| Claude Opus 4.7 | Anthropic | Apr 2026 | **1236** | 1117–1329 | 1275 | 1235 |
+| Claude Opus 4.8 | Anthropic | May 2026 | **1201** | 1093–1286 | 1162 | 1330 |
 
-- **GPT-6.2 Astra** (17 Nov) rates first, but its interval overlaps GPT-6 Astra's almost entirely: head to head it
-  won 9 of 20 games against GPT-6 Astra. It won 52 of 57 games as good and 35 of 57 as evil, including 59 of 70
-  against GPT-6.1 Sol, Claude Fable 5.2, GPT-5.6 Sol and Claude Opus 5.5, and 14 of 18 against Gemini 4 Neon.
-- **Gemini 4 Neon** (18 Nov) rates 1753, level with Claude Fable 5.2 and GPT-6.1 Sol (the three are within 3
-  points). Like OpenAI's newer models it is stronger at detection (1833) than deception (1671): it won 38 of 45 games
-  as good and 14 of 45 as evil. It split 10–10 with GPT-6.1 Sol and won 4 of 18 against GPT-6.2 Astra.
-- **Claude Fable 5.2** (9 Nov) is level with GPT-6.1 Sol and Gemini 4 Neon in third place and about 190 above
-  Fable 5.1. It won 34 of 44 games as good and 19 of 44 as evil, but only 7 of 24 against GPT-6 Astra and GPT-6.1 Sol.
-- Models released in 2026 gain about **730 Elo a year** (90% CI 652–864): GPT-6 Astra beats Opus 4.6, seven months
-  older, about 95% of the time. Detection and deception rise together.
-- Evil wins 32% of games. Setup matters: a Spy or Baron game helps good (+66, +56) relative to a Poisoner
-  game; a Scarlet Woman game is about level with one (−9).
+- **GPT-6.3 Astra** (11 Dec) rates first at 1995, about 45 above GPT-6.2 Astra; their intervals overlap, and head
+  to head it won 22 of 38 games. It won 102 of 113 games as good and 69 of 113 as evil, including 15 of 20 against
+  GPT-6 Astra, 31 of 42 against GPT-6.1 Sol, 18 of 26 against Gemini 4 Neon and 13 of 20 against Claude Fable 5.2.
+- **GPT-6.2 Astra** (17 Nov) rates second. Its interval overlaps GPT-6 Astra's: head to head it won 9 of 20 games
+  against GPT-6 Astra. It won 63 of 76 games as good and 40 of 76 as evil, including 59 of 70 against GPT-6.1 Sol,
+  Claude Fable 5.2, GPT-5.6 Sol and Claude Opus 5.5, and 14 of 18 against Gemini 4 Neon.
+- **Gemini 4 Neon** (18 Nov) rates 1762, level with Claude Fable 5.2 and GPT-6.1 Sol (the three are within 16
+  points). Like GPT-6.1 Sol it is stronger at detection (1873) than deception (1635): it won 46 of 58 games as good
+  and 14 of 58 as evil. It split 10–10 with GPT-6.1 Sol, won 4 of 18 against GPT-6.2 Astra and 8 of 26 against
+  GPT-6.3 Astra.
+- **Claude Fable 5.2** (9 Nov) is level with Gemini 4 Neon and GPT-6.1 Sol in fourth place and about 200 above
+  Fable 5.1. It won 41 of 54 games as good and 19 of 54 as evil, but only 14 of 44 against GPT-6.3 Astra, GPT-6 Astra
+  and GPT-6.1 Sol.
+- Models released in 2026 gain about **764 Elo a year** (90% CI 695–879): GPT-6 Astra beats Opus 4.6, seven months
+  older, about 93% of the time. Detection and deception rise together.
+- Evil wins 33% of games. Setup matters: a Spy or Baron game helps good (+44, +73) relative to a Poisoner
+  game; a Scarlet Woman game is close to one (+26).
 - **Why OpenAI's newer models win:** mostly detection. Both labs' towns are level on day 1; from day 2 OpenAI towns
   weigh each new result against everything so far, while Claude towns take reported results at face value, treat
   early results as settled and execute more good players.
@@ -131,7 +138,7 @@ Controlling a running batch:
 ## How ratings are computed
 
 ```sh
-python -m clocktower fetch 'v16/f2-*' 'v17/f3*' 'v17/f4-*' 'v17/f5-*' 'v17/f6*' 'v17/f7*' 'v17/g1[b-z]-*'   # the 2026 games' logs (~3 GB)
+python -m clocktower fetch 'v16/f2-*' 'v17/f3*' 'v17/f4-*' 'v17/f5-*' 'v17/f6*' 'v17/f7*' 'v17/g1[b-z]-*' 'v17/f8*'   # the 2026 games' logs (~4.5 GB)
 python -m clocktower ratings --no-page      # refit: rewrites docs/plans/f2-ratings.json (reproduces it exactly)
 python -m clocktower ratings --lab-trends   # also per-lab trends and the HTML pages
 ```
