@@ -1,0 +1,127 @@
+{
+ "note": "GPT-6.3 Astra, stage 3: allocated after a refit on the 90 f8/f8b games finished by then (GPT-6.3 Astra at 2006, 90 percent interval 1933-2106). The rule, fixed before any results: add, one at a time, the side-swapped pair that most narrows GPT-6.3 Astra's interval per dollar (Fisher information at the fitted ratings, pair costs as observed), until its 90 percent half-width is within 65 Elo, with at most 20 pairs per opponent and no opponent above a quarter of its games (estimate $1,111). Budget is a safety cap on this container's ledger ($3500 spent before launch). Allocated by clocktower.allocate {'target': 65, 'floor': 0, 'cap': 20, 'share': 0.25, 'z': 2.5}.",
+ "out": "games/v17/f8c",
+ "seed": 222000,
+ "players": "10-12",
+ "budget": 6000,
+ "matchups": [
+  {
+   "name": "opus55-v-astra63",
+   "good": "claude-opus-5-5",
+   "evil": "gpt-6.3-astra",
+   "pairs": 20,
+   "seed": 222000,
+   "minions": [
+    "Poisoner",
+    "Scarlet Woman",
+    "Baron",
+    "Spy",
+    "Poisoner",
+    "Scarlet Woman",
+    "Baron",
+    "Spy",
+    "Poisoner",
+    "Scarlet Woman",
+    "Baron",
+    "Spy",
+    "Poisoner",
+    "Scarlet Woman",
+    "Baron",
+    "Spy",
+    "Poisoner",
+    "Scarlet Woman",
+    "Baron",
+    "Spy"
+   ],
+   "why": "precision 20",
+   "est_cost": 307
+  },
+  {
+   "name": "neon-v-astra63",
+   "good": "gemini-4-neon",
+   "evil": "gpt-6.3-astra",
+   "pairs": 3,
+   "seed": 222100,
+   "minions": [
+    "Baron",
+    "Poisoner",
+    "Baron"
+   ],
+   "why": "precision 3",
+   "est_cost": 98
+  },
+  {
+   "name": "gpt56sol-v-astra63",
+   "good": "gpt-5.6-sol",
+   "evil": "gpt-6.3-astra",
+   "pairs": 20,
+   "seed": 222200,
+   "minions": [
+    "Spy",
+    "Scarlet Woman",
+    "Baron",
+    "Poisoner",
+    "Spy",
+    "Scarlet Woman",
+    "Baron",
+    "Poisoner",
+    "Spy",
+    "Scarlet Woman",
+    "Baron",
+    "Poisoner",
+    "Spy",
+    "Scarlet Woman",
+    "Baron",
+    "Poisoner",
+    "Spy",
+    "Scarlet Woman",
+    "Baron",
+    "Poisoner"
+   ],
+   "why": "precision 20",
+   "est_cost": 350
+  },
+  {
+   "name": "sol61-v-astra63",
+   "good": "gpt-6.1-sol",
+   "evil": "gpt-6.3-astra",
+   "pairs": 11,
+   "seed": 222300,
+   "minions": [
+    "Baron",
+    "Spy",
+    "Baron",
+    "Poisoner",
+    "Spy",
+    "Scarlet Woman",
+    "Baron",
+    "Poisoner",
+    "Spy",
+    "Scarlet Woman",
+    "Baron"
+   ],
+   "why": "precision 11",
+   "est_cost": 146
+  },
+  {
+   "name": "astra62-v-astra63",
+   "good": "gpt-6.2-astra",
+   "evil": "gpt-6.3-astra",
+   "pairs": 9,
+   "seed": 222400,
+   "minions": [
+    "Scarlet Woman",
+    "Spy",
+    "Baron",
+    "Scarlet Woman",
+    "Spy",
+    "Baron",
+    "Poisoner",
+    "Scarlet Woman",
+    "Spy"
+   ],
+   "why": "precision 9",
+   "est_cost": 210
+  }
+ ]
+}

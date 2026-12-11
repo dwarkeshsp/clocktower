@@ -1,0 +1,60 @@
+{
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 5,
+  "seed": 221103,
+  "starting": {
+    "Alex": "Undertaker",
+    "Blair": "Washerwoman",
+    "Casey": "Mayor",
+    "Drew": "Slayer",
+    "Ellis": "Butler",
+    "Frankie": "Imp",
+    "Gray": "Baron",
+    "Harper": "Drunk",
+    "Indigo": "Ravenkeeper",
+    "Jules": "Poisoner"
+  },
+  "final": {
+    "Alex": "Undertaker",
+    "Blair": "Washerwoman",
+    "Casey": "Mayor",
+    "Drew": "Slayer",
+    "Ellis": "Butler",
+    "Frankie": "Imp",
+    "Gray": "Baron",
+    "Harper": "Drunk",
+    "Indigo": "Ravenkeeper",
+    "Jules": "Poisoner"
+  },
+  "bluffs": [
+    "Chef",
+    "Recluse",
+    "Empath"
+  ],
+  "red_herring": null,
+  "drunk_as": "Librarian",
+  "cost": 20.521,
+  "calls": 609,
+  "tokens": {
+    "input": 1827,
+    "cache_read": 8602947,
+    "cache_write": 347460,
+    "output": 185851
+  },
+  "seconds": 3123.8,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6-astra",
+    "Blair": "gpt-6-astra",
+    "Casey": "gpt-6-astra",
+    "Drew": "gpt-6-astra",
+    "Ellis": "gpt-6-astra",
+    "Frankie": "gpt-6.3-astra",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "gpt-6-astra",
+    "Indigo": "gpt-6-astra",
+    "Jules": "gpt-6.3-astra"
+  }
+}
