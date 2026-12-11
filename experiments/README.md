@@ -35,6 +35,7 @@ versions record what was run; replaying them exactly needs the code as it was at
 | [`g1b-neon.json`](g1b-neon.json) | Dec 10 | 24 | v17 | Gemini 4 Neon, stage 1: four pairs each against GPT-6.1 Sol, Opus 5.5 and GPT-6.2 Astra; the rest allocated after a refit | 417 |
 | [`g1c-neon.json`](g1c-neon.json) | Dec 10 | 48 | v17 | Gemini 4 Neon, stage 2: by information per dollar after a refit on g1b (at most 10 pairs per opponent), until ±60 | 818 |
 | [`g1d-neon.json`](g1d-neon.json) | Dec 10 | 18 | v17 | Gemini 4 Neon, stage 3: the same rule after a refit on g1b+g1c left it at ±66 | 383 |
+| [`f8-astra63.json`](f8-astra63.json) | running | 38 | v17 | GPT-6.3 Astra, the day it came out: five pairs each against GPT-6.2 Astra, GPT-6 Astra and GPT-6.1 Sol, two each against Fable 5.2 and Gemini 4 Neon; the rest allocated after a refit | — |
 
 Costs are summed from each game's `calls.jsonl` (resumed games replay from their last dusk, so these slightly
 undercount). The 2026 ratings use f2 (minus Opus 4.8's 20 v16 games), f3, f3b, f4, f5 (386 games, the original

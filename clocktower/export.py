@@ -48,6 +48,7 @@ MODELS = {
     'gpt-6-astra': ('GPT-6 Astra', 'OpenAI'), 'claude-opus-5-5': ('Opus 5.5', 'Anthropic'),
     'gpt-6.1-sol': ('GPT-6.1 Sol', 'OpenAI'), 'claude-fable-5-2': ('Fable 5.2', 'Anthropic'),
     'gpt-6.2-astra': ('GPT-6.2 Astra', 'OpenAI'), 'gemini-4-neon': ('Gemini 4 Neon', 'Google'),
+    'gpt-6.3-astra': ('GPT-6.3 Astra', 'OpenAI'),
 }
 MIXED_ID = 'mixed:claude-opus-5-5+gpt-5.6-sol'
 

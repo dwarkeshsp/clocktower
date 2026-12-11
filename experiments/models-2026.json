@@ -99,5 +99,13 @@
   "released": "2026-11-18",
   "note": "added after the 2026 study; not part of the 1500 average",
   "centre": false
+ },
+ {
+  "id": "gpt-6.3-astra",
+  "short": "astra63",
+  "lab": "OpenAI",
+  "released": "2026-12-11",
+  "note": "added after the 2026 study; not part of the 1500 average",
+  "centre": false
  }
 ]

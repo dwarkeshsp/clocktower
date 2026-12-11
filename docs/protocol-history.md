@@ -139,6 +139,8 @@ reasoning carried back (as the engine does) and 3 with it stripped (control).
   (low, medium, high, xhigh, max) matches the other labs', so it plays at high like everyone else; it rejects
   `minimal`, so its ceiling retry runs at low. The two g1 pilot games ran before this check, with the
   "reasoning" prompt line, and are left out of the ratings.
+- Dec 11: GPT-6.3 Astra sees its earlier reasoning: carried 5/9 revealed its secret (4 NO ACCESS), stripped 0/9. It is
+  registered as memory 'reasoning', like the other GPT-6 models. Effort ladder low to max; it plays at high.
 The engine records each team's memory mode in config.json (`good_memory`, `evil_memory`).
 
 Calibration c1 (Sept 28): Opus 5.5 vs Opus 5.5 and GPT-6 Sol vs Sol, at 9 and 12 players, 10 games

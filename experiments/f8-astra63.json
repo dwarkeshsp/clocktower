@@ -1,0 +1,39 @@
+{
+ "note": "GPT-6.3 Astra, the day it came out. Stage 1: five side-swapped pairs each against GPT-6.2 Astra, GPT-6 Astra and GPT-6.1 Sol (close-rated, so informative whatever its rating turns out to be), and two pairs each against Fable 5.2 and Gemini 4 Neon. The rest is allocated after a refit (f8b), to a 90% half-width of about 60 Elo. Memory 'reasoning' (memory check Dec 11: carried 5/9 revealed, stripped 0/9).",
+ "out": "games/v17/f8",
+ "seed": 220000,
+ "players": "10-12",
+ "budget": 2543,
+ "matchups": [
+  {
+   "name": "astra63-v-astra62",
+   "good": "gpt-6.3-astra",
+   "evil": "gpt-6.2-astra",
+   "pairs": 5
+  },
+  {
+   "name": "astra63-v-astra",
+   "good": "gpt-6.3-astra",
+   "evil": "gpt-6-astra",
+   "pairs": 5
+  },
+  {
+   "name": "astra63-v-sol61",
+   "good": "gpt-6.3-astra",
+   "evil": "gpt-6.1-sol",
+   "pairs": 5
+  },
+  {
+   "name": "astra63-v-fable52",
+   "good": "gpt-6.3-astra",
+   "evil": "claude-fable-5-2",
+   "pairs": 2
+  },
+  {
+   "name": "astra63-v-neon",
+   "good": "gpt-6.3-astra",
+   "evil": "gemini-4-neon",
+   "pairs": 2
+  }
+ ]
+}
