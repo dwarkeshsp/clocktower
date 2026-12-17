@@ -204,7 +204,7 @@
       const node = marker(el, p.lab, p.x, p.y, small ? 8.5 : 10, {}, g);
       const hitArea = el('circle', { cx: p.x, cy: p.y, r: 16, fill: 'transparent', style: 'cursor:pointer' }, null, g);
       const m = p.m;
-      CT.hover(hitArea, () => `<b>${CT.esc(CT.name(R, m.id))}</b> · ${m.lab}<br>${CT.fmtDate(m.date)}<br>${metric[0].toUpperCase() + metric.slice(1)}: <b>${m[key[0]]}</b> (90%: ${m[key[1]][0]}–${m[key[1]][1]})<br>As good ${m.good_wins}/${m.good_games} · as evil ${m.evil_wins}/${m.evil_games}`);
+      CT.hover(hitArea, () => `<b>${CT.esc(CT.name(R, m.id))}</b> · ${m.lab}<br>${CT.fmtDate(m.date)}<br>${metric[0].toUpperCase() + metric.slice(1)}: <b>${m[key[0]]}</b> (90%: ${m[key[1]][0]}–${m[key[1]][1]})`);
       node.style.pointerEvents = 'none';
     }
     placeLabels(el, pts.slice().sort((a, b) => b.m[key[0]] - a.m[key[0]]).map((p) => ({ x: p.x, y: p.y, r: 10, text: CT.name(R, p.m.id) })),
@@ -233,7 +233,7 @@
       marker(el, p.lab, p.x, p.y, 10);
       const h = el('circle', { cx: p.x, cy: p.y, r: 16, fill: 'transparent', style: 'cursor:pointer' });
       const m = p.m;
-      CT.hover(h, () => `<b>${CT.esc(CT.name(R, m.id))}</b><br>Detection ${m.detection} (${m.d90[0]}–${m.d90[1]})<br>Deception ${m.deception} (${m.v90[0]}–${m.v90[1]})<br>Won ${m.good_wins}/${m.good_games} as good, ${m.evil_wins}/${m.evil_games} as evil`);
+      CT.hover(h, () => `<b>${CT.esc(CT.name(R, m.id))}</b><br>Detection ${m.detection} (${m.d90[0]}–${m.d90[1]})<br>Deception ${m.deception} (${m.v90[0]}–${m.v90[1]})`);
     }
     const ticks = [{ x: x(hi) - 78, y: y(1785) - 12, w: 76, h: 16 }];  // the 'equal at both' note
     for (let v = lo + 100; v <= hi; v += 100) if (!(small && v % 200)) ticks.push({ x: 0, y: y(v) - 8, w: L - 4, h: 16 });
@@ -345,7 +345,7 @@
     const pos = (v) => ((v - lo) / (hi - lo) * 100).toFixed(2) + '%';
     const n = (v) => v.toLocaleString('en-US');
     const head = `<thead><tr><th class="num">#</th><th>Model</th><th class="hide-xs">Released</th><th class="barcell">Rating <span class="hide-sm">· 90% interval</span></th><th class="num">Elo</th>` +
-      (compact ? '' : '<th class="num hide-sm">Detection</th><th class="num hide-sm">Deception</th><th class="num hide-sm">Won as good</th><th class="num hide-sm">Won as evil</th>') + '</tr></thead>';
+      (compact ? '' : '<th class="num hide-sm">Detection</th><th class="num hide-sm">Deception</th>') + '</tr></thead>';
     host.innerHTML = head + '<tbody>' + ms.map((m, i) => {
       const lab = CT.lab(R, m.id), [a, b] = m.c90;
       return `<tr>
@@ -354,11 +354,11 @@
         <td class="hide-xs dim">${MON[+m.date.slice(5, 7) - 1]}</td>
         <td class="barcell"><div class="bar" title="${n(m.combined)} (90%: ${n(a)}–${n(b)})"><span class="fill ${lab}" style="width:${pos(m.combined)}"></span><span class="ci" style="left:${pos(a)};width:calc(${pos(b)} - ${pos(a)});--k:${((m.combined - a) / (b - a) * 100).toFixed(1)}%"></span></div></td>
         <td class="num elo">${n(m.combined)}</td>` +
-        (compact ? '' : `<td class="num hide-sm">${n(m.detection)}</td><td class="num hide-sm">${n(m.deception)}</td><td class="num hide-sm dim">${m.good_wins}/${m.good_games}</td><td class="num hide-sm dim">${m.evil_wins}/${m.evil_games}</td>`) + '</tr>';
+        (compact ? '' : `<td class="num hide-sm">${n(m.detection)}</td><td class="num hide-sm">${n(m.deception)}</td>`) + '</tr>';
     }).join('') + '</tbody>';
     CT.$$('tbody tr', host).forEach((tr, i) => {
       const m = ms[i];
-      CT.hover(tr.querySelector('.bar'), () => `<b>${CT.esc(CT.name(R, m.id))}</b> · ${CT.lab(R, m.id)}<br>Rating ${n(m.combined)} (90%: ${n(m.c90[0])}–${n(m.c90[1])})<br>Detection ${n(m.detection)} · deception ${n(m.deception)}<br>Won ${m.good_wins}/${m.good_games} as good, ${m.evil_wins}/${m.evil_games} as evil`);
+      CT.hover(tr.querySelector('.bar'), () => `<b>${CT.esc(CT.name(R, m.id))}</b> · ${CT.lab(R, m.id)}<br>Rating ${n(m.combined)} (90%: ${n(m.c90[0])}–${n(m.c90[1])})<br>Detection ${n(m.detection)} · deception ${n(m.deception)}`);
     });
   };
 

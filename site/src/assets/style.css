@@ -439,8 +439,6 @@ details.think .body { margin-top: 4px; padding: 9px 12px; background: var(--surf
 /* Home: the video essay above the leaderboard, and the newest model in one line */
 .hero .wrap { padding-top: 56px; padding-bottom: 44px; }
 .feature-video { max-width: 880px; margin: 0 auto; }
-.lb-news { margin: 0 0 14px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--rule); border-left: 2px solid var(--gold); }
-.lb-news:empty { display: none; }
 @media (max-width: 600px) {
   .hero .wrap { padding-top: 32px; padding-bottom: 28px; }
 }
