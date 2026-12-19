@@ -103,6 +103,23 @@ Keys: `ANTHROPIC_API_KEY` for Claude models, `OPENAI_API_KEY` for OpenAI models,
 models no longer served by their lab (Opus 4.1, Sonnet 4). The log dataset is public, so downloads need no token.
 `ANTHROPIC_WORKSPACE_ID` is optional (sent as the `anthropic-workspace-id` header if your organisation needs it).
 
+On a Claude subscription instead of an API key: put `cc:` before a Claude model (`--model cc:claude-opus-5-5`,
+`--good-model cc:claude-sonnet-5-5`, ...) and its seats are played through the Claude Code command-line program,
+`claude -p`, under the login Claude Code has saved on this computer (install Claude Code and log in once; it need not
+be open, and the games share the account's limits with its other sessions). A game starts only if that login is a
+Claude subscription (checked with `claude auth status` at every start, a resume included), and `ANTHROPIC_*`
+variables are not passed on. `--claude-code-api-billing` plays the `cc:` seats on API billing instead (an
+`ANTHROPIC_API_KEY`, or a Console login), and then a game starts only if Claude Code reports API billing. The
+prompts, the reply schema, effort and the per-turn output limit are the benchmark's, but Claude Code adds context of
+its own (about 500 tokens on a seat's first turn, the account's email address among them, and about 35 on each later
+turn), so these games are not comparable with the API games behind the ratings; their logs name each model with its
+`cc:` prefix. `cost` in the logs is the calls' price at API list prices, and it counts toward `--budget`: on a
+subscription an API-equivalent figure, on API billing roughly the bill; `config.json` (`claude_code_billing`) and
+every call record (`billing`) say which. Every call in flight is one `claude` process (about 150 MB). Claude Code
+keeps each seat's conversation in its own folder (`~/.claude/projects/`); those files hold the account's email
+address, so the game folder gets no copy, and a stopped game resumes from Claude Code's files (same machine, account
+and `CLOCKTOWER_CLAUDE_CWD`). Details and limits: [`clocktower/llm_claude_code.py`](clocktower/llm_claude_code.py).
+
 ## Running a matchup or a tournament
 
 ```sh
@@ -203,6 +220,7 @@ alternative. See [`docs/hosting.md`](docs/hosting.md).
 | `clocktower/game.py` | Setup, nights, beats, nominations, votes; one typography for all speech |
 | `clocktower/prompts.py`, `schema.py` | The player system prompt and the fixed output schema ([full prompt](docs/player-prompt.md)) |
 | `clocktower/llm.py` | Claude and OpenAI conversations, per-model settings (`MODELS`), prices, context trimming, ledger |
+| `clocktower/llm_claude_code.py` | Claude models (`cc:` names) played through the Claude Code CLI, on a subscription by default |
 | `clocktower/agents.py`, `probe.py` | Seats (model, random bot); belief probes (out-of-game forks of a seat's conversation) |
 | `clocktower/tournament.py`, `supervise.py` | Plans, balanced Minions, the parallel launcher; batch health |
 | `clocktower/analyze.py`, `report.py` | Win rates, voting and probe scores; batch reports and replays |
