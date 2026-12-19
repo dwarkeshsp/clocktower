@@ -114,9 +114,9 @@ MODELS = {
 }
 
 
-# A model name with this prefix (e.g. 'cc:claude-haiku-4-5') is played on a Claude subscription by driving the
-# Claude Code CLI (llm_claude_code.py). It takes the settings and the API list price of the model it names, so its
-# logs record an API-equivalent cost and read as for an API game.
+# A model name with this prefix (e.g. 'cc:claude-haiku-4-5') is played by driving the Claude Code CLI, on a Claude
+# subscription unless API billing is asked for (llm_claude_code.py). It takes the settings and the API list price of
+# the model it names, so its logs read as for an API game (on a subscription the cost is an API-equivalent figure).
 CLAUDE_CODE_PREFIX = 'cc:'
 
 
@@ -757,7 +757,7 @@ def list_gemini_models(key=None):
 
 def conversation(client, system, schema, *, model, **kw):
     """A Claude, OpenAI, Gemini or OpenRouter conversation, by model name; 'cc:MODEL' plays a Claude model
-    through the Claude Code CLI on a Claude subscription (llm_claude_code.py)."""
+    through the Claude Code CLI, on a Claude subscription by default (llm_claude_code.py)."""
     if model.startswith(CLAUDE_CODE_PREFIX):
         from .llm_claude_code import ClaudeCodeConversation
         kw.pop('ttl', None)  # Claude Code sets its own cache lifetime

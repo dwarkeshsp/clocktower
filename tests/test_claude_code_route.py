@@ -16,6 +16,7 @@ import io
 import json
 import os
 import stat
+import subprocess
 import sys
 import tempfile
 import time
@@ -52,6 +53,41 @@ def atomic_write(path, text):
 
 
 ACCOUNT = 'player.one@example.invalid'  # Claude Code stores the account's email in every transcript
+ORG = 'Example Players Guild Ltd'  # and `auth status` names the organisation too
+
+if sys.argv[1:2] != ['-p'] and 'auth' in sys.argv:  # the login check: no model call, not counted as one
+    seen = {k: os.environ.get(k) for k in ('ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN')}
+    atomic_write(state / 'auth' / f'{time.time_ns():020d}-{uuid.uuid4().hex[:8]}.json',
+                 json.dumps({'argv': sys.argv[1:], **seen}))
+    # like Claude Code 2.1.353, the settings files are read unless --setting-sources "" comes before `auth` (after
+    # it, it was never tried, so here it does nothing); a key under "env" counts as an environment variable
+    reads = sys.argv[1:5] != ['--setting-sources', '', 'auth', 'status']
+    settings_file = Path(os.environ['CLAUDE_CONFIG_DIR']) / 'settings.json'
+    settings = json.loads(settings_file.read_text()) if reads and settings_file.exists() else {}
+    env = {**os.environ, **settings.get('env', {})}
+    saved = os.environ.get('FAKE_CLAUDE_LOGIN', 'claude.ai')  # the login saved by /login
+    who = {'email': ACCOUNT, 'orgName': ORG, 'orgId': 'org-planted-0000'}
+    if saved == 'not_json':  # an older Claude Code without the command
+        print("error: unknown command 'auth'")
+        sys.exit(1)
+    if saved == 'no_field':
+        print(json.dumps({'loggedIn': True, **who}))
+        sys.exit(0)
+    # as Claude Code 2.1.353 reports it: a key in the environment first, then a key helper, then a token, then the
+    # saved login
+    if env.get('ANTHROPIC_API_KEY'):
+        status = {'authMethod': 'api_key', 'apiKeySource': 'ANTHROPIC_API_KEY'}
+    elif settings.get('apiKeyHelper'):
+        status = {'authMethod': 'api_key_helper', 'apiKeySource': 'apiKeyHelper'}
+    elif env.get('CLAUDE_CODE_OAUTH_TOKEN'):
+        status = {'authMethod': 'oauth_token'}
+    else:
+        status = {'claude.ai': {'authMethod': 'claude.ai', 'subscriptionType': 'max'},
+                  'console': {'authMethod': 'api_key', 'apiKeySource': '/login managed key'},
+                  'other_source': {'authMethod': 'api_key', 'apiKeySource': 'some future source'},
+                  'bedrock': {'authMethod': 'third_party'}}.get(saved, {'authMethod': 'none'})
+    print(json.dumps({'loggedIn': status['authMethod'] != 'none', **status, **who}, indent=2))
+    sys.exit(1 if status['authMethod'] == 'none' else 0)
 
 
 def opt(name):
@@ -255,6 +291,10 @@ class FakeClaude:
         """Every call the fake recorded, in order (one file each: state/calls/<n>.json)."""
         return [json.loads(p.read_text()) for p in sorted((self.state / 'calls').glob('*.json'))]
 
+    def auth(self):
+        """Every `auth status` run, in order: its arguments, and the key and token it was given."""
+        return [json.loads(p.read_text()) for p in sorted((self.state / 'auth').glob('*.json'))]
+
     def sessions(self):
         """Every transcript file in the fake's Claude Code folder."""
         return sorted((self.home / 'projects').glob('*/*.jsonl'))
@@ -285,6 +325,7 @@ class RouteTest(unittest.TestCase):
         self.ledger = Ledger(Path(self.tmp.name) / 'ledger.jsonl')
         patches = [mock.patch.dict(os.environ, {**self.fake.env, 'ANTHROPIC_API_KEY': 'sk-should-not-pass',
                                                 'CLAUDECODE': '1', 'CLAUDE_CODE_SESSION_ID': 'parent'}),
+                   mock.patch.dict(llm_claude_code.LOGINS, clear=True),
                    mock.patch.object(llm_claude_code, 'RETRY_SECONDS', (0, 0, 0))]
         for p in patches:
             p.start()
@@ -492,6 +533,7 @@ class RouteTest(unittest.TestCase):
                                                   'slayer_shot': None}))
         line = json.loads((Path(self.tmp.name) / 'ledger.jsonl').read_text())
         self.assertEqual((line['cost'], line['label'], line['route']), (r['cost'], 'Alex', 'claude-code'))
+        self.assertEqual((r['billing'], line['billing']), ('subscription', 'subscription'))
         self.assertEqual(llm.spec(MODEL), llm.spec('claude-haiku-4-5'))
         self.assertEqual(llm.spec('cc:claude-sonnet-4-5-20250929')['thinking'], 'budget')
 
@@ -518,6 +560,123 @@ class RouteTest(unittest.TestCase):
             self.assertEqual(llm.base_model(name), name)
 
 
+# what the fake's `auth status` says besides the login: the account's email address and organisation
+PLANTED = (b'player.one@example.invalid', b'Example Players Guild', b'org-planted-0000')
+
+
+class LoginTest(unittest.TestCase):
+    """The login check (llm_claude_code.login) on each kind of login Claude Code 2.1.353 reported, with and without
+    --claude-code-api-billing, against the fake's `auth status`."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.fake = FakeClaude(self.tmp.name)
+        env = {k: v for k, v in os.environ.items() if k not in ('ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN')}
+        for p in (mock.patch.dict(os.environ, {**env, **self.fake.env}, clear=True),
+                  mock.patch.dict(llm_claude_code.LOGINS, clear=True)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def check(self, api_billing, saved='claude.ai', **env):
+        llm_claude_code.LOGINS.clear()
+        with mock.patch.dict(os.environ, {'FAKE_CLAUDE_LOGIN': saved, **env}):
+            return llm_claude_code.login(api_billing)
+
+    def refused(self, api_billing, saved='claude.ai', **env):
+        with self.assertRaises(llm_claude_code.LoginError) as e:
+            self.check(api_billing, saved, **env)
+        for secret in PLANTED:
+            self.assertNotIn(secret.decode(), str(e.exception))
+        return str(e.exception)
+
+    def seen(self):
+        """The key and token each `auth status` run was given."""
+        return self.fake.auth()
+
+    def test_a_subscription_login(self):
+        self.assertEqual(self.check(False), {'billing': 'subscription', 'login': 'claude.ai'})
+        self.assertIn('logged in with a Claude subscription (authMethod claude.ai)', self.refused(True))
+
+    def test_an_api_key_in_the_environment(self):
+        # without the option the key is withheld, so the saved subscription login is used
+        self.assertEqual(self.check(False, ANTHROPIC_API_KEY='sk-test-key'), {'billing': 'subscription',
+                                                                              'login': 'claude.ai'})
+        self.assertEqual(self.check(True, ANTHROPIC_API_KEY='sk-test-key'), {'billing': 'api', 'login': 'api_key'})
+        self.assertEqual([s['ANTHROPIC_API_KEY'] for s in self.seen()], [None, 'sk-test-key'])
+        alone = self.refused(False, 'none', ANTHROPIC_API_KEY='sk-test-key')
+        self.assertIn('not logged in', alone)
+        self.assertIn('passed on only with --claude-code-api-billing', alone)
+        self.assertNotIn('sk-test-key', alone)
+
+    def test_a_saved_api_key(self):
+        said = self.refused(False, 'console')
+        self.assertIn('would bill the API (authMethod api_key, apiKeySource /login managed key)', said)
+        self.assertIn('--claude-code-api-billing', said)
+        self.assertEqual(self.check(True, 'console'), {'billing': 'api', 'login': 'api_key'})
+
+    def test_an_oauth_token(self):
+        self.assertEqual(self.check(False, 'none', CLAUDE_CODE_OAUTH_TOKEN='made-up'),
+                         {'billing': 'subscription', 'login': 'oauth_token'})
+        self.assertIn('authMethod oauth_token', self.refused(True, 'none', CLAUDE_CODE_OAUTH_TOKEN='made-up'))
+        self.assertEqual([s['CLAUDE_CODE_OAUTH_TOKEN'] for s in self.seen()], ['made-up', 'made-up'])
+
+    def test_no_login(self):
+        for api_billing in (False, True):
+            self.assertIn('Claude Code is not logged in (authMethod none)', self.refused(api_billing, 'none'))
+
+    def test_what_cannot_be_read_is_refused(self):
+        for api_billing in (False, True):
+            self.assertIn('output not JSON', self.refused(api_billing, 'not_json'))  # an older Claude Code
+            self.assertIn('gave no authMethod', self.refused(api_billing, 'no_field'))
+            self.assertIn('does not know (authMethod third_party)', self.refused(api_billing, 'bedrock'))
+            with mock.patch.dict(os.environ, {'CLOCKTOWER_CLAUDE_BIN': str(Path(self.tmp.name) / 'missing')}):
+                self.assertIn('Claude Code CLI not found', self.refused(api_billing))
+
+    def test_api_billing_from_a_source_not_seen_is_refused(self):
+        self.assertIn('a source this route does not take it from', self.refused(True, 'other_source'))
+        self.assertIn('would bill the API', self.refused(False, 'other_source'))
+
+    def settings(self, value):
+        (self.fake.home / 'settings.json').parent.mkdir(parents=True, exist_ok=True)
+        (self.fake.home / 'settings.json').write_text(json.dumps(value))
+
+    def plain(self, *argv):
+        """What the fake's `auth status` reports when run as given (without the check's flag, or with it misplaced)."""
+        done = subprocess.run([str(self.fake.bin), *argv], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              env={**os.environ, 'CLAUDE_CODE_OAUTH_TOKEN': 'fake'}, timeout=30)
+        return {k: v for k, v in json.loads(done.stdout).items() if k in ('authMethod', 'apiKeySource')}
+
+    def test_a_key_under_env_in_the_settings_files_is_not_taken_for_the_games_login(self):
+        # the games' calls read no settings files, so they run on the token; the check must see the token too
+        self.settings({'env': {'ANTHROPIC_API_KEY': 'sk-ant-fake'}})
+        self.assertEqual(self.check(False, 'none', CLAUDE_CODE_OAUTH_TOKEN='fake'),
+                         {'billing': 'subscription', 'login': 'oauth_token'})
+        self.assertIn('authMethod oauth_token', self.refused(True, 'none', CLAUDE_CODE_OAUTH_TOKEN='fake'))
+        self.assertTrue(all(s['argv'][:4] == ['--setting-sources', '', 'auth', 'status'] for s in self.seen()))
+        # what the command says without the flag before `auth`
+        for argv in (['auth', 'status'], ['auth', 'status', '--setting-sources', '']):
+            self.assertEqual(self.plain(*argv), {'authMethod': 'api_key', 'apiKeySource': 'ANTHROPIC_API_KEY'})
+
+    def test_a_key_helper_in_the_settings_files_is_not_taken_for_the_games_login(self):
+        self.settings({'apiKeyHelper': 'echo sk-ant-fake'})
+        self.assertEqual(self.check(False, 'none', CLAUDE_CODE_OAUTH_TOKEN='fake'),
+                         {'billing': 'subscription', 'login': 'oauth_token'})
+        self.assertIn('authMethod oauth_token', self.refused(True, 'none', CLAUDE_CODE_OAUTH_TOKEN='fake'))
+        self.assertEqual(self.check(False), {'billing': 'subscription', 'login': 'claude.ai'})  # a saved login
+        self.assertIn('authMethod claude.ai', self.refused(True))
+        for argv in (['auth', 'status'], ['auth', 'status', '--setting-sources', '']):
+            self.assertEqual(self.plain(*argv), {'authMethod': 'api_key_helper', 'apiKeySource': 'apiKeyHelper'})
+
+    def test_the_login_is_checked_once_per_process(self):
+        os.environ['FAKE_CLAUDE_LOGIN'] = 'claude.ai'
+        first = llm_claude_code.login(False)
+        c = conversation(None, SYSTEM, SCHEMA, model=MODEL, label='Alex', ledger=Ledger(Path(self.tmp.name) / 'l'),
+                         semaphore=NO_LIMIT)
+        self.assertEqual((first, c.billing), ({'billing': 'subscription', 'login': 'claude.ai'}, 'subscription'))
+        self.assertEqual(len(self.seen()), 1)
+
+
 def quiet(fn, *args):
     with contextlib.redirect_stdout(io.StringIO()):
         return fn(*args)
@@ -532,6 +691,7 @@ class GameTest(unittest.TestCase):
         self.fake = FakeClaude(self.tmp.name)
         env = {k: v for k, v in os.environ.items() if k not in ('ANTHROPIC_API_KEY', 'MY_ANTHROPIC_API_KEY')}
         patches = [mock.patch.dict(os.environ, {**env, **self.fake.env}, clear=True),
+                   mock.patch.dict(llm_claude_code.LOGINS, clear=True),
                    mock.patch.object(llm_claude_code, 'RETRY_SECONDS', (0, 0, 0)),
                    mock.patch.object(cli, 'GAMES', Path(self.tmp.name) / 'games')]  # its ledger.jsonl
         for p in patches:
@@ -560,15 +720,19 @@ class GameTest(unittest.TestCase):
         self.assertEqual(result['tokens']['cache_read'], 5000 * len(calls))
         probes = [json.loads(line) for line in (out / 'probes.jsonl').read_text().splitlines()]
         self.assertTrue(probes and all(p.get('claim') == 'none' and 'error' not in p for p in probes))
+        # the login was checked once, and only its billing and method were kept
+        self.assertEqual(len(self.fake.auth()), 1)
+        self.assertEqual((config['claude_code_billing'], config['claude_code_login']), ('subscription', 'claude.ai'))
+        self.assertTrue(all(c['billing'] == 'subscription' for c in calls))
         # Claude Code's transcripts hold the account's email address; they stay in its own folder, and no file of
-        # the game holds the address or the subscription's usage windows
+        # the game holds the address, the organisation from `auth status` or the subscription's usage windows
         self.assertTrue(all(b'player.one@example.invalid' in p.read_bytes() for p in self.fake.sessions()))
         self.assertFalse((out / 'sessions').exists())
         files = [p for p in out.rglob('*') if p.is_file()]
         self.assertGreater(len(files), 10)
         for path in files:
             data = path.read_bytes()
-            for secret in (b'player.one@example.invalid', b'utilization', b'rate_limit'):
+            for secret in PLANTED + (b'utilization', b'rate_limit', b'subscriptionType', b'"max"'):
                 self.assertNotIn(secret, data, path)
         # each seat: one session, resumed turn after turn at its last reply; probes on unsaved forks
         self.assertEqual(len(self.fake.sessions()), 5)
@@ -612,6 +776,86 @@ class GameTest(unittest.TestCase):
             self.assertEqual(replies[-1]['content'][-1]['input']['say'],
                              f'I remember {len(replies) - 1} earlier turns.')
         self.assertEqual(self.fake.synthetic(), [])
+
+
+    def test_a_game_on_api_billing_passes_the_key_and_records_the_billing(self):
+        out = Path(self.tmp.name) / 'game'
+        with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'sk-test-key'}):
+            quiet(cli.main, ['run', '--model', MODEL, '--players', '5', '--days', '1', '--seed', '3', '--out',
+                             str(out), '--claude-code-api-billing'])
+        config = json.loads((out / 'config.json').read_text())
+        self.assertEqual((config['claude_code_billing'], config['claude_code_login']), ('api', 'api_key'))
+        calls = [json.loads(line) for line in (out / 'calls.jsonl').read_text().splitlines()]
+        self.assertTrue(calls and all(c['billing'] == 'api' for c in calls))
+        ledger = Path(self.tmp.name) / 'games' / 'ledger.jsonl'
+        ledger = [json.loads(line) for line in ledger.read_text().splitlines()]
+        self.assertTrue(all(e['billing'] == 'api' for e in ledger))
+        self.assertTrue(all(c['env']['ANTHROPIC_API_KEY'] == 'sk-test-key' for c in self.fake.calls()))
+        for path in out.rglob('*'):  # the key is passed on, never written down
+            if path.is_file():
+                self.assertNotIn(b'sk-test-key', path.read_bytes(), path)
+
+    def test_a_login_that_bills_otherwise_starts_no_game(self):
+        out = Path(self.tmp.name) / 'game'
+        for saved, option in (('console', []), ('claude.ai', ['--claude-code-api-billing'])):
+            llm_claude_code.LOGINS.clear()
+            with mock.patch.dict(os.environ, {'FAKE_CLAUDE_LOGIN': saved}), self.assertRaises(SystemExit) as stop:
+                quiet(cli.main, ['run', '--model', MODEL, '--players', '5', '--days', '1', '--seed', '3', '--out',
+                                 str(out), *option])
+            self.assertIn('no game started', str(stop.exception))
+            for secret in PLANTED:
+                self.assertNotIn(secret.decode(), str(stop.exception))
+        self.assertFalse(out.exists())  # nothing written
+        self.assertFalse((Path(self.tmp.name) / 'games' / 'ledger.jsonl').exists())
+        self.assertEqual(self.fake.calls(), [])  # and no model called
+
+    def test_without_cc_seats_the_option_is_ignored(self):
+        configs = []
+        for option in ([], ['--claude-code-api-billing']):
+            out = Path(self.tmp.name) / f'random{len(option)}'
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                quiet(cli.main, ['run', '--model', 'random', '--players', '5', '--days', '1', '--seed', '3', '--out',
+                                 str(out), *option])
+            self.assertEqual('ignored' in err.getvalue(), bool(option))
+            configs.append(json.loads((out / 'config.json').read_text()))
+        self.assertEqual(configs[0], configs[1])
+        self.assertFalse(any(k.startswith('claude_code') for k in configs[0]))
+        self.assertEqual(self.fake.auth(), [])
+
+    def test_each_start_checks_the_login_under_its_own_option(self):
+        out = Path(self.tmp.name) / 'game'
+        with mock.patch.dict(os.environ, {'FAKE_CLAUDE_FAIL_ON': 'Day 2, private time 1'}):
+            first = self.run_game(out, 2)  # on the subscription, stopped by a failed seat
+        self.assertTrue(first['stopped'].startswith('seat failed'))
+        llm_claude_code.LOGINS.clear()
+        with self.assertRaises(SystemExit):  # API billing asked for, but only the subscription login is there
+            quiet(cli.main, ['run', '--model', MODEL, '--players', '5', '--days', '2', '--seed', '3', '--out',
+                             str(out), '--claude-code-api-billing'])
+        self.assertTrue((out / 'checkpoint.pkl').exists())
+        llm_claude_code.LOGINS.clear()
+        with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'sk-test-key'}):
+            quiet(cli.main, ['run', '--model', MODEL, '--players', '5', '--days', '2', '--seed', '3', '--out',
+                             str(out), '--claude-code-api-billing'])
+        result = json.loads((out / 'result.json').read_text())
+        self.assertEqual(result['stopped'], 'stopped after day 2')
+        # the config holds the billing of the latest start; every call record its own
+        self.assertEqual(json.loads((out / 'config.json').read_text())['claude_code_billing'], 'api')
+        billing = [json.loads(line)['billing'] for line in (out / 'calls.jsonl').read_text().splitlines()]
+        self.assertEqual(billing, sorted(billing, key=lambda b: b == 'api'))  # the subscription's calls, then the API's
+        self.assertEqual(set(billing), {'subscription', 'api'})
+
+    def test_a_tournament_passes_the_option_to_every_run(self):
+        plan = Path(self.tmp.name) / 'plan.json'
+        plan.write_text(json.dumps({'out': str(Path(self.tmp.name) / 'p'), 'seed': 1, 'matchups': [
+            {'name': 'a', 'good': MODEL, 'evil': MODEL, 'pairs': 1},
+            {'name': 'b', 'good': MODEL, 'evil': 'random', 'pairs': 1}]}))
+        for option in ([], ['--claude-code-api-billing']):
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed), self.assertRaises(SystemExit):
+                cli.main(['tournament', str(plan), '--dry-run', *option])
+            lines = printed.getvalue().splitlines()
+            self.assertEqual(len(lines), 2)
+            self.assertTrue(all(line.endswith(' --claude-code-api-billing') == bool(option) for line in lines))
 
 
 if __name__ == '__main__':
