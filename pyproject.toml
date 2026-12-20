@@ -15,7 +15,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pyflakes>=3.2"]
+# the logic tool (run --good-solver/--evil-solver formula); every python-sat release is a .dev release
+solver = ["python-sat>=1.8.dev1"]
+dev = ["pyflakes>=3.2", "python-sat>=1.8.dev1"]  # the tests cover the logic tool too
 
 [project.urls]
 Homepage = "https://clocktowerbench.com"
