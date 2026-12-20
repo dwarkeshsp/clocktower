@@ -20,6 +20,7 @@ seat's history holds.
 """
 import asyncio
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -35,6 +36,7 @@ from unittest import mock
 
 from clocktower import cli, llm, llm_claude_code
 from clocktower.llm import NO_LIMIT, Ledger, SeatFailed, conversation
+from clocktower.prompts import player_system
 
 HAVE_SAT = importlib.util.find_spec('pysat') is not None  # the logic tool's tests need python-sat (the solver extra)
 
@@ -983,8 +985,8 @@ def quiet(fn, *args):
         return fn(*args)
 
 
-class GameTest(unittest.TestCase):
-    """Whole games through the engine with every seat on the fake CLI."""
+class GameBase(unittest.TestCase):
+    """Whole games through the engine with every seat on the fake CLI (no tests of its own)."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -999,11 +1001,13 @@ class GameTest(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def run_game(self, out, days):
+    def run_game(self, out, days, extra=()):
         quiet(cli.main, ['run', '--model', MODEL, '--players', '5', '--days', str(days), '--seed', '3',
-                         '--out', str(out)])
+                         '--out', str(out), *extra])
         return json.loads((out / 'result.json').read_text())
 
+
+class GameTest(GameBase):
     def test_a_game_runs_end_to_end_with_every_seat_on_the_route(self):
         self.assertNotIn('ANTHROPIC_API_KEY', os.environ)
         out = Path(self.tmp.name) / 'game'
@@ -1157,6 +1161,169 @@ class GameTest(unittest.TestCase):
             lines = printed.getvalue().splitlines()
             self.assertEqual(len(lines), 2)
             self.assertTrue(all(line.endswith(' --claude-code-api-billing') == bool(option) for line in lines))
+
+
+@unittest.skipUnless(HAVE_SAT, 'python-sat is not installed (pip install -e \'.[solver]\')')
+class ToolGameTest(GameBase):
+    """Whole games in which one team has the logic tool (--good-solver formula)."""
+
+    TOOL = ['--good-solver', 'formula', '--private-beats', '2', '--public-beats', '1']
+    # every turn and probe of a tool seat: one round with a new claim and a question, and a second round calling a tool
+    # the server does not offer (Claude Code would not offer it either; the fake answers an error)
+    TOOLS = json.dumps([[turn_claim(), ASK], [['check', {'assume': [{'seat': 'OTHER', 'drunk': True}]}]]])
+
+    def teams(self, out):
+        from clocktower.characters import GOOD
+        start = json.loads((out / 'result.json').read_text())['starting']
+        return sorted(n for n, c in start.items() if c in GOOD), sorted(n for n, c in start.items() if c not in GOOD)
+
+    def check_tool_seat(self, out, name, rounds=2):
+        """A good seat's tool after the game: one claim for each turn its history holds (probes enter none), each of
+        those turns remembered with its tool rounds, and facts that are what the seat was shown."""
+        from clocktower.solver.engine_feed import seat_view
+        folder = out / 'solver' / name
+        replies = [m for m in json.loads((out / 'conversations' / f'{name}.json').read_text())['messages']
+                   if m['role'] == 'assistant']
+        claims = [json.loads(x) for x in (folder / 'claims.jsonl').read_text().splitlines()]
+        self.assertEqual(len(claims), len(replies), name)
+        n = len(replies) - 1
+        self.assertEqual(replies[-1]['content'][-1]['input']['say'],
+                         f'I remember {n} earlier turns. I asked the tool in {n * rounds} rounds before.')
+        events = [json.loads(x) for x in (out / 'events.jsonl').read_text().splitlines()]
+        facts = [{k: v for k, v in json.loads(x).items() if k != 'src'}
+                 for x in (folder / 'events.jsonl').read_text().splitlines()]
+        view = seat_view([e for e in events if e['kind'] != 'game_over'], name)[2]
+        self.assertEqual(facts, view[:len(facts)])
+        self.assertIn('dawn', [f['type'] for f in facts])
+        return claims
+
+    def test_the_good_team_gets_the_tool_and_its_section_and_the_evil_team_plays_as_always(self):
+        from clocktower.solver.prompt_sections import GOOD, with_section
+        out = Path(self.tmp.name) / 'game'
+        with mock.patch.dict(os.environ, {'FAKE_CLAUDE_TOOLS': self.TOOLS}):
+            result = self.run_game(out, 1, self.TOOL)
+        self.assertEqual(result['stopped'], 'stopped after day 1')
+        good, evil = self.teams(out)
+        config = json.loads((out / 'config.json').read_text())
+        plain = player_system(5, llm.spec(MODEL)['memory'], 2)
+        sha = lambda s: hashlib.sha256(s.encode()).hexdigest()[:12]  # noqa: E731
+        self.assertEqual((config['good_solver'], config['evil_solver']), ('formula', 'off'))
+        self.assertEqual((config['good_prompt_sha'], config['evil_prompt_sha']),
+                         (sha(with_section(plain, 'good')), sha(plain)))
+        seats_with_tool = set()
+        for call in self.fake.calls():
+            argv, system = call['argv'], flag(call['argv'], '--system-prompt')
+            args = server_args(argv)
+            if system == plain + '\n\n' + GOOD:
+                seat = args[args.index('--seat') + 1]
+                seats_with_tool.add(seat)
+                self.assertEqual(args[args.index('--dir') + 1], str((out / 'solver' / seat).resolve()))
+                probe = '--no-session-persistence' in argv
+                self.assertEqual(('--read-only' in args, '--upto' in args), (probe, probe))
+                self.assertEqual(flag(argv, '--allowedTools').split(','),
+                                 ['mcp__tracker__ask', 'mcp__tracker__add_claims', 'mcp__tracker__withdraw_claim',
+                                  'mcp__tracker__list_claims'])
+                self.assertEqual(call['mcp_description'], '20000')
+            else:  # the evil seats: the plain prompt, no tool, no tool flags, the environment of any cc: seat
+                self.assertEqual(system, plain)
+                self.assertIsNone(args)
+                self.assertNotIn('--allowedTools', argv)
+                self.assertIsNone(call['mcp_description'])
+        self.assertEqual(sorted(seats_with_tool), good)
+        self.assertEqual(sorted(p.name for p in (out / 'solver').iterdir()), good)
+        calls = [json.loads(line) for line in (out / 'calls.jsonl').read_text().splitlines()]
+        self.assertTrue(all(c['stop'] == 'end_turn' for c in calls))
+        for c in calls:
+            if c['label'] in good:
+                self.assertEqual([(t['name'], t['error']) for t in c['tool_calls']],
+                                 [('add_claims', c['kind'] == 'probe'), ('ask', False), ('check', True)])
+                self.assertEqual([q['tools'] for q in c['requests']],
+                                 [['add_claims', 'ask'], ['check'], ['StructuredOutput']])
+            else:
+                for key in ('tool_calls', 'requests', 'claims_dropped', 'solver_cut'):
+                    self.assertNotIn(key, c)
+        probes = [c for c in calls if c['kind'] == 'probe' and c['label'] in good]
+        self.assertTrue(probes and all(len(c['solver_cut']) == 2 for c in probes))
+        for name in good:
+            self.check_tool_seat(out, name)
+            log = [json.loads(x) for x in (out / 'solver' / name / 'tool_calls.jsonl').read_text().splitlines()]
+            self.assertEqual({x['tool'] for x in log}, {'add_claims', 'ask'})  # check never reached the server
+            self.assertEqual({x['read_only'] for x in log}, {True, False})
+            answers = [json.loads(x['answer']) for x in log if x['tool'] == 'ask']
+            self.assertTrue(answers and all('verdict' in a and 'asked' in a for a in answers))
+            # the purpose and the decision are echoed in the answer, and recorded in the log
+            self.assertTrue(all(a['purpose'] == 'Can that player be the Demon?' for a in answers))
+            asks = [x for x in log if x['tool'] == 'ask']
+            self.assertTrue(all(x['for_decision'].startswith('vote: yes on ') for x in asks))
+        for name in evil:
+            self.assertEqual(json.loads((out / 'conversations' / f'{name}.json').read_text())['system'], plain)
+        self.assertEqual(self.fake.synthetic(), [])
+
+    def test_with_the_tool_off_the_seats_prompts_flags_and_records_have_nothing_of_it(self):
+        out = Path(self.tmp.name) / 'game'
+        result = self.run_game(out, 1)
+        plain = player_system(5, llm.spec(MODEL)['memory'], 6)
+        for call in self.fake.calls():
+            self.assertEqual(flag(call['argv'], '--system-prompt'), plain)
+            for f in ('--mcp-config', '--allowedTools'):
+                self.assertNotIn(f, call['argv'])
+            self.assertIsNone(call['mcp_description'])
+            self.assertFalse(call['own_group'])
+        config = json.loads((out / 'config.json').read_text())
+        for key in ('good_solver', 'evil_solver', 'good_prompt_sha', 'evil_prompt_sha'):
+            self.assertNotIn(key, config)
+        self.assertFalse((out / 'solver').exists())
+        for c in [json.loads(line) for line in (out / 'calls.jsonl').read_text().splitlines()]:
+            for key in ('tool_calls', 'requests', 'claims_dropped', 'solver_cut'):
+                self.assertNotIn(key, c)
+        for name in result['models']:
+            self.assertEqual(json.loads((out / 'conversations' / f'{name}.json').read_text())['system'], plain)
+
+    def test_a_restored_game_rewinds_each_tool_seats_facts_and_claims(self):
+        tools = json.dumps([[turn_claim(), ASK]])
+        out = Path(self.tmp.name) / 'game'
+        with mock.patch.dict(os.environ, {'FAKE_CLAUDE_TOOLS': tools, 'FAKE_CLAUDE_FAIL_ON': 'Day 2, private time 2'}):
+            first = self.run_game(out, 2, self.TOOL)
+        self.assertTrue(first['stopped'].startswith('seat failed'))
+        good, evil = self.teams(out)
+        before = {name: len((out / 'solver' / name / 'claims.jsonl').read_text().splitlines()) for name in good}
+        # a resume with another tool setting is refused, and changes nothing
+        with self.assertRaises(SystemExit) as refused:
+            self.run_game(out, 2, ['--private-beats', '2', '--public-beats', '1'])
+        self.assertIn('--good-solver formula', str(refused.exception))
+        with mock.patch.dict(os.environ, {'FAKE_CLAUDE_TOOLS': tools}):
+            second = self.run_game(out, 2, self.TOOL)
+        self.assertEqual(second['stopped'], 'stopped after day 2')
+        plain = player_system(5, llm.spec(MODEL)['memory'], 2)
+        for call in self.fake.calls():
+            if '--mcp-config' not in call['argv']:  # the evil seats: the plain prompt, no tool, no tool flags
+                self.assertEqual(flag(call['argv'], '--system-prompt'), plain)
+                self.assertNotIn('--allowedTools', call['argv'])
+        for name in good:
+            folder = out / 'solver' / name
+            self.assertEqual(len(list(folder.glob('events.rewound-*.jsonl'))), 1)
+            dropped = [json.loads(x) for x in (folder / 'claims.dropped.jsonl').read_text().splitlines()]
+            # the turns after the checkpoint (night 2, and day 2's first private time) are played again, and the
+            # claims entered in them the first time are set aside
+            self.assertTrue(dropped)
+            self.assertEqual({x['dropped'] for x in dropped}, {'the game resumed from its checkpoint'})
+            claims = self.check_tool_seat(out, name, rounds=1)  # one claim per turn the restored history holds
+            self.assertLess(before[name] - len(dropped), len(claims))  # those kept, then the turns played again
+        calls = [json.loads(line) for line in (out / 'calls.jsonl').read_text().splitlines()]
+        self.assertTrue(all(c['stop'] == 'end_turn' for c in calls))
+
+    def test_a_team_with_the_tool_needs_a_cc_model_in_every_seat(self):
+        out = Path(self.tmp.name) / 'game'
+        # the last: in the swapped game the tool goes with the good team's models to the evil side, where the Imp is
+        # given an API model
+        for extra in (['--good-model', 'claude-haiku-4-5'], ['--seat-model', 'good:claude-haiku-4-5:1'],
+                      ['--swap', '--seat-model', 'Imp:claude-haiku-4-5']):
+            with self.assertRaises(SystemExit) as refused:
+                quiet(cli.main, ['run', '--model', MODEL, '--players', '5', '--days', '1', '--seed', '3', '--out',
+                                 str(out), '--good-solver', 'formula', *extra])
+            self.assertIn('needs a Claude Code model', str(refused.exception))
+        self.assertFalse(out.exists())
+        self.assertEqual(self.fake.calls(), [])
 
 
 if __name__ == '__main__':

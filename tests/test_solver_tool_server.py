@@ -788,6 +788,54 @@ class WiringTests(unittest.TestCase):
                                 '--upto', '3,1'], capture_output=True, text=True, input='')
             self.assertEqual(p.returncode, 2)
 
+    def test_the_game_syncs_each_tool_seat_before_every_turn_and_probe(self):
+        """A whole game with random seats, every one with the tool: when a seat is asked to act or probed, its
+        tracker's facts are exactly what it has been shown so far (seat_view of the log at that moment)."""
+        import asyncio
+        import random
+        from clocktower.agents import RandomSeat
+        from clocktower.game import Game
+        from clocktower.llm import Reply
+        checks = {'act': 0, 'probe': 0}
+        test = self
+
+        class Checking:
+            def __init__(self, name, game_, names):
+                self.name, self.game = name, game_
+                self.bot = RandomSeat(name, random.Random(name), names)
+
+            def facts(self):
+                folder = seat_files.seat_dir(self.game.out, self.name)
+                test.assertTrue((folder / 'seat.json').exists())  # written from the intro, before any turn
+                path = folder / 'events.jsonl'  # none yet on a good seat's first night: its intro holds no fact
+                on_file = [{k: v for k, v in json.loads(x).items() if k != 'src'}
+                           for x in (path.read_text().splitlines() if path.exists() else [])]
+                test.assertEqual(on_file, seat_view(self.game.events, self.name)[2], self.name)
+
+            async def act(self, text, request):
+                self.facts()
+                checks['act'] += 1
+                return await self.bot.act(text, request)
+
+            async def probe(self, text, meta):
+                self.facts()
+                test.assertEqual(meta['solver_cut'], seat_files.cut(self.game.out, self.name))
+                checks['probe'] += 1
+                return Reply({'say': ''})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            names = ['Alex', 'Blair', 'Casey', 'Drew', 'Ellis', 'Frankie', 'Gray']
+            g = Game({}, names=names, seed=11, private_beats=1, public_beats=1, max_days=4, out=Path(tmp) / 'game',
+                     probes=True)
+            g.seats = {n: Checking(n, g, names) for n in names}
+            g.solver_seats = set(names)
+            result = asyncio.run(g.run())
+            self.assertEqual(g.errors, [])  # a failed check inside a turn stops the game as a failed seat
+            self.assertTrue(result['winner'] or result['stopped'] == 'stopped after day 4')
+            self.assertEqual(sorted(p.name for p in (Path(tmp) / 'game' / 'solver').iterdir()), sorted(names))
+        self.assertGreater(checks['act'], 50)
+        self.assertGreater(checks['probe'], 7)
+
 
 if __name__ == '__main__':
     unittest.main()

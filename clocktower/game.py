@@ -98,6 +98,16 @@ class Game:
         self.executed_today = False
         self.starting = None
         self.probes, self.probe_tasks, self.probe_log = probes, [], []
+        # seats with the logic tool (cli fills it): each has its tool's files in <out>/solver/<seat>/, whose facts are
+        # brought up to the events the seat has been shown before each of its turns and probes
+        self.solver_seats = set()
+
+    def sync_solver(self, name):
+        """Bring a tool seat's facts up to what it has been shown: every event so far that it can see (its pending
+        text holds those it has not had yet, which its next turn or probe delivers)."""
+        from .solver import seat_files  # the tool needs python-sat: only games with tool seats import it
+        seat_files.sync_seat(self.out, name, self.events)
+        return seat_files
 
     # ---- logging -----------------------------------------------------------------------
     def _write(self, filename, line):
@@ -137,7 +147,11 @@ class Game:
             record = {**meta, 'player': p.name, 'character': p.character, 'shown': p.shown,
                       'team': 'evil' if p.evil else 'good', 'alive': p.alive,
                       'truth': {q.name: {'character': q.character, 'evil': q.evil, 'alive': q.alive} for q in self.g.players}}
-            self.probe_tasks.append(asyncio.create_task(self._probe(seat, text, meta, record)))
+            asked = meta
+            if p.name in self.solver_seats and self.out:
+                # the probe runs while play goes on: its read-only tool stops at the facts and claims on file now
+                asked = {**meta, 'solver_cut': self.sync_solver(p.name).cut(self.out, p.name)}
+            self.probe_tasks.append(asyncio.create_task(self._probe(seat, text, asked, record)))
 
     async def _probe(self, seat, text, meta, record):
         try:
@@ -157,6 +171,8 @@ class Game:
         text = '\n'.join(self.buf[name]).strip()
         self.buf[name] = []
         text = (text + '\n\n' if text else '') + '>>> ' + request.prompt
+        if name in self.solver_seats and self.out:
+            self.sync_solver(name)  # its tool knows exactly the events this turn's text completes
         try:
             reply = await self.seats[name].act(text, request)
         except BudgetExceeded:
@@ -668,6 +684,12 @@ class Game:
         for name, conv in s['convs'].items():
             for k, v in conv.items():
                 setattr(self.seats[name].conversation, k, v)
+        if self.solver_seats:  # filled again by the seat factory just above
+            from .solver import seat_files
+            for name in sorted(self.solver_seats):
+                # facts rewritten from the restored log; claims entered after it set aside (the seats' restored
+                # conversations do not remember entering them)
+                seat_files.rewind_seat(self.out, name, self.events)
         (self.out / 'events.jsonl').write_text(''.join(json.dumps(ev) + '\n' for ev in self.events))
         (self.out / 'transcript.md').write_text(''.join(
             (render(ev, 'omniscient', set(ev['dead'])) or '') + '\n' for ev in self.events))
