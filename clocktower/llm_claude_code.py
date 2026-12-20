@@ -38,6 +38,18 @@ Usage is recorded from Claude Code's per-call report and priced at the API list 
 (llm.cost), so calls.jsonl, the ledger and the result totals read as for an API game. On a subscription that is an
 API-equivalent figure, not money spent; on API billing it is roughly the bill.
 
+Tools (the logic tool, cli --good-solver/--evil-solver formula). Such a seat's calls also get `mcp_flags` (a probe:
+`probe_mcp_flags`, the read-only server), which attach the seat's tool server (solver/tool_server.py) as the MCP server
+`tracker`. A turn may then hold rounds of tool calls before the reply: the model's calls of that server's tools and
+Claude Code's results for them are a normal part of the turn, while a result for any other tool, or any other message
+from Claude Code, is still Claude Code stepping in. A turn with k rounds is k + 1 API requests; Claude Code's report
+adds them all up, and the call record lists the tool calls (`tool_calls`) and each request's tools and input tokens
+(`requests`). The output ceiling stays per request, as Claude Code applies it. Such a call also gets
+CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH, because by default the CLI cuts a long tool description before the model sees
+it, and a process group of its own, so that stopping it stops its tool server too. Claims the model entered during a
+committed attempt that is not used are set aside (`solver_dir`; seat_files.drop_claims_since), because the retried
+turn does not remember them. Seats without these arguments run exactly as before.
+
 What the game folder gets: the same files as an API game. Claude Code's own transcripts stay in Claude Code's
 folder (~/.claude/projects/<working directory as a slug>/) and are not copied, because they hold the account's
 email address; a stopped game resumes from them while Claude Code keeps them, on the same machine and account,
@@ -55,6 +67,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -79,6 +92,11 @@ AUTH_STATUS = ['--setting-sources', '', 'auth', 'status']  # the flag before `au
 EMAIL = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
 USAGE_KEYS = ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens',
               'cache_creation', 'output_tokens_details', 'service_tier')
+TRACKER_SERVER = 'tracker'  # the seat's tool server (solver.tool_server.SERVER_NAME; not imported: python-sat)
+TRACKER_TOOL = f'mcp__{TRACKER_SERVER}__'  # Claude Code's prefix for that server's tools
+# characters of one tool description the CLI passes on (CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH): by default it cuts an
+# MCP tool's description (seen in 2.1.348: `ask`, 7,250 characters, reached the model as its first 4,109)
+MAX_TOOL_DESCRIPTION = 20000
 
 
 def default_workdir():
@@ -188,10 +206,18 @@ def private(text):
     return EMAIL.sub('<email>', text)
 
 
-class Run:
-    """What one CLI call streamed (`--output-format stream-json --verbose`)."""
+def _result_text(content):
+    """The text of a tool result's content (a string, or a list of content blocks)."""
+    if isinstance(content, list):
+        return ''.join(b.get('text') or '' for b in content if isinstance(b, dict))
+    return content if isinstance(content, str) else ''
 
-    def __init__(self):
+
+class Run:
+    """What one CLI call streamed (`--output-format stream-json --verbose`). `tracker`: the seat's tool server is
+    attached, so rounds of its tool calls are part of the turn."""
+
+    def __init__(self, tracker=False):
         self.version = self.session = self.anchor = self.result = None
         self.blocks = []        # the model's content blocks, in order
         self.tool_ids = set()   # ids of its StructuredOutput calls
@@ -203,9 +229,14 @@ class Run:
         self.error = None
         self.returncode = None
         self.stderr = ''
+        self.tracker = tracker
+        self.tracker_ids = set()  # ids of its tool server calls
+        self.tool_calls = {}      # tool call id -> name, input, request number, result size, error
+        self.requests = {}        # API message id -> the request's input usage and tool calls, in order
 
     def feed(self, raw) -> bool:
-        """Take one line; True when the call should be stopped (Claude Code went past one request and reply)."""
+        """Take one line; True when the call should be stopped (Claude Code went past one request and reply, not
+        counting rounds of the tool server's calls)."""
         line = raw.decode(errors='replace').strip()
         if not line:
             return False
@@ -219,21 +250,45 @@ class Run:
         kind = e.get('type')
         if kind == 'system' and e.get('subtype') == 'init':
             self.version, self.session = e.get('claude_code_version'), e.get('session_id')
+            if self.tracker:  # never play a tool seat's turn silently without its tool
+                status = next((s.get('status') for s in e.get('mcp_servers') or []
+                               if isinstance(s, dict) and s.get('name') == TRACKER_SERVER), None)
+                if status != 'connected':
+                    self.error = f'the tool server is not connected (status: {status or "not listed"})'
+                    return True
         elif kind == 'assistant':
             m = e.get('message') or {}
             if self.anchor:  # the turn had closed: Claude Code carried on
                 self.stop, self.note = 'intervened', 'a further model message after the reply'
                 return True
             self.first_usage = self.first_usage or m.get('usage')
+            # one event per content block; the blocks of one request share its message id and its usage at the
+            # start of the request (input and cache tokens final, output not yet counted)
+            request = self.requests.setdefault(m.get('id'), {'usage': m.get('usage'), 'tools': []})
             self.refused |= m.get('stop_reason') == 'refusal'
             for b in m.get('content') or []:
                 if isinstance(b, dict):
                     self.blocks.append(b)
                     if b.get('type') == 'tool_use' and b.get('name') == 'StructuredOutput':
                         self.tool_ids.add(b.get('id'))
+                        request['tools'].append('StructuredOutput')
+                    elif b.get('type') == 'tool_use' and self.tracker and str(b.get('name')).startswith(TRACKER_TOOL):
+                        name = b['name'][len(TRACKER_TOOL):]
+                        self.tracker_ids.add(b.get('id'))
+                        self.tool_calls[b.get('id')] = {'name': name, 'input': b.get('input'),
+                                                        'request': len(self.requests) - 1}
+                        request['tools'].append(name)
         elif kind == 'user':
             content = (e.get('message') or {}).get('content')
             items = content if isinstance(content, list) else [{'type': 'text', 'text': str(content)}]
+            if (self.tracker_ids and not self.anchor and items
+                    and all(isinstance(i, dict) and i.get('type') == 'tool_result'
+                            and i.get('tool_use_id') in self.tracker_ids for i in items)):
+                # the answers to the tool server's calls (errors included): the turn goes on with a further request
+                for i in items:
+                    self.tool_calls[i['tool_use_id']].update(result_chars=len(_result_text(i.get('content'))),
+                                                             error=bool(i.get('is_error')))
+                return False
             closes = bool(items) and all(isinstance(i, dict) and i.get('type') == 'tool_result'
                                          and not i.get('is_error') and i.get('tool_use_id') in self.tool_ids
                                          for i in items)
@@ -285,17 +340,47 @@ class Run:
         return 'error'
 
     def usage(self, ceiling):
-        """Claude Code's report for the whole call, or, for a call stopped early, the first request's input
-        (when a message of it was streamed; a reply cut inside its tool call streams none) with the ceiling as
-        its output when that is what stopped it. Returns (usage, estimated)."""
+        """Claude Code's report for the whole call (every request of it), or, for a call stopped early, the input
+        of the requests streamed so far (one, unless the turn had rounds of tool calls; a reply cut inside its
+        tool call streams none) with the ceiling as the output when that is what stopped it (the output of
+        earlier requests of such a call is not in the stream). Returns (usage, estimated)."""
         u = (self.result or {}).get('usage')
         if isinstance(u, dict):
             return {k: u[k] for k in USAGE_KEYS if k in u}, False
         if isinstance(self.first_usage, dict) or self.stop == 'max_tokens':
-            u = {k: v for k, v in (self.first_usage or {}).items() if k in USAGE_KEYS and k != 'output_tokens_details'}
+            starts = [r['usage'] for r in self.requests.values() if isinstance(r['usage'], dict)]
+            u = {}
+            for start in starts or [self.first_usage or {}]:
+                for k, v in start.items():
+                    if k not in USAGE_KEYS or k == 'output_tokens_details':
+                        continue
+                    if isinstance(v, dict):
+                        u[k] = {**u.get(k, {}), **{kk: u.get(k, {}).get(kk, 0) + vv for kk, vv in v.items()
+                                                   if isinstance(vv, (int, float))}}
+                    elif isinstance(v, (int, float)) and not isinstance(v, bool):
+                        u[k] = u.get(k, 0) + v
+                    else:
+                        u.setdefault(k, v)
             u['output_tokens'] = ceiling if self.stop == 'max_tokens' else 0
             return u, True
         return {}, False
+
+    def calls(self):
+        """The tool server's calls, in order: tool name, input, which request made it (0 = the first), the size of
+        the answer in characters and whether it was an error (None for a call left without an answer)."""
+        return [{'name': c['name'], 'input': c['input'], 'request': c['request'],
+                 'result_chars': c.get('result_chars'), 'error': c.get('error')} for c in self.tool_calls.values()]
+
+    def request_log(self):
+        """Each API request of the call (a turn with k rounds of tool calls makes k + 1), in order: its input, cache
+        read and cache write tokens, which the stream carries at the start of each request, and the tools it called.
+        Its output tokens are in the call's total only: the stream does not carry each request's final count."""
+        out = []
+        for request in self.requests.values():
+            u = request['usage'] if isinstance(request['usage'], dict) else {}
+            out.append({**{k: u.get(k) for k in ('input_tokens', 'cache_creation_input_tokens',
+                                                  'cache_read_input_tokens')}, 'tools': request['tools']})
+        return out
 
 
 class ClaudeCodeConversation(_Base):
@@ -303,8 +388,16 @@ class ClaudeCodeConversation(_Base):
     `messages` keeps each turn's text and reply for the logs; a reply also carries the session and transcript
     entry it ended on, so a game restored from its checkpoint continues each seat from the right point."""
 
-    def __init__(self, system, schema, *, command=None, workdir=None, api_billing=False, **kw):
+    def __init__(self, system, schema, *, command=None, workdir=None, api_billing=False, mcp_flags=None,
+                 probe_mcp_flags=None, solver_dir=None, **kw):
+        """`mcp_flags`, `probe_mcp_flags`, `solver_dir`: the logic tool (see the module docstring). mcp_flags are added
+        to the seat's own turns; probe_mcp_flags (the read-only server) to its probes, either a list or a function of
+        the probe's `solver_cut` (meta), which bounds what the probe's tool reads to what the seat knew when the probe
+        was asked; solver_dir is the seat's tool directory, whose claims from an attempt that is not used are set
+        aside."""
         super().__init__(system, schema, **kw)
+        self.mcp_flags, self.probe_mcp_flags = list(mcp_flags or []), probe_mcp_flags
+        self.solver_dir = Path(solver_dir) if solver_dir else None
         self.cli_model = base_model(self.model)
         if self.cli_model not in PRICES:
             raise ValueError(f'{self.model}: no API price for {self.cli_model} (llm.PRICES), so its cost cannot be '
@@ -345,11 +438,20 @@ class ClaudeCodeConversation(_Base):
             flags += ['--thinking', 'disabled']
         return flags
 
-    def args(self, commit, low, point):
+    def probe_flags(self, meta):
+        """The read-only tool flags for a probe (none for a seat without the tool)."""
+        flags = self.probe_mcp_flags
+        if callable(flags):
+            return list(flags((meta or {}).get('solver_cut')))
+        return list(flags or [])
+
+    def args(self, commit, low, point, mcp=None):
+        # mcp: the tool server's flags (logic tool). --mcp-config and --allowedTools take several values, so a further
+        # flag must follow them: the session flags always do (the prompt goes on stdin)
         args = ['-p', '--system-prompt', self.system, '--tools', '', '--strict-mcp-config', '--disable-slash-commands',
                 '--setting-sources', '', '--output-format', 'stream-json', '--verbose',
                 '--json-schema', json.dumps(self.schema), '--model', self.cli_model,
-                '--thinking-display', 'summarized', *self._thinking(low)]
+                '--thinking-display', 'summarized', *self._thinking(low), *(mcp or [])]
         if point is None:
             args += ['--session-id', str(uuid.uuid4())] if commit else ['--no-session-persistence']
         elif commit and self.at_tip:
@@ -368,19 +470,30 @@ class ClaudeCodeConversation(_Base):
     async def call(self, args, prompt) -> Run:
         """One CLI call: the prompt on stdin, replies read as they stream, the process stopped early when
         Claude Code goes past one request and reply."""
-        run = Run()
+        run = Run(tracker='--mcp-config' in args)
         self.workdir.mkdir(parents=True, exist_ok=True)
+        env = child_env(self.max_tokens, self.api_billing)
+        # with the tool, the CLI gets a process group of its own, so that stopping it also stops its tool server at
+        # once: otherwise a server in the middle of a call could still enter a claim after the attempt's claims were
+        # set aside; and the tool descriptions reach the model whole
+        group = {'start_new_session': True} if run.tracker else {}
+        if run.tracker:
+            env['CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH'] = str(MAX_TOOL_DESCRIPTION)
         try:
             proc = await asyncio.create_subprocess_exec(
                 *self.command, *args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE, cwd=self.workdir, env=child_env(self.max_tokens, self.api_billing),
-                limit=LINE_LIMIT)
+                stderr=asyncio.subprocess.PIPE, cwd=self.workdir, env=env, limit=LINE_LIMIT, **group)
         except OSError as e:
             run.error = f'could not start {self.command[0]}: {e}'
             return run
         errors = asyncio.ensure_future(proc.stderr.read())
 
         def stop():
+            if run.tracker:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)  # the CLI and its tool server
+                except (ProcessLookupError, PermissionError):
+                    pass
             if proc.returncode is None:
                 try:
                     proc.kill()
@@ -424,10 +537,12 @@ class ClaudeCodeConversation(_Base):
         else:
             prompt = '\n\n'.join([*self.pending(), text])
         refusals = truncations = 0
+        mcp = self.mcp_flags if commit else self.probe_flags(meta)  # the logic tool, if any
         for attempt in range(4):
             self.ledger.check()
-            argv = self.args(commit, low, self.point())
+            argv = self.args(commit, low, self.point(), mcp)
             start = time.monotonic()
+            wall = time.time()  # claims the tool server records from here on belong to this attempt
             async with (self.semaphore if commit else NO_LIMIT):
                 run = await self.call(argv, prompt)
             usage, estimated = run.usage(self.max_tokens)
@@ -438,6 +553,12 @@ class ClaudeCodeConversation(_Base):
             extra = {'route': 'claude-code', 'billing': self.billing, 'claude_code': run.version,
                      'session': run.session, 'forked': '--fork-session' in argv, 'text': run.text(),
                      'usage_estimated': estimated, 'error': run.message() if stop != 'end_turn' else ''}
+            if run.tracker:  # the logic tool: what the turn asked it, and what each API request of it used
+                extra.update(tool_calls=run.calls(), requests=run.request_log())
+                if commit and stop != 'end_turn' and self.solver_dir:
+                    from .solver.seat_files import drop_claims_since  # the solver needs python-sat: imported here
+                    extra['claims_dropped'] = drop_claims_since(self.solver_dir, wall,
+                                                                f'attempt {attempt + 1} not used ({stop})')
             self.record(meta, attempt, stop, start, spent, usage, run.thinking(),
                         json.dumps(action) if action is not None else private(r.get('result') or ''),
                         {k: v for k, v in extra.items() if v not in (None, '', False)}, low)

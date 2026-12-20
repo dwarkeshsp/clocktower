@@ -9,9 +9,18 @@ made-up reply ("No response requested.") when a session ending on a tool result 
 --resume-session-at, and its replies count such messages, so a seat's history holding one fails the tests.
 What each call does is set by a plan (state/plan.json: a list of behaviours, used in order, then 'ok') and by
 FAKE_CLAUDE_FAIL_ON (fail every call whose prompt contains that text).
+
+The logic tool: given --mcp-config, the fake starts the seat's real tool server from it, reports it in the init event
+(status from the plan's 'mcp_status', default connected), and plays rounds of tool calls before the reply: the plan
+step's 'tools', else FAKE_CLAUDE_TOOLS (JSON), each a list of rounds, a round a list of [tool, input] ('OTHER' in an
+input stands for the first other player; 'EACH_TURN_SEAT' and 'EACH_TURN_CHARACTER' for a player and a character that
+differ in each turn of a seat, so that a claim entered every turn is a new claim each time: the tool server does not
+enter a claim already on file twice). Each round is one more API request; the replies also count the tool rounds the
+seat's history holds.
 """
 import asyncio
 import contextlib
+import importlib.util
 import io
 import json
 import os
@@ -27,11 +36,13 @@ from unittest import mock
 from clocktower import cli, llm, llm_claude_code
 from clocktower.llm import NO_LIMIT, Ledger, SeatFailed, conversation
 
+HAVE_SAT = importlib.util.find_spec('pysat') is not None  # the logic tool's tests need python-sat (the solver extra)
+
 FAKE = r'''#!PYTHON
 """A stand-in for `claude -p --output-format stream-json --verbose`. Sessions are kept as Claude Code keeps them:
 $CLAUDE_CONFIG_DIR/projects/<working directory as a slug>/<session id>.jsonl, one JSON entry per line, a fork
 starting as a copy of its parent; a resume finds a session in any project folder (as Claude Code 2.1.346 does)."""
-import fcntl, json, os, re, sys, time, uuid
+import fcntl, json, os, re, subprocess, sys, time, uuid
 from pathlib import Path
 
 args = sys.argv[1:]
@@ -111,7 +122,8 @@ with open(state / 'lock', 'a') as lock:
     env = {k: os.environ.get(k) for k in ('CLAUDE_CODE_MAX_OUTPUT_TOKENS', 'ANTHROPIC_API_KEY', 'CLAUDECODE',
                                           'CLAUDE_CODE_SESSION_ID', 'DISABLE_AUTO_COMPACT', 'CLAUDE_CODE_OAUTH_TOKEN')}
     record = {'n': n, 'argv': args, 'stdin': prompt, 'cwd': os.getcwd(), 'env': env, 'kind': step['kind'],
-              'time': time.time()}
+              'time': time.time(), 'mcp_description': os.environ.get('CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH'),
+              'own_group': os.getpgid(0) == os.getpid()}
     atomic_write(state / 'calls' / f'{n:06d}.json', json.dumps(record))
 
 kind = step['kind']
@@ -125,10 +137,10 @@ if kind == 'leaky':  # an error message that names the account and a path in the
     sys.exit(1)
 
 # sessions: one transcript file per session id. The conversation is a chain of entries linked by parentUuid ('turn':
-# a turn's text and reply, ending on the tool result; 'partial': a cut-off attempt; 'synthetic': a message Claude
-# Code made up; 'prompt_snapshot': not sent); a resume continues from the last of them in the file, or from the
-# entry named by --resume-session-at, and appends to the file
-LINKED = ('turn', 'partial', 'synthetic', 'prompt_snapshot')
+# a turn's text and reply, ending on the tool result; 'tool_round': one round of tool calls and their results before
+# it; 'partial': a cut-off attempt; 'synthetic': a message Claude Code made up; 'prompt_snapshot': not sent); a resume
+# continues from the last of them in the file, or from the entry named by --resume-session-at, and appends to the file
+LINKED = ('turn', 'tool_round', 'partial', 'synthetic', 'prompt_snapshot')
 
 
 def chain_to(lines, leaf):
@@ -178,6 +190,7 @@ else:
 if not lines:
     lines = [{'type': 'session-owner', 'sessionId': sid, 'account': ACCOUNT}]
 entries = [e for e in chain if e['type'] == 'turn']
+rounds_before = [e for e in chain if e['type'] == 'tool_round']
 others = [e for e in chain if e['type'] in ('partial', 'synthetic')]  # what the history should not hold
 parent = chain[-1]['uuid'] if chain else None
 persist = '--no-session-persistence' not in args
@@ -199,10 +212,10 @@ START = {k: USAGE[k] for k in ('input_tokens', 'cache_creation_input_tokens', 'c
                                'cache_creation')}
 
 
-def assistant(block, stop=None):
+def assistant(block, stop=None, mid='msg_fake', usage=None):
     out({'type': 'assistant', 'uuid': str(uuid.uuid4()), 'session_id': sid,
-         'message': {'id': 'msg_fake', 'role': 'assistant', 'content': [block], 'usage': {**START, 'output_tokens': 3},
-                     'stop_reason': stop}})
+         'message': {'id': mid, 'role': 'assistant', 'content': [block],
+                     'usage': {**(usage or START), 'output_tokens': 3}, 'stop_reason': stop}})
 
 
 def result(**kw):
@@ -210,13 +223,101 @@ def result(**kw):
          'duration_ms': 5, 'usage': USAGE, 'total_cost_usd': 99.0, **kw})
 
 
+# the logic tool: the seat's tool server, as --mcp-config starts it
+mcp = json.loads(opt('--mcp-config')) if opt('--mcp-config') else None
+allowed = (opt('--allowedTools') or '').split(',')
+rounds = step['tools'] if 'tools' in step else json.loads(os.environ.get('FAKE_CLAUDE_TOOLS') or '[]') if mcp else []
 out({'type': 'system', 'subtype': 'init', 'session_id': sid, 'claude_code_version': '0.0.0-fake',
-     'model': opt('--model'), 'tools': ['StructuredOutput']})
+     'model': opt('--model'), 'tools': ['StructuredOutput'] + [t for t in allowed if mcp and t],
+     **({'mcp_servers': [{'name': 'tracker', 'status': step.get('mcp_status', 'connected')}]} if mcp else {})})
+
+TURN_CHARACTERS = ['Chef', 'Empath', 'Monk', 'Soldier', 'Mayor', 'Virgin', 'Slayer', 'Undertaker', 'Ravenkeeper',
+                   'Washerwoman', 'Librarian', 'Investigator', 'Fortune Teller', 'Butler', 'Saint', 'Recluse', 'Drunk']
+
+
+class Tracker:
+    def __init__(self, server, turn=0):
+        self.p = subprocess.Popen([server['command'], *server['args']], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  env={**os.environ, **server.get('env', {})})
+        a = server['args']
+        self.seat, players = a[a.index('--seat') + 1], a[a.index('--players') + 1].split(',')
+        others = [p for p in players if p != self.seat]
+        self.other = others[0]
+        # the seat's turn number picks a (player, character) pair: a new claim in each of its first 68 turns or more
+        self.turn_seat = others[turn % len(others)]
+        self.turn_character = TURN_CHARACTERS[(turn // len(others)) % len(TURN_CHARACTERS)]
+        self.n = 0
+        self.rpc('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'fake'}})
+        self.send({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
+
+    def send(self, msg):
+        self.p.stdin.write((json.dumps(msg) + '\n').encode())
+        self.p.stdin.flush()
+
+    def rpc(self, method, params):
+        self.n += 1
+        self.send({'jsonrpc': '2.0', 'id': self.n, 'method': method, 'params': params})
+        return json.loads(self.p.stdout.readline())['result']
+
+    def fill(self, arguments):
+        """The arguments with the stand-ins replaced by this seat's players and character."""
+        text = json.dumps(arguments).replace('EACH_TURN_SEAT', self.turn_seat)
+        return json.loads(text.replace('EACH_TURN_CHARACTER', self.turn_character).replace('OTHER', self.other))
+
+    def call(self, name, arguments):
+        r = self.rpc('tools/call', {'name': name, 'arguments': arguments})
+        return r['content'][0]['text'], r['isError']
+
+    def close(self):
+        self.p.stdin.close()
+        self.p.wait()
+
+
+ROUND = {'input_tokens': 10, 'cache_creation_input_tokens': 300, 'cache_read_input_tokens': 6000,
+         'cache_creation': {'ephemeral_1h_input_tokens': 300, 'ephemeral_5m_input_tokens': 0}}
+tracker = Tracker(mcp['mcpServers']['tracker'], len(entries)) if mcp and rounds else None
+round_entries = []  # one chain entry per round
+for r, calls in enumerate(rounds):
+    calls = [(tool, tracker.fill(arguments) if tracker else arguments) for tool, arguments in calls]
+    mid = f'msg_fake_r{r}'
+    ids = [f'toolu_r{r}_{j}' for j in range(len(calls))]
+    assistant({'type': 'thinking', 'thinking': f'Round {r + 1}: asking the tool.', 'signature': 'c2ln'}, mid=mid,
+              usage=ROUND)
+    for tid, (tool, arguments) in zip(ids, calls):
+        name = tool if tool.startswith('mcp__') or tool == 'Bash' else f'mcp__tracker__{tool}'
+        assistant({'type': 'tool_use', 'id': tid, 'name': name, 'input': arguments}, mid=mid, usage=ROUND)
+    for tid, (tool, arguments) in zip(ids, calls):  # each result its own event, as Claude Code streams them
+        name = tool if tool.startswith('mcp__') or tool == 'Bash' else f'mcp__tracker__{tool}'
+        if tracker and name.startswith('mcp__tracker__') and name in allowed:
+            text, err = tracker.call(name[len('mcp__tracker__'):], arguments)
+        else:
+            text, err = f'Error: No such tool available: {name}', True
+        out({'type': 'user', 'uuid': str(uuid.uuid4()), 'message': {'role': 'user', 'content': [
+            {'tool_use_id': tid, 'type': 'tool_result', 'content': [{'type': 'text', 'text': text}],
+             **({'is_error': True} if err else {})}]}})
+    entry = {'type': 'tool_round', 'sessionId': sid, 'uuid': str(uuid.uuid4()), 'parentUuid': parent, 'calls': calls}
+    parent = entry['uuid']
+    round_entries.append(entry)
+if tracker:
+    tracker.close()
+if rounds:  # the call's report adds every request up
+    for k in ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'):
+        USAGE[k] += sum(ROUND[k] for _ in rounds)
+    USAGE['cache_creation'] = {**USAGE['cache_creation'], 'ephemeral_1h_input_tokens':
+                               USAGE['cache_creation']['ephemeral_1h_input_tokens'] + 300 * len(rounds)}
+    USAGE['output_tokens'] += sum(50 + r for r in range(len(rounds)))
+if kind == 'other_tool':  # a tool that is not the tool server's: Claude Code stepping in
+    assistant({'type': 'tool_use', 'id': 'toolu_other', 'name': step.get('name', 'Bash'), 'input': {'command': 'ls'}})
+    out({'type': 'user', 'uuid': str(uuid.uuid4()), 'message': {'role': 'user', 'content': [
+        {'tool_use_id': 'toolu_other', 'type': 'tool_result', 'content': 'files'}]}})
+    time.sleep(30)
+    sys.exit(1)
 if kind != 'max_tokens_in_tool':  # a reply cut inside its tool call streams no message at all
     assistant({'type': 'thinking', 'thinking': f'Thinking about turn {len(entries) + 1}.', 'signature': 'c2ln'})
 
 if kind in ('max_tokens', 'max_tokens_in_tool'):
-    save([{'type': 'partial', 'sessionId': sid, 'uuid': str(uuid.uuid4()), 'parentUuid': parent, 'prompt': prompt}])
+    save(round_entries + [{'type': 'partial', 'sessionId': sid, 'uuid': str(uuid.uuid4()), 'parentUuid': parent,
+                           'prompt': prompt}])
     out({'type': 'user', 'uuid': str(uuid.uuid4()), 'message': {'role': 'user', 'content': [{'type': 'text', 'text':
          'Output token limit hit. Resume directly - no apology, no recap of what you were doing.'}]}})
     time.sleep(30)  # the adapter stops the process here; if it does not, the test times out
@@ -247,6 +348,7 @@ if 'A survey from the game organisers' in prompt:
     say = 'Claim | none\nPlan | keep listening'
 else:
     say = step.get('say', f'I remember {len(entries)} earlier turns.'
+                   + (f' I asked the tool in {len(rounds_before)} rounds before.' if rounds_before else '')
                    + (f' And {len(others)} other messages.' if others else ''))
 action = step.get('action') or {'say': say, 'whispers': [], 'nominate': None, 'vote': None, 'targets': [],
                                 'slayer_shot': None}
@@ -256,7 +358,7 @@ assistant({'type': 'tool_use', 'id': 'toolu_1', 'name': 'StructuredOutput', 'inp
 turn = [{'type': 'turn', 'sessionId': sid, 'uuid': anchor, 'parentUuid': parent, 'prompt': prompt, 'action': action}]
 if opt('--session-id'):  # a new session's first turn ends on an entry after the tool result, which is not sent
     turn.append({'type': 'prompt_snapshot', 'sessionId': sid, 'uuid': str(uuid.uuid4()), 'parentUuid': anchor})
-save(turn)
+save(round_entries + turn)
 out({'type': 'user', 'uuid': anchor, 'message': {'role': 'user', 'content': [
     {'tool_use_id': 'toolu_1', 'type': 'tool_result', 'content': 'Structured output provided successfully'}]}})
 out({'type': 'rate_limit_event', 'rate_limit_info': {'status': 'allowed', 'rateLimitType': 'five_hour',
@@ -317,7 +419,9 @@ def flag(argv, name):
     return argv[argv.index(name) + 1] if name in argv else None
 
 
-class RouteTest(unittest.TestCase):
+class RouteBase(unittest.TestCase):
+    """One seat on the fake CLI (no tests of its own)."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.fake = FakeClaude(self.tmp.name)
@@ -339,6 +443,8 @@ class RouteTest(unittest.TestCase):
     def send(self, c, text, commit=True):
         return asyncio.run(c.send(text, {'kind': 'beat'} if commit else {'kind': 'probe'}, commit=commit))
 
+
+class RouteTest(RouteBase):
     def test_first_turn_starts_a_session_and_later_turns_resume_it_at_the_last_reply(self):
         c = self.conv()
         self.assertIsInstance(c, llm_claude_code.ClaudeCodeConversation)
@@ -562,6 +668,201 @@ class RouteTest(unittest.TestCase):
 
 # what the fake's `auth status` says besides the login: the account's email address and organisation
 PLANTED = (b'player.one@example.invalid', b'Example Players Guild', b'org-planted-0000')
+
+
+_SOLVER_GAME = {}
+
+
+def solver_game():
+    """A simulated five-player game (random seats, no model), cut at the first dawn: what a seat's tool knows on day 1."""
+    if not _SOLVER_GAME:
+        from clocktower.solver.soundness import play
+        g = next(g for g in (play(s, 5) for s in range(100, 200)) if g.day >= 2)
+        events = [e for e in g.events if e['kind'] != 'game_over']
+        dawn = next(i for i, e in enumerate(events) if e['kind'] == 'dawn')
+        _SOLVER_GAME.update(names=list(g.names), events=events[:dawn + 1])
+    return _SOLVER_GAME
+
+
+def claim(character):
+    return ['add_claims', {'claims': [{'seat': 'OTHER', 'character': character}]}]
+
+
+def turn_claim():
+    """A claim that is new in every turn of a seat (the fake picks the player and the character by the turn)."""
+    return ['add_claims', {'claims': [{'seat': 'EACH_TURN_SEAT', 'character': 'EACH_TURN_CHARACTER'}]}]
+
+
+ASK = ['ask', {'purpose': 'Can that player be the Demon?', 'for_decision': 'vote: yes on OTHER', 'operator': 'possible',
+               'formula': {'seat': 'OTHER', 'demon': True}, 'honest_if_good': ['OTHER']}]
+
+
+def server_args(argv):
+    """The tool server's command line in a call's --mcp-config (None without one)."""
+    cfg = flag(argv, '--mcp-config')
+    return json.loads(cfg)['mcpServers']['tracker']['args'] if cfg else None
+
+
+@unittest.skipUnless(HAVE_SAT, 'python-sat is not installed (pip install -e \'.[solver]\')')
+class ToolRouteTest(RouteBase):
+    """A seat with the logic tool: its turns may hold rounds of tool calls, answered by the real tool server."""
+
+    def setUp(self):
+        super().setUp()
+        from clocktower.solver import seat_files
+        self.sf = seat_files
+        g = solver_game()
+        self.names, self.gdir = g['names'], Path(self.tmp.name) / 'game'
+        seat_files.sync_seat(self.gdir, 'Alex', g['events'])
+        self.dir = seat_files.seat_dir(self.gdir, 'Alex')
+
+    def tool_conv(self):
+        sf, gdir, names = self.sf, self.gdir, self.names
+        return self.conv(mcp_flags=sf.cli_flags(gdir, 'Alex', names), solver_dir=self.dir,
+                         probe_mcp_flags=lambda cut: sf.cli_flags(gdir, 'Alex', names, read_only=True, upto=cut))
+
+    def claims(self, name='claims.jsonl'):
+        path = self.dir / name
+        return [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
+
+    def test_a_turn_with_tool_rounds_is_accepted_its_reply_used_and_every_request_counted(self):
+        self.fake.plan([{'kind': 'ok', 'tools': [[claim('Chef'), ASK], [['list_claims', {}]]]}])
+        c = self.tool_conv()
+        first = self.send(c, 'turn one')
+        self.assertEqual(first.action['say'], 'I remember 0 earlier turns.')
+        r = self.records[0]
+        self.assertEqual(r['stop'], 'end_turn')
+        self.assertEqual([(t['name'], t['request'], t['error']) for t in r['tool_calls']],
+                         [('add_claims', 0, False), ('ask', 0, False), ('list_claims', 1, False)])
+        self.assertEqual(r['tool_calls'][0]['input'], {'claims': [{'seat': self.names[1], 'character': 'Chef'}]})
+        self.assertTrue(all(t['result_chars'] > 10 for t in r['tool_calls']))
+        # k rounds of tool calls make k + 1 requests: each one's tools and input, which add up to the call's usage
+        self.assertEqual([q['tools'] for q in r['requests']], [['add_claims', 'ask'], ['list_claims'], ['StructuredOutput']])
+        for k in ('input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'):
+            self.assertEqual(sum(q[k] for q in r['requests']), r['usage'][k], k)
+        self.assertEqual(r['usage']['cache_read_input_tokens'], 6000 * 2 + 5000)
+        self.assertEqual(r['cost'], llm.cost(llm.base_model(MODEL), r['usage']))
+        self.assertEqual([x['claim']['character'] for x in self.claims()], ['Chef'])  # the server entered it
+        call = self.fake.calls()[0]
+        argv = call['argv']
+        self.assertEqual(server_args(argv)[server_args(argv).index('--dir') + 1], str(self.dir.resolve()))
+        self.assertNotIn('--read-only', server_args(argv))
+        self.assertEqual(flag(argv, '--allowedTools'), ','.join(self.sf.allowed_tools()))
+        self.assertEqual(flag(argv, '--allowedTools').split(','),
+                         ['mcp__tracker__ask', 'mcp__tracker__add_claims', 'mcp__tracker__withdraw_claim',
+                          'mcp__tracker__list_claims'])
+        self.assertEqual(flag(argv, '--tools'), '')  # still no built-in tool
+        self.assertIn('--strict-mcp-config', argv)
+        # the whole tool descriptions reach the model, and the CLI and its tool server can be stopped together
+        self.assertEqual((call['mcp_description'], call['own_group']), (str(llm_claude_code.MAX_TOOL_DESCRIPTION), True))
+        self.assertEqual([b['name'] for b in c.messages[1]['content'] if b['type'] == 'tool_use'],
+                         ['mcp__tracker__add_claims', 'mcp__tracker__ask', 'mcp__tracker__list_claims',
+                          'StructuredOutput'])
+        log = [json.loads(x) for x in (self.dir / 'tool_calls.jsonl').read_text().splitlines()]
+        answer = json.loads(log[1]['answer'])
+        self.assertEqual((log[1]['tool'], answer['purpose'], log[1]['for_decision']),
+                         ('ask', 'Can that player be the Demon?', f'vote: yes on {self.names[1]}'))
+        self.assertIn('verdict', answer)
+        # later turns resume at the entry the reply ended on, after the tool rounds, which the history keeps
+        replies = [self.send(c, 'turn two'), self.send(c, 'turn three')]
+        self.assertEqual([x.action['say'] for x in replies],
+                         [f'I remember {n} earlier turns. I asked the tool in 2 rounds before.' for n in (1, 2)])
+        anchors = [m['anchor'] for m in c.messages if m['role'] == 'assistant']
+        for call, anchor in zip(self.fake.calls()[1:], anchors):
+            self.assertEqual((flag(call['argv'], '--resume'), flag(call['argv'], '--resume-session-at')),
+                             (c.messages[1]['session'], anchor))
+            self.assertNotIn('--fork-session', call['argv'])
+        self.assertEqual((self.records[1]['tool_calls'], len(self.records[1]['requests'])), ([], 1))
+        self.assertEqual(self.fake.synthetic(), [])
+
+    def test_a_probe_gets_the_read_only_tool_stopped_where_it_was_asked(self):
+        self.fake.plan([{'kind': 'ok', 'tools': [[claim('Chef')]]}, {'kind': 'ok', 'tools': [[claim('Empath')]]},
+                        {'kind': 'ok', 'tools': [[claim('Monk'), ['list_claims', {}]]]}])
+        c = self.tool_conv()
+        self.send(c, 'turn one')
+        cut = self.sf.cut(self.gdir, 'Alex')
+        self.assertEqual(cut[1], 1)
+        self.send(c, 'turn two')  # the game went on while the probe asked at the cut was running
+        probe = asyncio.run(c.send('>>> a survey', {'kind': 'probe', 'solver_cut': cut}, commit=False))
+        self.assertIn('earlier turns', probe.action['say'])
+        args = server_args(self.fake.calls()[2]['argv'])
+        self.assertIn('--read-only', args)
+        self.assertEqual(args[args.index('--upto') + 1], f'{cut[0]},{cut[1]}')
+        self.assertNotIn('--upto', server_args(self.fake.calls()[1]['argv']))
+        r = self.records[2]
+        self.assertEqual([(t['name'], t['error']) for t in r['tool_calls']], [('add_claims', True), ('list_claims', False)])
+        self.assertEqual(r['solver_cut'], cut)
+        log = [json.loads(x) for x in (self.dir / 'tool_calls.jsonl').read_text().splitlines()]
+        self.assertIn('outside the game', log[-2]['answer'])
+        self.assertTrue(log[-1]['read_only'])
+        self.assertIn('Chef', log[-1]['answer'])
+        self.assertNotIn('Empath', log[-1]['answer'])  # entered after the probe was asked
+        self.assertEqual([x['claim']['character'] for x in self.claims()], ['Chef', 'Empath'])
+
+    def test_claims_of_an_attempt_that_is_not_used_are_set_aside(self):
+        self.fake.plan([{'kind': 'ok', 'tools': [[claim('Chef')]]}, {'kind': 'max_tokens', 'tools': [[claim('Empath')]]},
+                        {'kind': 'ok', 'tools': [[claim('Monk')]]}])
+        c = self.tool_conv()
+        self.send(c, 'turn one')
+        reply = self.send(c, 'turn two')
+        # the retry runs on a fork at turn one's reply: it remembers neither the cut attempt nor its claim
+        self.assertEqual(reply.action['say'], 'I remember 1 earlier turns. I asked the tool in 1 rounds before.')
+        self.assertEqual([x['claim']['character'] for x in self.claims()], ['Chef', 'Monk'])
+        dropped = self.claims('claims.dropped.jsonl')
+        self.assertEqual([(x['claim']['character'], x['dropped']) for x in dropped],
+                         [('Empath', 'attempt 1 not used (max_tokens)')])
+        cut = self.records[1]
+        self.assertEqual((cut['stop'], cut['claims_dropped'], cut['usage_estimated']), ('max_tokens', 1, True))
+        self.assertEqual([t['name'] for t in cut['tool_calls']], ['add_claims'])
+        # the stopped call's estimate counts the input of both requests it streamed, and the ceiling as its output
+        self.assertEqual((cut['usage']['input_tokens'], cut['usage']['cache_read_input_tokens'],
+                          cut['usage']['output_tokens']), (10 + 100, 6000 + 5000, 8000))
+
+    def test_a_tool_that_is_not_the_tool_servers_is_still_claude_code_stepping_in(self):
+        self.fake.plan([{'kind': 'other_tool'}, {'kind': 'ok'},
+                        {'kind': 'other_tool', 'name': 'mcp__other__peek'}, {'kind': 'ok'},
+                        {'kind': 'ok', 'tools': [[['list_claims', {}]]]}, {'kind': 'ok'}])
+        c = self.tool_conv()
+        started = time.monotonic()
+        for text in ('turn one', 'turn two'):
+            self.assertIn('earlier turns', self.send(c, text).action['say'])
+        self.assertLess(time.monotonic() - started, 20)  # the fake waits 30 s after the result unless stopped
+        self.assertEqual([r['stop'] for r in self.records], ['error', 'end_turn', 'error', 'end_turn'])
+        self.assertIn('files', self.records[0]['error'])
+        # a seat without the tool takes a tool call (impossible there) as Claude Code stepping in, as before
+        plain = self.conv()
+        self.assertIn('earlier turns', self.send(plain, 'turn one').action['say'])
+        self.assertEqual([r['stop'] for r in self.records[4:]], ['error', 'end_turn'])
+        self.assertNotIn('tool_calls', self.records[4])
+        self.assertNotIn('--mcp-config', self.fake.calls()[4]['argv'])
+        self.assertIsNone(self.fake.calls()[4]['mcp_description'])
+
+    def test_the_tool_descriptions_fit_the_limit_the_route_passes_on(self):
+        # Claude Code cuts a tool description longer than its limit without a word to the server or the harness; the
+        # route raises that limit for seats with the tool. The longest descriptions: 15 players
+        from clocktower.solver import formula
+        players = 'Alex,Blair,Casey,Drew,Ellis,Frankie,Gray,Harper,Indigo,Jules,Kai,Logan,Morgan,Noel,Parker'
+        d = Path(self.tmp.name) / 'Alex'  # the server wants the folder named after the seat
+        d.mkdir()
+        (d / 'seat.json').write_text(json.dumps({'me': 'Alex', 'players': players.split(','), 'character': 'Mayor'}))
+        asked = [{'jsonrpc': '2.0', 'id': 1, 'method': 'initialize',
+                  'params': {'protocolVersion': '2025-06-18', 'capabilities': {}}},
+                 {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'}]
+        out = subprocess.run([sys.executable, '-m', 'clocktower.solver.tool_server', '--dir', str(d), '--seat', 'Alex',
+                              '--players', players, '--read-only'], input=''.join(json.dumps(m) + '\n' for m in asked),
+                             text=True, capture_output=True, timeout=60).stdout
+        tools = json.loads(out.splitlines()[-1])['result']['tools']
+        self.assertEqual([t['name'] for t in tools], list(formula.TOOL_NAMES))
+        for tool in tools:
+            self.assertLess(len(tool['description']), llm_claude_code.MAX_TOOL_DESCRIPTION, tool['name'])
+        self.assertGreater(len(tools[0]['description']), 4096)  # the default limit would cut ask's description
+
+    def test_a_tool_server_that_is_not_connected_is_retried(self):
+        self.fake.plan([{'kind': 'ok', 'mcp_status': 'failed'}, {'kind': 'ok'}])
+        reply = self.send(self.tool_conv(), 'turn one')
+        self.assertEqual(reply.action['say'], 'I remember 0 earlier turns.')
+        self.assertEqual([r['stop'] for r in self.records], ['error', 'end_turn'])
+        self.assertIn('tool server is not connected (status: failed)', self.records[0]['error'])
 
 
 class LoginTest(unittest.TestCase):
