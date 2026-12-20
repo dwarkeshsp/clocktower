@@ -316,6 +316,9 @@ async def play_one(args, seed, out, env, humans=None, serve=None, minion=None):
         result = await game.run()
     finally:
         save_conversations(game, convs)
+    if game.solver_seats and game.out:  # the logic tool: transcript-with-tool.md beside transcript.md
+        from .solver.merged_transcript import after_game  # reads the records only; never raises
+        after_game(game.out)
     summary(result, game.out)
     return result
 

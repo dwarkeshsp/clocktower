@@ -1258,6 +1258,31 @@ class ToolGameTest(GameBase):
         for name in evil:
             self.assertEqual(json.loads((out / 'conversations' / f'{name}.json').read_text())['system'], plain)
         self.assertEqual(self.fake.synthetic(), [])
+        # the game ended: beside transcript.md, the transcript with the tool calls and every call in one file
+        from clocktower.solver import merged_transcript
+        merged = (out / 'transcript-with-tool.md').read_text().split('\n')
+        self.assertTrue(merged_transcript._contains(merged, (out / 'transcript.md').read_text().split('\n')[:-1]))
+        lines = [json.loads(x) for x in (out / 'tool_calls.jsonl').read_text().splitlines()]
+        self.assertEqual(len(lines), sum(len((out / 'solver' / n / 'tool_calls.jsonl').read_text().splitlines())
+                                         for n in good))
+        self.assertEqual({x['status'] for x in lines}, {'played', 'belief probe'})
+        self.assertEqual(sum('> 🔧' in line for line in merged), sum(len(c['tool_calls']) for c in calls
+                                                                 if c['label'] in good and c['kind'] != 'probe')
+                         + sum(1 for x in lines if x['status'] == 'belief probe'))
+
+    def test_an_error_in_writing_the_transcript_with_the_tool_changes_nothing_else(self):
+        from clocktower.solver import merged_transcript
+        out, plain_out = Path(self.tmp.name) / 'game', Path(self.tmp.name) / 'same-game'
+        with mock.patch.dict(os.environ, {'FAKE_CLAUDE_TOOLS': self.TOOLS}):
+            with mock.patch.object(merged_transcript, 'build', side_effect=RuntimeError('broken')), \
+                    contextlib.redirect_stderr(io.StringIO()) as err:
+                result = self.run_game(out, 1, self.TOOL)
+            same = self.run_game(plain_out, 1, self.TOOL)
+        self.assertIn('transcript-with-tool.md not written (RuntimeError: broken)', err.getvalue())
+        self.assertEqual((result['winner'], result['stopped'], result['calls']),
+                         (same['winner'], same['stopped'], same['calls']))
+        files = lambda d: sorted(str(p.relative_to(d)) for p in d.rglob('*') if p.is_file())  # noqa: E731
+        self.assertEqual(files(out), sorted(set(files(plain_out)) - {'transcript-with-tool.md', 'tool_calls.jsonl'}))
 
     def test_with_the_tool_off_the_seats_prompts_flags_and_records_have_nothing_of_it(self):
         out = Path(self.tmp.name) / 'game'
@@ -1272,7 +1297,8 @@ class ToolGameTest(GameBase):
         config = json.loads((out / 'config.json').read_text())
         for key in ('good_solver', 'evil_solver', 'good_prompt_sha', 'evil_prompt_sha'):
             self.assertNotIn(key, config)
-        self.assertFalse((out / 'solver').exists())
+        for name in ('solver', 'transcript-with-tool.md', 'tool_calls.jsonl'):
+            self.assertFalse((out / name).exists())
         for c in [json.loads(line) for line in (out / 'calls.jsonl').read_text().splitlines()]:
             for key in ('tool_calls', 'requests', 'claims_dropped', 'solver_cut'):
                 self.assertNotIn(key, c)
