@@ -38,6 +38,7 @@ versions record what was run; replaying them exactly needs the code as it was at
 | [`f8-astra63.json`](f8-astra63.json) | Dec 11 | 38 | v17 | GPT-6.3 Astra, the day it came out: five pairs each against GPT-6.2 Astra, GPT-6 Astra and GPT-6.1 Sol, two each against Fable 5.2 and Gemini 4 Neon; the rest allocated after a refit | 706 |
 | [`f8b-astra63.json`](f8b-astra63.json) | Dec 11 | 62 | v17 | GPT-6.3 Astra, stage 2, launched before f8 finished (no refit): every f8 opponent brought to ten pairs, 100 games in all | 1,103 |
 | [`f8c-astra63.json`](f8c-astra63.json) | Dec 11 | 126 | v17 | GPT-6.3 Astra, stage 3: by information per dollar after a refit on the first 90 games (at most 20 pairs per opponent), until ±65 | 1,302 |
+| [`f9-opus56.json`](f9-opus56.json) | running | 62 | v17 | Opus 5.6, the day it came out: 8 pairs against GPT-6.1 Sol, 6 each against GPT-5.6 Sol and Opus 5.5, 5 against Gemini 4 Neon, 4 against GPT-6.2 Astra, 2 against Fable 5.2; the rest allocated after a refit | — |
 
 Costs are summed from each game's `calls.jsonl` (resumed games replay from their last dusk, so these slightly
 undercount). The 2026 ratings use f2 (minus Opus 4.8's 20 v16 games), f3, f3b, f4, f5 (386 games, the original

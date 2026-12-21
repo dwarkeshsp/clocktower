@@ -1,0 +1,45 @@
+{
+ "note": "Opus 5.6, the day it came out. Stage 1, fixed before any results: 31 side-swapped pairs against opponents rated from 1539 to 1949, weighted to the cheaper ones, so it is informative wherever Opus 5.6 lands. The rest is allocated after a refit (f9b), to a 90% half-width of about 65 Elo. Memory 'reasoning', as for the other adaptive-thinking Claude models (the memory check is refused as reasoning extraction; token counts on a live conversation show earlier thinking stays in context).",
+ "out": "games/v17/f9",
+ "seed": 230000,
+ "players": "10-12",
+ "budget": 6053,
+ "matchups": [
+  {
+   "name": "opus56-v-sol61",
+   "good": "claude-opus-5-6",
+   "evil": "gpt-6.1-sol",
+   "pairs": 8
+  },
+  {
+   "name": "opus56-v-gpt56sol",
+   "good": "claude-opus-5-6",
+   "evil": "gpt-5.6-sol",
+   "pairs": 6
+  },
+  {
+   "name": "opus56-v-opus55",
+   "good": "claude-opus-5-6",
+   "evil": "claude-opus-5-5",
+   "pairs": 6
+  },
+  {
+   "name": "opus56-v-neon",
+   "good": "claude-opus-5-6",
+   "evil": "gemini-4-neon",
+   "pairs": 5
+  },
+  {
+   "name": "opus56-v-astra62",
+   "good": "claude-opus-5-6",
+   "evil": "gpt-6.2-astra",
+   "pairs": 4
+  },
+  {
+   "name": "opus56-v-fable52",
+   "good": "claude-opus-5-6",
+   "evil": "claude-fable-5-2",
+   "pairs": 2
+  }
+ ]
+}

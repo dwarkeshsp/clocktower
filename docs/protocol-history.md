@@ -141,6 +141,10 @@ reasoning carried back (as the engine does) and 3 with it stripped (control).
   "reasoning" prompt line, and are left out of the ratings.
 - Dec 11: GPT-6.3 Astra sees its earlier reasoning: carried 5/9 revealed its secret (4 NO ACCESS), stripped 0/9. It is
   registered as memory 'reasoning', like the other GPT-6 models. Effort ladder low to max; it plays at high.
+- Dec 21: Opus 5.6's reveal turn is refused as reasoning extraction, like Opus 5.5's. In a live conversation its
+  cached input grows by the whole of its last reply, thinking included, so it is registered as memory 'reasoning'
+  with Opus 5.5's settings. Two API differences: it rejects requests that edit earlier turns (the engine only appends),
+  and Anthropic adds a short note on the model's writing speed to its system prompt, which can't be turned off.
 The engine records each team's memory mode in config.json (`good_memory`, `evil_memory`).
 
 Calibration c1 (Sept 28): Opus 5.5 vs Opus 5.5 and GPT-6 Sol vs Sol, at 9 and 12 players, 10 games

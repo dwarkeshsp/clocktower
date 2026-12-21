@@ -107,5 +107,13 @@
   "released": "2026-12-11",
   "note": "added after the 2026 study; not part of the 1500 average",
   "centre": false
+ },
+ {
+  "id": "claude-opus-5-6",
+  "short": "opus56",
+  "lab": "Anthropic",
+  "released": "2026-12-21",
+  "note": "added after the 2026 study; not part of the 1500 average",
+  "centre": false
  }
 ]
