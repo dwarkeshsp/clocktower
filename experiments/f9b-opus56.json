@@ -1,0 +1,132 @@
+{
+ "note": "Opus 5.6 stage 2, picked by the allocator after the f9 refit (2013, 90% half-width 108) with the target fixed before stage 1. Allocated by clocktower.allocate {'target': 65.0, 'floor': 0, 'cap': 20, 'share': 0.25, 'z': 2.5}",
+ "out": "games/v17/f9b",
+ "seed": 231000,
+ "players": "10-12",
+ "budget": 7500,
+ "matchups": [
+  {
+   "name": "opus55-v-opus56",
+   "good": "claude-opus-5-5",
+   "evil": "claude-opus-5-6",
+   "pairs": 2,
+   "seed": 231000,
+   "minions": [
+    "Scarlet Woman",
+    "Spy"
+   ],
+   "why": "precision 2",
+   "est_cost": 41
+  },
+  {
+   "name": "gpt56sol-v-opus56",
+   "good": "gpt-5.6-sol",
+   "evil": "claude-opus-5-6",
+   "pairs": 3,
+   "seed": 231100,
+   "minions": [
+    "Poisoner",
+    "Spy",
+    "Poisoner"
+   ],
+   "why": "precision 3",
+   "est_cost": 70
+  },
+  {
+   "name": "astra-v-opus56",
+   "good": "gpt-6-astra",
+   "evil": "claude-opus-5-6",
+   "pairs": 4,
+   "seed": 231200,
+   "minions": [
+    "Scarlet Woman",
+    "Baron",
+    "Scarlet Woman",
+    "Baron"
+   ],
+   "why": "precision 4",
+   "est_cost": 161
+  },
+  {
+   "name": "sol61-v-opus56",
+   "good": "gpt-6.1-sol",
+   "evil": "claude-opus-5-6",
+   "pairs": 12,
+   "seed": 231300,
+   "minions": [
+    "Poisoner",
+    "Baron",
+    "Spy",
+    "Poisoner",
+    "Scarlet Woman",
+    "Baron",
+    "Spy",
+    "Poisoner",
+    "Scarlet Woman",
+    "Baron",
+    "Spy",
+    "Poisoner"
+   ],
+   "why": "precision 12",
+   "est_cost": 217
+  },
+  {
+   "name": "astra62-v-opus56",
+   "good": "gpt-6.2-astra",
+   "evil": "claude-opus-5-6",
+   "pairs": 16,
+   "seed": 231400,
+   "minions": [
+    "Baron",
+    "Scarlet Woman",
+    "Spy",
+    "Baron",
+    "Scarlet Woman",
+    "Poisoner",
+    "Spy",
+    "Baron",
+    "Scarlet Woman",
+    "Poisoner",
+    "Spy",
+    "Baron",
+    "Scarlet Woman",
+    "Poisoner",
+    "Spy",
+    "Baron"
+   ],
+   "why": "precision 16",
+   "est_cost": 435
+  },
+  {
+   "name": "astra63-v-opus56",
+   "good": "gpt-6.3-astra",
+   "evil": "claude-opus-5-6",
+   "pairs": 20,
+   "seed": 231500,
+   "minions": [
+    "Poisoner",
+    "Poisoner",
+    "Scarlet Woman",
+    "Spy",
+    "Baron",
+    "Poisoner",
+    "Scarlet Woman",
+    "Spy",
+    "Baron",
+    "Poisoner",
+    "Scarlet Woman",
+    "Spy",
+    "Baron",
+    "Poisoner",
+    "Scarlet Woman",
+    "Spy",
+    "Baron",
+    "Poisoner",
+    "Scarlet Woman",
+    "Spy"
+   ],
+   "why": "precision 20",
+   "est_cost": 473
+  }
+ ]
+}
