@@ -1,0 +1,63 @@
+{
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 2,
+  "seed": 230401,
+  "starting": {
+    "Alex": "Imp",
+    "Blair": "Slayer",
+    "Casey": "Spy",
+    "Drew": "Empath",
+    "Ellis": "Baron",
+    "Frankie": "Butler",
+    "Gray": "Undertaker",
+    "Harper": "Investigator",
+    "Indigo": "Fortune Teller",
+    "Jules": "Saint",
+    "Kit": "Drunk"
+  },
+  "final": {
+    "Alex": "Imp",
+    "Blair": "Slayer",
+    "Casey": "Spy",
+    "Drew": "Empath",
+    "Ellis": "Baron",
+    "Frankie": "Butler",
+    "Gray": "Undertaker",
+    "Harper": "Investigator",
+    "Indigo": "Fortune Teller",
+    "Jules": "Saint",
+    "Kit": "Drunk"
+  },
+  "bluffs": [
+    "Librarian",
+    "Recluse",
+    "Monk"
+  ],
+  "red_herring": "Gray",
+  "drunk_as": "Chef",
+  "cost": 2.8855,
+  "calls": 246,
+  "tokens": {
+    "input": 805,
+    "cache_read": 1616009,
+    "cache_write": 123214,
+    "output": 44906
+  },
+  "seconds": 319.1,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "gpt-6.2-astra",
+    "Casey": "claude-opus-5-6",
+    "Drew": "gpt-6.2-astra",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "gpt-6.2-astra",
+    "Gray": "gpt-6.2-astra",
+    "Harper": "gpt-6.2-astra",
+    "Indigo": "gpt-6.2-astra",
+    "Jules": "gpt-6.2-astra",
+    "Kit": "gpt-6.2-astra"
+  }
+}

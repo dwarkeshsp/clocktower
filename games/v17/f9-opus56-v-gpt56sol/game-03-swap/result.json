@@ -1,0 +1,66 @@
+{
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 6,
+  "seed": 230102,
+  "starting": {
+    "Alex": "Chef",
+    "Blair": "Butler",
+    "Casey": "Baron",
+    "Drew": "Imp",
+    "Ellis": "Mayor",
+    "Frankie": "Empath",
+    "Gray": "Saint",
+    "Harper": "Slayer",
+    "Indigo": "Investigator",
+    "Jules": "Drunk",
+    "Kit": "Scarlet Woman",
+    "Logan": "Recluse"
+  },
+  "final": {
+    "Alex": "Chef",
+    "Blair": "Butler",
+    "Casey": "Baron",
+    "Drew": "Imp",
+    "Ellis": "Mayor",
+    "Frankie": "Empath",
+    "Gray": "Saint",
+    "Harper": "Slayer",
+    "Indigo": "Investigator",
+    "Jules": "Drunk",
+    "Kit": "Scarlet Woman",
+    "Logan": "Recluse"
+  },
+  "bluffs": [
+    "Librarian",
+    "Undertaker",
+    "Ravenkeeper"
+  ],
+  "red_herring": "Harper",
+  "drunk_as": "Fortune Teller",
+  "cost": 17.5924,
+  "calls": 890,
+  "tokens": {
+    "input": 2897,
+    "cache_read": 21773744,
+    "cache_write": 673795,
+    "output": 350060
+  },
+  "seconds": 1898.9,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-5.6-sol",
+    "Blair": "gpt-5.6-sol",
+    "Casey": "claude-opus-5-6",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "gpt-5.6-sol",
+    "Frankie": "gpt-5.6-sol",
+    "Gray": "gpt-5.6-sol",
+    "Harper": "gpt-5.6-sol",
+    "Indigo": "gpt-5.6-sol",
+    "Jules": "gpt-5.6-sol",
+    "Kit": "claude-opus-5-6",
+    "Logan": "gpt-5.6-sol"
+  }
+}

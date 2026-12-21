@@ -1,0 +1,63 @@
+{
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 5,
+  "seed": 230500,
+  "starting": {
+    "Alex": "Butler",
+    "Blair": "Saint",
+    "Casey": "Imp",
+    "Drew": "Ravenkeeper",
+    "Ellis": "Baron",
+    "Frankie": "Slayer",
+    "Gray": "Soldier",
+    "Harper": "Drunk",
+    "Indigo": "Mayor",
+    "Jules": "Spy",
+    "Kit": "Monk"
+  },
+  "final": {
+    "Alex": "Butler",
+    "Blair": "Saint",
+    "Casey": "Imp",
+    "Drew": "Ravenkeeper",
+    "Ellis": "Baron",
+    "Frankie": "Slayer",
+    "Gray": "Soldier",
+    "Harper": "Drunk",
+    "Indigo": "Mayor",
+    "Jules": "Imp",
+    "Kit": "Monk"
+  },
+  "bluffs": [
+    "Chef",
+    "Recluse",
+    "Empath"
+  ],
+  "red_herring": null,
+  "drunk_as": "Librarian",
+  "cost": 27.8986,
+  "calls": 913,
+  "tokens": {
+    "input": 3652,
+    "cache_read": 40128499,
+    "cache_write": 1222622,
+    "output": 430985
+  },
+  "seconds": 2525.6,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "claude-opus-5-6",
+    "Casey": "claude-fable-5-2",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "claude-fable-5-2",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "claude-opus-5-6",
+    "Harper": "claude-opus-5-6",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "claude-fable-5-2",
+    "Kit": "claude-opus-5-6"
+  }
+}
