@@ -1,34 +1,34 @@
 {
- "games": 876,
- "evil_win_rate": 0.33,
- "good_advantage": 94,
+ "games": 1052,
+ "evil_win_rate": 0.321,
+ "good_advantage": 82,
  "setup_effects": {
-  "Spy": 44,
-  "Scarlet Woman": 26,
-  "Baron": 73,
-  "11 players": -15,
-  "12 players": 67
+  "Spy": 45,
+  "Scarlet Woman": 22,
+  "Baron": 91,
+  "11 players": 8,
+  "12 players": 84
  },
  "trend_per_year": {
   "c": [
-   764,
+   802,
    [
-    695,
-    879
+    731,
+    918
    ]
   ],
   "d": [
-   769,
+   807,
    [
-    689,
-    901
+    730,
+    936
    ]
   ],
   "v": [
-   702,
+   720,
    [
-    608,
-    845
+    640,
+    857
    ]
   ]
  },
@@ -37,20 +37,20 @@
    "id": "claude-opus-4-6",
    "date": "2026-02-05",
    "lab": "Anthropic",
-   "combined": 1432,
+   "combined": 1430,
    "c90": [
-    1353,
-    1503
+    1350,
+    1511
    ],
    "detection": 1496,
    "d90": [
-    1384,
-    1611
+    1372,
+    1612
    ],
    "deception": 1348,
    "v90": [
-    1211,
-    1458
+    1215,
+    1456
    ],
    "good_games": 30,
    "good_wins": 19,
@@ -61,20 +61,20 @@
    "id": "gpt-5.4",
    "date": "2026-03-05",
    "lab": "OpenAI",
-   "combined": 1273,
+   "combined": 1269,
    "c90": [
-    1189,
+    1194,
     1339
    ],
-   "detection": 1319,
+   "detection": 1317,
    "d90": [
-    1204,
-    1424
+    1207,
+    1417
    ],
-   "deception": 1241,
+   "deception": 1249,
    "v90": [
-    1126,
-    1340
+    1122,
+    1353
    ],
    "good_games": 34,
    "good_wins": 15,
@@ -85,20 +85,20 @@
    "id": "claude-opus-4-7",
    "date": "2026-04-16",
    "lab": "Anthropic",
-   "combined": 1236,
+   "combined": 1232,
    "c90": [
-    1117,
-    1329
+    1125,
+    1318
    ],
    "detection": 1275,
    "d90": [
-    1154,
-    1376
+    1167,
+    1373
    ],
-   "deception": 1235,
+   "deception": 1237,
    "v90": [
-    1077,
-    1360
+    1085,
+    1344
    ],
    "good_games": 35,
    "good_wins": 14,
@@ -109,20 +109,20 @@
    "id": "gpt-5.5",
    "date": "2026-04-23",
    "lab": "OpenAI",
-   "combined": 1498,
+   "combined": 1501,
    "c90": [
-    1438,
-    1559
+    1435,
+    1562
    ],
-   "detection": 1427,
+   "detection": 1436,
    "d90": [
-    1325,
-    1528
+    1331,
+    1546
    ],
-   "deception": 1563,
+   "deception": 1561,
    "v90": [
-    1471,
-    1673
+    1456,
+    1654
    ],
    "good_games": 46,
    "good_wins": 28,
@@ -133,20 +133,20 @@
    "id": "claude-opus-4-8",
    "date": "2026-05-28",
    "lab": "Anthropic",
-   "combined": 1201,
+   "combined": 1196,
    "c90": [
-    1093,
-    1286
+    1086,
+    1281
    ],
-   "detection": 1162,
+   "detection": 1163,
    "d90": [
-    1029,
-    1272
+    1044,
+    1266
    ],
-   "deception": 1330,
+   "deception": 1334,
    "v90": [
-    1190,
-    1443
+    1200,
+    1459
    ],
    "good_games": 29,
    "good_wins": 9,
@@ -157,20 +157,20 @@
    "id": "claude-fable-5",
    "date": "2026-06-09",
    "lab": "Anthropic",
-   "combined": 1539,
+   "combined": 1542,
    "c90": [
     1452,
-    1640
+    1635
    ],
-   "detection": 1447,
+   "detection": 1445,
    "d90": [
-    1310,
-    1608
+    1318,
+    1586
    ],
-   "deception": 1625,
+   "deception": 1632,
    "v90": [
-    1515,
-    1760
+    1512,
+    1753
    ],
    "good_games": 20,
    "good_wins": 12,
@@ -181,44 +181,44 @@
    "id": "gpt-5.6-sol",
    "date": "2026-07-09",
    "lab": "OpenAI",
-   "combined": 1573,
+   "combined": 1570,
    "c90": [
-    1531,
-    1619
+    1524,
+    1615
    ],
-   "detection": 1614,
+   "detection": 1599,
    "d90": [
-    1545,
-    1685
+    1533,
+    1672
    ],
-   "deception": 1506,
+   "deception": 1507,
    "v90": [
-    1431,
-    1587
+    1424,
+    1588
    ],
-   "good_games": 103,
-   "good_wins": 61,
-   "evil_games": 103,
+   "good_games": 112,
+   "good_wins": 62,
+   "evil_games": 112,
    "evil_wins": 20
   },
   {
    "id": "claude-fable-5-1",
    "date": "2026-09-01",
    "lab": "Anthropic",
-   "combined": 1569,
+   "combined": 1572,
    "c90": [
-    1510,
-    1634
+    1516,
+    1635
    ],
-   "detection": 1561,
+   "detection": 1566,
    "d90": [
-    1473,
-    1664
+    1474,
+    1658
    ],
-   "deception": 1558,
+   "deception": 1554,
    "v90": [
-    1470,
-    1652
+    1459,
+    1654
    ],
    "good_games": 45,
    "good_wins": 29,
@@ -229,169 +229,193 @@
    "id": "gpt-6-astra",
    "date": "2026-09-03",
    "lab": "OpenAI",
-   "combined": 1886,
+   "combined": 1896,
    "c90": [
-    1818,
-    1964
+    1834,
+    1968
    ],
-   "detection": 1864,
+   "detection": 1876,
    "d90": [
-    1779,
-    1975
+    1798,
+    1981
    ],
-   "deception": 1876,
+   "deception": 1877,
    "v90": [
-    1786,
-    1986
+    1795,
+    1982
    ],
-   "good_games": 54,
-   "good_wins": 43,
-   "evil_games": 54,
+   "good_games": 58,
+   "good_wins": 46,
+   "evil_games": 58,
    "evil_wins": 27
   },
   {
    "id": "claude-opus-5-5",
    "date": "2026-09-22",
    "lab": "Anthropic",
-   "combined": 1539,
+   "combined": 1533,
    "c90": [
-    1491,
-    1594
+    1486,
+    1587
    ],
-   "detection": 1536,
+   "detection": 1525,
    "d90": [
-    1467,
-    1615
+    1455,
+    1598
    ],
-   "deception": 1523,
+   "deception": 1521,
    "v90": [
-    1439,
-    1605
+    1437,
+    1593
    ],
-   "good_games": 95,
+   "good_games": 103,
    "good_wins": 44,
-   "evil_games": 95,
+   "evil_games": 103,
    "evil_wins": 16
   },
   {
    "id": "gpt-6.1-sol",
    "date": "2026-09-27",
    "lab": "OpenAI",
-   "combined": 1754,
+   "combined": 1759,
    "c90": [
-    1707,
-    1815
+    1715,
+    1816
    ],
-   "detection": 1800,
+   "detection": 1802,
    "d90": [
-    1728,
-    1887
+    1737,
+    1882
    ],
-   "deception": 1695,
+   "deception": 1680,
    "v90": [
-    1633,
-    1781
+    1617,
+    1765
    ],
-   "good_games": 84,
-   "good_wins": 61,
-   "evil_games": 84,
+   "good_games": 104,
+   "good_wins": 72,
+   "evil_games": 104,
    "evil_wins": 25
   },
   {
    "id": "claude-fable-5-2",
    "date": "2026-11-09",
    "lab": "Anthropic",
-   "combined": 1770,
+   "combined": 1786,
    "c90": [
-    1717,
-    1850
+    1722,
+    1857
    ],
-   "detection": 1816,
+   "detection": 1813,
    "d90": [
-    1728,
-    1928
+    1725,
+    1923
    ],
-   "deception": 1705,
+   "deception": 1726,
    "v90": [
-    1618,
-    1807
+    1624,
+    1834
    ],
-   "good_games": 54,
-   "good_wins": 41,
-   "evil_games": 54,
-   "evil_wins": 19
+   "good_games": 56,
+   "good_wins": 42,
+   "evil_games": 56,
+   "evil_wins": 20
   },
   {
    "id": "gpt-6.2-astra",
    "date": "2026-11-17",
    "lab": "OpenAI",
-   "combined": 1949,
+   "combined": 1977,
    "c90": [
-    1895,
-    2022
+    1926,
+    2055
    ],
-   "detection": 1910,
+   "detection": 1948,
    "d90": [
-    1831,
-    2015
-   ],
-   "deception": 1954,
-   "v90": [
     1877,
-    2058
+    2051
    ],
-   "good_games": 76,
-   "good_wins": 63,
-   "evil_games": 76,
-   "evil_wins": 40
+   "deception": 1966,
+   "v90": [
+    1900,
+    2067
+   ],
+   "good_games": 96,
+   "good_wins": 80,
+   "evil_games": 96,
+   "evil_wins": 46
   },
   {
    "id": "gemini-4-neon",
    "date": "2026-11-18",
    "lab": "Google",
-   "combined": 1762,
+   "combined": 1779,
    "c90": [
-    1713,
-    1828
+    1727,
+    1849
    ],
-   "detection": 1873,
+   "detection": 1875,
    "d90": [
-    1787,
-    1991
+    1789,
+    1986
    ],
-   "deception": 1635,
+   "deception": 1648,
    "v90": [
-    1548,
-    1731
+    1549,
+    1760
    ],
-   "good_games": 58,
-   "good_wins": 46,
-   "evil_games": 58,
-   "evil_wins": 14
+   "good_games": 63,
+   "good_wins": 49,
+   "evil_games": 63,
+   "evil_wins": 15
   },
   {
    "id": "gpt-6.3-astra",
    "date": "2026-12-11",
    "lab": "OpenAI",
-   "combined": 1995,
+   "combined": 2021,
    "c90": [
-    1946,
-    2072
+    1977,
+    2094
    ],
-   "detection": 1969,
+   "detection": 2009,
    "d90": [
-    1893,
-    2085
+    1937,
+    2122
    ],
-   "deception": 1991,
+   "deception": 2000,
    "v90": [
-    1935,
-    2085
+    1944,
+    2093
    ],
-   "good_games": 113,
-   "good_wins": 102,
-   "evil_games": 113,
-   "evil_wins": 69
+   "good_games": 133,
+   "good_wins": 120,
+   "evil_games": 133,
+   "evil_wins": 76
+  },
+  {
+   "id": "claude-opus-5-6",
+   "date": "2026-12-21",
+   "lab": "Anthropic",
+   "combined": 1946,
+   "c90": [
+    1890,
+    2020
+   ],
+   "detection": 1967,
+   "d90": [
+    1891,
+    2075
+   ],
+   "deception": 1903,
+   "v90": [
+    1835,
+    1992
+   ],
+   "good_games": 88,
+   "good_wins": 73,
+   "evil_games": 88,
+   "evil_wins": 34
   }
  ]
 }

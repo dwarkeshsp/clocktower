@@ -1,0 +1,60 @@
+{
+  "winner": "evil",
+  "reason": "Harper was the Saint, and the Saint was executed.",
+  "stopped": null,
+  "days": 4,
+  "seed": 231411,
+  "starting": {
+    "Alex": "Baron",
+    "Blair": "Poisoner",
+    "Casey": "Imp",
+    "Drew": "Librarian",
+    "Ellis": "Chef",
+    "Frankie": "Monk",
+    "Gray": "Virgin",
+    "Harper": "Saint",
+    "Indigo": "Undertaker",
+    "Jules": "Drunk"
+  },
+  "final": {
+    "Alex": "Baron",
+    "Blair": "Poisoner",
+    "Casey": "Imp",
+    "Drew": "Librarian",
+    "Ellis": "Chef",
+    "Frankie": "Monk",
+    "Gray": "Virgin",
+    "Harper": "Saint",
+    "Indigo": "Undertaker",
+    "Jules": "Drunk"
+  },
+  "bluffs": [
+    "Empath",
+    "Recluse",
+    "Ravenkeeper"
+  ],
+  "red_herring": null,
+  "drunk_as": "Investigator",
+  "cost": 10.5035,
+  "calls": 599,
+  "tokens": {
+    "input": 2207,
+    "cache_read": 14073663,
+    "cache_write": 479562,
+    "output": 185611
+  },
+  "seconds": 1283.8,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.2-astra",
+    "Blair": "gpt-6.2-astra",
+    "Casey": "gpt-6.2-astra",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "claude-opus-5-6",
+    "Harper": "claude-opus-5-6",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "claude-opus-5-6"
+  }
+}
