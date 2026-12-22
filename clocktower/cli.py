@@ -4,6 +4,7 @@
     python -m clocktower run --model random           # random practice bots, no API calls
     python -m clocktower run --days 1                 # stop after the first day (smoke test)
     python -m clocktower run --games 6 --parallel 3   # a batch, three games at a time
+    python -m clocktower run --model cc:claude-sonnet-5-5 --good-solver formula  # the good seats get the logic tool
     python -m clocktower play                         # you and friends vs the AIs, in the browser
     python -m clocktower sim --games 20               # random players, no API calls
     python -m clocktower report games/*               # summarise finished games
@@ -30,12 +31,13 @@ import shutil
 import sys
 import time
 from dataclasses import dataclass
+from importlib import import_module
 from pathlib import Path
 
 from .agents import ModelSeat, RandomSeat
 from .characters import MINIONS
 from .game import ALL_NAMES, Game
-from .llm import MODEL, Ledger, conversation, limiter, make_client, spec
+from .llm import CLAUDE_CODE_PREFIX, MODEL, Ledger, conversation, limiter, make_client, spec
 from .prompts import player_system
 from .schema import player_schema
 
@@ -43,6 +45,10 @@ ROOT = Path(__file__).resolve().parent.parent
 GAMES = ROOT / 'games'
 PROTOCOL = 'v17'  # frozen (docs/PROTOCOL.md); a change that affects play bumps it and adds to docs/protocol-history.md
 RUNS = GAMES / PROTOCOL  # new games go here by default
+# --good-solver / --evil-solver: 'off' leaves the team as it is; 'formula' gives each seat of the team the logic tool
+# (clocktower/solver/: a world tracker it asks with questions written as formulas) and a section on it in its system
+# prompt. Claude Code route (cc:) only, because the claude CLI runs the tool's calls within a turn
+SOLVER_SETTINGS = ('off', 'formula')
 
 
 @dataclass
@@ -51,6 +57,29 @@ class Shared:
     client: object
     ledger: Ledger
     semaphore: object  # an asyncio.Semaphore, or llm.NoLimit
+
+
+def uses_claude_code(args):
+    """Whether a seat of this run may play a cc: model (llm_claude_code.py): a team's model or a per-seat override."""
+    teams = [args.good_model or args.model, args.evil_model or args.model]
+    return (any(m.strip().startswith(CLAUDE_CODE_PREFIX) for t in teams for m in t.split(','))
+            or any(f':{CLAUDE_CODE_PREFIX}' in s for s in getattr(args, 'seat_model', None) or []))
+
+
+def check_claude_code_login(args):
+    """Before anything is spent or written: cc: seats run under Claude Code's saved login, so the run starts only if
+    that login bills as asked (a subscription; the API with --claude-code-api-billing). Each start checks again with
+    the option as given then. Without cc: seats the option means nothing and is ignored."""
+    api = getattr(args, 'claude_code_api_billing', False)
+    if not uses_claude_code(args):
+        if api:
+            print('--claude-code-api-billing ignored: no seat of this run plays a cc: model', file=sys.stderr)
+        return
+    from .llm_claude_code import LoginError, login
+    try:
+        login(api)
+    except LoginError as e:
+        raise SystemExit(str(e)) from None
 
 
 def shared(args):
@@ -73,6 +102,76 @@ def _model(text, effort):
     """'claude-opus-5-5@low' -> ('claude-opus-5-5', 'low'); no suffix keeps `effort`."""
     model, _, e = text.partition('@')
     return model, e or effort
+
+
+def solver_settings(args):
+    """{'good': setting, 'evil': setting} from --good-solver / --evil-solver ('off' for callers without them)."""
+    return {team: getattr(args, f'{team}_solver', None) or 'off' for team in ('good', 'evil')}
+
+
+def check_solver(args):
+    """Before anything is spent or written: a team with the logic tool needs a cc: model in every seat (the tool is
+    attached to the seat's Claude Code session, which the API routes do not have) and python-sat installed."""
+    for team, setting in solver_settings(args).items():
+        if setting not in SOLVER_SETTINGS:
+            raise SystemExit(f'--{team}-solver must be one of {", ".join(SOLVER_SETTINGS)}, not {setting!r}')
+        if setting == 'off':
+            continue
+        models = [m.strip() for m in ({'good': args.good_model, 'evil': args.evil_model}[team] or args.model).split(',')]
+        for override in getattr(args, 'seat_model', None) or []:
+            who, _, rest = override.partition(':')
+            if who in ('good', 'evil'):
+                if who == team:
+                    models.append(rest.rsplit(':', 1)[0] if rest.rsplit(':', 1)[-1].isdigit() else rest)
+            elif (who == 'Imp' or who in MINIONS) == (team == 'evil'):
+                models.append(rest)
+        bad = sorted({m for m in models if not _model(m, '')[0].startswith(CLAUDE_CODE_PREFIX)})
+        if bad:
+            raise SystemExit(f'--{team}-solver {setting} needs a Claude Code model ({CLAUDE_CODE_PREFIX}MODEL, e.g. '
+                             f'{CLAUDE_CODE_PREFIX}claude-haiku-4-5) in every {team} seat: the tool is attached to the '
+                             f'seat\'s Claude Code session, which the API routes do not have. Not {CLAUDE_CODE_PREFIX}: '
+                             f'{", ".join(bad)}')
+        try:
+            import_module('.solver.cnf', __package__)  # python-sat, an optional dependency
+        except ImportError as e:
+            raise SystemExit(f'--{team}-solver {setting}: {e}') from None
+
+
+def team_system(players, model, team, tools, private_beats):
+    """A seat's system prompt: the player prompt, plus the logic tool's section when its team has the tool."""
+    system = player_system(players, spec(model)['memory'], private_beats)
+    if tools[team] == 'off':
+        return system
+    from .solver.prompt_sections import with_section  # the tool needs python-sat: loaded only when used
+    return with_section(system, team)
+
+
+def check_resume(out, config):
+    """Refuse to resume a game whose checkpoint was played with another logic-tool setting for a team: a resume
+    restarts the tool servers and rebuilds the prompts from these options, so the game would continue with seats whose
+    sessions began with the tool and now lack it, or the other way round."""
+    path = Path(out) / 'config.json'
+    if not (Path(out) / 'checkpoint.pkl').exists() or not path.exists():
+        return
+    try:
+        old = json.loads(path.read_text())
+    except ValueError:
+        return
+    diff = [k for k in ('good_solver', 'evil_solver') if old.get(k, 'off') != config.get(k, 'off')]
+    if diff:
+        raise SystemExit(f'{out}: not resumed. This game started with ' + ', '.join(
+            f'--{k.replace("_", "-")} {old.get(k, "off")}' for k in diff) + '; give the same option to resume it, or '
+            'start a new game in a new folder.')
+
+
+def swap_sides(args):
+    """The arguments of a side-swapped game: the good team's models, efforts and logic-tool setting go to the evil team
+    and the evil team's to the good team (per-seat overrides stay as they are)."""
+    tools = solver_settings(args)
+    return argparse.Namespace(**{**vars(args), 'good_model': args.evil_model or args.model,
+                                 'evil_model': args.good_model or args.model,
+                                 'good_effort': args.evil_effort, 'evil_effort': args.good_effort,
+                                 'good_solver': tools['evil'], 'evil_solver': tools['good']})
 
 
 def seat_models(g, args, seed):
@@ -127,6 +226,7 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None):
     game.meta['models'] = {}
     assigned, people = {}, {}  # seat -> (model, effort) and seat -> HumanSeat, fixed once the characters are dealt
     bots = random.Random(seed + 1)
+    tools = solver_settings(args)
 
     def seat(name, team):  # called once the characters are dealt
         if not assigned:
@@ -139,10 +239,23 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None):
         game.meta['models'][name] = model if effort == args.effort else f'{model}@{effort}'
         if model == 'random':
             return RandomSeat(name, random.Random(bots.random()), names)
-        system = player_system(len(names), spec(model)['memory'], args.private_beats)
+        system = team_system(len(names), model, team, tools, args.private_beats)
+        billing = {'api_billing': getattr(args, 'claude_code_api_billing', False)} if model.startswith(
+            CLAUDE_CODE_PREFIX) else {}
+        if tools[team] != 'off':  # the logic tool: the seat's tool server, attached to its Claude Code session
+            if not model.startswith(CLAUDE_CODE_PREFIX):
+                raise SystemExit(f'{name} ({model}): --{team}-solver {tools[team]} needs a Claude Code model '
+                                 f'({CLAUDE_CODE_PREFIX}MODEL)')
+            from .solver import seat_files
+            billing.update(mcp_flags=seat_files.cli_flags(out, name, names),
+                           # a probe: the read-only server, stopped at what the seat knew when it was asked
+                           probe_mcp_flags=lambda cut, name=name: seat_files.cli_flags(
+                               out, name, names, read_only=True, upto=cut),
+                           solver_dir=seat_files.seat_dir(out, name))
+            game.solver_seats.add(name)
         c = conversation(env.client, system, player_schema(names), label=name, ledger=env.ledger,
                          semaphore=env.semaphore, on_call=game.record_call, model=model, effort=effort,
-                         max_tokens=args.max_output, ttl=ttl, flex=args.flex)
+                         max_tokens=args.max_output, ttl=ttl, flex=args.flex, **billing)
         convs.append((name, c))
         return ModelSeat(c)
 
@@ -161,6 +274,18 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None):
               'openai_tier': 'flex' if args.flex else 'default',
               'players': len(names), 'players_arg': str(args.players),
               'player_prompt_sha': hashlib.sha256(player_system(len(names), private_beats=args.private_beats).encode()).hexdigest()[:12]}
+    if any(t != 'off' for t in tools.values()):  # the logic tool: each team's setting and its seats' system prompt
+        first = {team: _model(({'good': args.good_model, 'evil': args.evil_model}[team] or args.model).split(',')[0],
+                              '')[0] for team in ('good', 'evil')}
+        config.update(good_solver=tools['good'], evil_solver=tools['evil'],
+                      **{f'{team}_prompt_sha': hashlib.sha256(team_system(
+                          len(names), first[team], team, tools, args.private_beats).encode()).hexdigest()[:12]
+                         for team in ('good', 'evil')})
+    check_resume(out, config)
+    if uses_claude_code(args):  # what `cost` means in this game's logs: this start's billing (run_batch checked it)
+        from .llm_claude_code import login
+        checked = login(getattr(args, 'claude_code_api_billing', False))
+        config.update(claude_code_billing=checked['billing'], claude_code_login=checked['login'])
     (out / 'config.json').write_text(json.dumps(config, indent=2))
     return game, convs
 
@@ -191,11 +316,18 @@ async def play_one(args, seed, out, env, humans=None, serve=None, minion=None):
         result = await game.run()
     finally:
         save_conversations(game, convs)
+    if game.solver_seats and game.out:  # the logic tool: transcript-with-tool.md beside transcript.md
+        from .solver.merged_transcript import after_game  # reads the records only; never raises
+        after_game(game.out)
     summary(result, game.out)
     return result
 
 
 async def run_batch(args):
+    check_solver(args)  # before anything is spent or written
+    if args.swap:
+        check_solver(swap_sides(args))
+    check_claude_code_login(args)
     env = shared(args)
     base = args.seed if args.seed is not None else random.randrange(2 ** 32)
     stamp = time.strftime('%Y%m%d-%H%M%S')
@@ -207,9 +339,7 @@ async def run_batch(args):
     limit = asyncio.Semaphore(args.parallel or 10 ** 6)  # 0 = every game of the batch at once (swaps included)
     numbers = parse_only(args.only) if args.only else range(1, args.games + 1)
 
-    swapped = argparse.Namespace(**{**vars(args), 'good_model': args.evil_model or args.model,
-                                    'evil_model': args.good_model or args.model,
-                                    'good_effort': args.evil_effort, 'evil_effort': args.good_effort})
+    swapped = swap_sides(args)  # the logic-tool settings go with the models to the other side
 
     forced = [m.strip() for m in args.minions.split(',')] if getattr(args, 'minions', None) else None
     assert not forced or all(m in MINIONS for m in forced), f'--minions must name Minions: {MINIONS}'
@@ -285,6 +415,8 @@ def main(argv=None):
     tp.add_argument('--only', help='comma-separated matchup names: run just these (same seeds as in the full plan)')
     tp.add_argument('--resume-stopped', action='store_true',
                     help='relaunch, one process each, every game that stopped (seat failed, budget, halted) and is not running')
+    tp.add_argument('--claude-code-api-billing', action='store_true',
+                    help='pass --claude-code-api-billing to every run the plan launches')
     ra = sub.add_parser('ratings', help='the 2026 Bradley-Terry fit (docs/plans/f2-ratings.json) and its pages')
     ra.add_argument('--games', default=str(GAMES), help='folder holding v16/ and v17/ game logs (events.jsonl needed)')
     ra.add_argument('--models', default=str(ROOT / 'experiments/models-2026.json'))
@@ -346,6 +478,16 @@ def main(argv=None):
                            help='Anthropic workspace id sent with every request (default: $ANTHROPIC_WORKSPACE_ID; '
                                 'only needed if your organisation requires one)')
         if name == 'run':
+            for team in ('good', 'evil'):
+                p.add_argument(f'--{team}-solver', choices=SOLVER_SETTINGS, default='off',
+                               help=f'formula: each {team} seat gets the logic tool, a world tracker it asks with '
+                                    'questions written as logical formulas, and a section on it in its system prompt '
+                                    '(needs cc: models and python-sat); off (default): as always. With --swap it '
+                                    'moves with the team\'s models to the other side')
+            p.add_argument('--claude-code-api-billing', action='store_true',
+                           help='cc: models: play through Claude Code on API billing (ANTHROPIC_API_KEY, or a Console '
+                                'login) instead of a Claude subscription; the run starts only if Claude Code reports '
+                                'that billing')
             p.add_argument('--parallel', type=int, default=0, help='games at once in a batch (0 = all)')
             p.add_argument('--only', help='run just these game numbers of the batch, e.g. 13,14,16-20')
             p.add_argument('--side', choices=('both', 'normal', 'swap'), default='both',
@@ -392,7 +534,8 @@ def main(argv=None):
             if not names:
                 return
             only = set(names)
-        raise SystemExit(tournament(args.plan, args.dry_run, only))
+        extra = ['--claude-code-api-billing'] if args.claude_code_api_billing else []
+        raise SystemExit(tournament(args.plan, args.dry_run, only, extra))
     elif args.command == 'ratings':
         from .ratings import main as ratings
         ratings(args.games, args.out, args.models, args.boot, args.page, args.lab_trends)

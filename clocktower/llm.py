@@ -116,10 +116,21 @@ MODELS = {
 }
 
 
+# A model name with this prefix (e.g. 'cc:claude-haiku-4-5') is played by driving the Claude Code CLI, on a Claude
+# subscription unless API billing is asked for (llm_claude_code.py). It takes the settings and the API list price of
+# the model it names, so its logs read as for an API game (on a subscription the cost is an API-equivalent figure).
+CLAUDE_CODE_PREFIX = 'cc:'
+
+
+def base_model(model):
+    """The model a name stands for: 'cc:claude-haiku-4-5' -> 'claude-haiku-4-5'; other names unchanged."""
+    return model[len(CLAUDE_CODE_PREFIX):] if model.startswith(CLAUDE_CODE_PREFIX) else model
+
+
 def spec(model):
     return {'thinking': 'adaptive', 'effort': True, 'context': True, 'explicit_cache': True, 'summary': 'concise',
             'memory': 'reasoning', 'reasoning': True, 'window': None, 'max_output': None, 'can_disable_thinking': True,
-            **MODELS.get(model, {})}
+            **MODELS.get(base_model(model), {})}
 
 
 def cost(model, usage, factor=1.0):
@@ -747,7 +758,13 @@ def list_gemini_models(key=None):
 
 
 def conversation(client, system, schema, *, model, **kw):
-    """A Claude, OpenAI, Gemini or OpenRouter conversation, by model name."""
+    """A Claude, OpenAI, Gemini or OpenRouter conversation, by model name; 'cc:MODEL' plays a Claude model
+    through the Claude Code CLI, on a Claude subscription by default (llm_claude_code.py)."""
+    if model.startswith(CLAUDE_CODE_PREFIX):
+        from .llm_claude_code import ClaudeCodeConversation
+        kw.pop('ttl', None)  # Claude Code sets its own cache lifetime
+        kw.pop('flex', None)
+        return ClaudeCodeConversation(system, schema, model=model, **kw)
     if model.startswith(GEMINI_PREFIXES):
         kw.pop('ttl', None)
         kw.pop('flex', None)
