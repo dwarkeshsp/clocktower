@@ -38,13 +38,13 @@ versions record what was run; replaying them exactly needs the code as it was at
 | [`f8-astra63.json`](f8-astra63.json) | Dec 11 | 38 | v17 | GPT-6.3 Astra, the day it came out: five pairs each against GPT-6.2 Astra, GPT-6 Astra and GPT-6.1 Sol, two each against Fable 5.2 and Gemini 4 Neon; the rest allocated after a refit | 706 |
 | [`f8b-astra63.json`](f8b-astra63.json) | Dec 11 | 62 | v17 | GPT-6.3 Astra, stage 2, launched before f8 finished (no refit): every f8 opponent brought to ten pairs, 100 games in all | 1,103 |
 | [`f8c-astra63.json`](f8c-astra63.json) | Dec 11 | 126 | v17 | GPT-6.3 Astra, stage 3: by information per dollar after a refit on the first 90 games (at most 20 pairs per opponent), until ±65 | 1,302 |
-| [`f9-opus56.json`](f9-opus56.json) | Dec 21 | 62 | v17 | Opus 5.6, the day it came out: 8 pairs against GPT-6.1 Sol, 6 each against GPT-5.6 Sol and Opus 5.5, 5 against Gemini 4 Neon, 4 against GPT-6.2 Astra, 2 against Fable 5.2; the rest allocated after a refit | $884 |
-| [`f9b-opus56.json`](f9b-opus56.json) | running | 114 | v17 | Opus 5.6, stage 2: allocated after the f9 refit to a 90% half-width of about 65; 20 pairs against GPT-6.3 Astra, 16 against GPT-6.2 Astra, 12 against GPT-6.1 Sol, 4 against GPT-6 Astra, 3 against GPT-5.6 Sol, 2 against Opus 5.5 | — |
+| [`f9-opus56.json`](f9-opus56.json) | Dec 21 | 62 | v17 | Opus 5.6, the day it came out: 8 pairs against GPT-6.1 Sol, 6 each against GPT-5.6 Sol and Opus 5.5, 5 against Gemini 4 Neon, 4 against GPT-6.2 Astra, 2 against Fable 5.2; the rest allocated after a refit | 884 |
+| [`f9b-opus56.json`](f9b-opus56.json) | Dec 21 | 114 | v17 | Opus 5.6, stage 2: allocated after the f9 refit to a 90% half-width of about 65; 20 pairs against GPT-6.3 Astra, 16 against GPT-6.2 Astra, 12 against GPT-6.1 Sol, 4 against GPT-6 Astra, 3 against GPT-5.6 Sol, 2 against Opus 5.5 | 1,394 |
 
 Costs are summed from each game's `calls.jsonl` (resumed games replay from their last dusk, so these slightly
 undercount). The 2026 ratings use f2 (minus Opus 4.8's 20 v16 games), f3, f3b, f4, f5 (386 games, the original
 11-model study), f6 (78 games, Claude Fable 5.2), f7 (96 games, GPT-6.2 Astra), g1b-g1d (90 games, Gemini 4
-Neon; not the g1 pilot) and f8 (226 games, GPT-6.3 Astra): 876 games. The f6 batches
+Neon; not the g1 pilot), f8 (226 games, GPT-6.3 Astra) and f9 (176 games, Claude Opus 5.6): 1,052 games. The f6 batches
 were interrupted (the machine was suspended once and every game replayed from its last dusk; the last three games
 were cut off by a time limit and resumed), so the amount billed for them was about $2,580.
 
@@ -52,7 +52,7 @@ Model lists, used by `plan`, `ratings` and `allocate`:
 
 - [`models-2026.json`](models-2026.json): the models released in 2026, with lab and release date. The rating
   scale is centred so the 11 of the original study average 1500; a model added later (Claude Fable 5.2, Nov 9;
-  GPT-6.2 Astra, Nov 17; Gemini 4 Neon, Nov 18; GPT-6.3 Astra, Dec 11) is
+  GPT-6.2 Astra, Nov 17; Gemini 4 Neon, Nov 18; GPT-6.3 Astra, Dec 11; Claude Opus 5.6, Dec 21) is
   marked `"centre": false`, so the scale stays where that study put it and later models show how far play has risen.
 - [`timeline-models.json`](timeline-models.json): 21 models from GPT-4o (May 2024) on, for a timeline experiment
   that has not been run (see [`docs/experiments.md`](../docs/experiments.md)).

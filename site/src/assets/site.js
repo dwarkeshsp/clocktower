@@ -148,9 +148,10 @@
     const hit = (b) => b.x < bounds.x0 || b.x + b.w > bounds.x1 || b.y < bounds.y0 || b.y + b.h > bounds.y1 ||
       boxes.some((o) => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y);
     for (const it of items) {
-      const w = it.text.length * 7.2 + 4, h = 16, r = it.r + 5;
+      const w = it.text.length * 6.8 + 4, h = 16, r = it.r + 5;
       const cands = [[it.x + r, it.y - h / 2, 'start'], [it.x - r - w, it.y - h / 2, 'end'], [it.x - w / 2, it.y - r - h, 'middle'], [it.x - w / 2, it.y + r, 'middle'],
-        [it.x + it.r - w, it.y - r - h, 'end'], [it.x + it.r - w, it.y + r, 'end']];  // last resort near the right edge: above or below, ending at the mark
+        [it.x + it.r - w, it.y - r - h, 'end'], [it.x + it.r - w, it.y + r, 'end'],
+        [Math.min(it.x - it.r, bounds.x1 - w), it.y + r, 'start']];  // last resort near the right edge: above or below, ending or starting at the mark
       for (const [x, y, anchor] of cands) {
         const b = { x, y, w, h };
         if (hit(b)) continue;
@@ -225,7 +226,8 @@
       el('text', { x: L - 7, y: y(v) + 4, 'text-anchor': 'end' }, v);
     }
     el('line', { x1: x(lo), y1: y(lo), x2: x(hi), y2: y(hi), stroke: CT.css('--p-mute'), 'stroke-dasharray': '6 5', 'stroke-width': 1.4 });
-    el('text', { x: x(hi) - 2, y: y(1785), 'text-anchor': 'end', 'font-size': 11 }, 'equal at both');  // below the line, clear of the top models
+    const noteY = y(small ? 1130 : 1785), noteW = small ? 122 : 76;  // below the line; on phones in the empty corner, clear of the top models' labels
+    el('text', { x: x(hi) - 2, y: noteY, 'text-anchor': 'end', 'font-size': 11 }, small ? 'dashed: equal at both' : 'equal at both');
     el('text', { x: (L + W - Rm) / 2, y: H - 6, 'text-anchor': 'middle', class: 'lbl', style: `fill:${CT.css('--good')}` }, 'Detection (playing good) →');
     el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', class: 'lbl', style: `fill:${CT.css('--evil')}`, transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'Deception (playing evil) →');
     const pts = ms.map((m) => ({ m, lab: CT.lab(R, m.id), x: x(m.detection), y: y(m.deception) }));
@@ -235,7 +237,7 @@
       const m = p.m;
       CT.hover(h, () => `<b>${CT.esc(CT.name(R, m.id))}</b><br>Detection ${m.detection} (${m.d90[0]}–${m.d90[1]})<br>Deception ${m.deception} (${m.v90[0]}–${m.v90[1]})`);
     }
-    const ticks = [{ x: x(hi) - 78, y: y(1785) - 12, w: 76, h: 16 }];  // the 'equal at both' note
+    const ticks = [{ x: x(hi) - noteW - 2, y: noteY - 12, w: noteW, h: 16 }];  // the 'equal at both' note
     for (let v = lo + 100; v <= hi; v += 100) if (!(small && v % 200)) ticks.push({ x: 0, y: y(v) - 8, w: L - 4, h: 16 });
     placeLabels(el, pts.map((p) => ({ x: p.x, y: p.y, r: 10, text: CT.name(R, p.m.id) })), { x0: 20, x1: W, y0: 0, y1: H - B }, pts.map((p) => ({ x: p.x - 11, y: p.y - 11, w: 22, h: 22 })).concat(ticks));
   });
