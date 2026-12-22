@@ -69,7 +69,9 @@ release day, 11 Dec; Claude Opus 5.6, 176 games on its release day, 21 Dec) are 
   older, about 94% of the time. Detection and deception rise together.
 - Evil wins 32% of games. Setup matters: a Spy or Baron game helps good (+45, +91) relative to a Poisoner
   game; a Scarlet Woman game is close to one (+22).
-- **Why OpenAI's newer models win:** mostly detection. Both labs' towns are level on day 1; from day 2 OpenAI towns
+- **Where OpenAI's lead comes from:** both sides. Its ratings rise faster than Anthropic's at detection (by 240 Elo a
+  year) and deception (by 251). In the original 11-model study the clearest difference was in detection: both labs'
+  towns are level on day 1; from day 2 OpenAI towns
   weigh each new result against everything so far, while Claude towns take reported results at face value, treat
   early results as settled and execute more good players.
 - **Smarter tables don't favour either side much:** evil's win rate drifts slightly down as both teams get stronger,
