@@ -10,9 +10,12 @@ folder holds the pipelines that made them, so you can make your own from any gam
 | [`montage-best-plays/`](montage-best-plays/README.md) | Five games of cunning plays, then GPT-6 Astra hunting and hiding | 5.5 min |
 | [`explainer-three-tricks/`](explainer-three-tricks/README.md) | Three games told as puzzles, with a "village suspicion" meter from the belief probes | 2 min |
 
+There is also [`five-ghosts-3d/`](five-ghosts-3d/README.md), a 130-second 3D film of one game that runs live in the browser (Three.js, no
+voices or video files), so the steps below don't apply to it.
+
 ## How a pipeline works
 
-All three follow the same steps (each folder's README gives its exact commands):
+The three videos follow the same steps (each folder's README gives its exact commands):
 
 1. **Script.** Pick moments from a game's `events.jsonl` (and `probes.jsonl` for suspicion meters) and write
    them as clips: who speaks, the exact line, and what the screen shows (`script.json`, `scenes/*.json` or
