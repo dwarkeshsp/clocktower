@@ -25,6 +25,8 @@ python film.py try 1920 1080 60 96 @52,90       # two test stills, at 52 s and 9
 bash still.sh try
 python film.py fin 3840 2160 60 256             # every frame's camera, light and time, as text
 python farm.py fin                              # renders in one-second pieces on every GPU; run again to resume
+python film.py gain 960 540 60 128              # for HDR: the same film once more, small, storing how bright each spot really was
+GAIN=1 PER=3 python farm.py gain all 120
 ```
 
 ```bash
@@ -36,7 +38,8 @@ python ticks.py && python score.py && python sfx.py && python mix.py
 
 ```bash
 cd /work/film
-python deliver.py fin /work/score/mix.wav       # 4K and 1080p MP4s, and the page's video parts, loop and stills in fin/give
+gcc -O3 -march=native -ffast-math -fopenmp -o hdr hdr.c -lm
+python deliver.py fin /work/score/mix.wav       # 4K, 4K HDR and 1080p MP4s, and the page's video parts, loop and stills in fin/give
 ```
 
 ## How it fits together
@@ -47,6 +50,8 @@ python deliver.py fin /work/score/mix.wav       # 4K and 1080p MP4s, and the pag
   A square's heat is its age, so the glow is computed from the game and never painted.
 - `sfx.py` and `score.py` read the same clock as the camera, so ticks, bells and hits land on the frame.
 - `seeds.cu` searched random symmetrical first moves for ones that grow well; `city2.txt` is the city that came out of it.
+- `hdr.c` gives the finished picture back the brightness that normal video cannot carry. Everything up to paper white stays as graded; hotter
+  squares go up to about 1,000 nits.
 - `join.py` and `check.py` prove that no frame is dropped, repeated or out of order.
 
 ## Credits
