@@ -1,0 +1,76 @@
+/* The page is one of the film's towers: cold at the top, and hotter the further down you go. */
+:root{color-scheme:dark;--night:#06080d;--moon:#e3e9f4;--dim:#a9b3c6;--blood:#4d0e08;--fire:#ea4a1c;--ink:#160504}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--night);color:var(--moon);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"EB Garamond",Georgia,serif;font-weight:500;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,6.2vw,68px)}h2{font-size:clamp(34px,4.6vw,52px)}h3{font-size:27px;line-height:1.15}
+p{margin:0;max-width:62ch}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+section,footer{--edge:max(5vw,20px)}
+.intro{max-width:1240px;margin:auto;padding:clamp(26px,3.6vw,52px) var(--edge);display:grid;gap:18px clamp(28px,5vw,88px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:680px){.intro{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}}
+
+/* film */
+#screen{position:relative;background:#000;height:min(56.25vw,72svh);overflow:hidden;transition:height .5s}
+#screen.on{height:min(56.25vw,100svh)}
+#screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#screen #movie{object-fit:contain;background:#000}
+#screen [hidden]{display:none}
+#cover{position:absolute;inset:0;width:100%;border:0;background:none;display:grid;place-items:center}
+#cover svg{width:92px;height:92px;padding:20px;border-radius:50%;background:#fff;fill:var(--ink);transition:transform .2s}
+#cover:hover svg{transform:scale(1.08)}
+#film-say{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#000c;padding:10px 18px;border-radius:4px;pointer-events:none}
+#film-say:empty{display:none}
+.row{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin-top:22px;color:var(--dim)}
+#play{background:var(--fire);color:var(--ink);font-weight:600;border:0;border-radius:4px;min-height:52px;padding:0 28px}
+#play:hover{background:#ff6231}
+select{background:transparent;border:1px solid #55617a;border-radius:4px;min-height:44px;padding:0 10px;color:var(--moon);font-size:16px}
+option{background:var(--night)}
+
+/* toy */
+#toy{background:#030509}
+#board{display:block;width:100%;height:clamp(420px,76svh,820px);touch-action:none;cursor:crosshair}
+.desk{background:var(--fire);color:var(--ink);padding:22px var(--edge) 26px;display:grid;gap:18px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.desk{grid-template-columns:auto minmax(0,1fr);align-items:center}.count{justify-self:end}}
+.keys,.starts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.desk button{min-height:46px;padding:0 18px;border-radius:4px;border:2px solid var(--ink);background:transparent;font-weight:500}
+.desk button:hover{background:#16050422}
+#b-play{background:var(--ink);color:#fff;min-width:104px;font-weight:600}
+#b-play:hover{background:#3a0d08}
+.desk span{font-weight:600}
+.starts button{border-color:#16050455}
+.count{display:flex;gap:24px;align-items:baseline;font-weight:500}
+.count span{white-space:nowrap}
+.count b{font:500 34px/1 "EB Garamond",Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+.pace{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.pace input{accent-color:var(--ink);width:min(260px,60vw);height:44px}
+#say{min-height:1.55em}
+.nogl #board,.nogl .desk{display:none}
+
+/* scenes */
+#scenes{background:var(--blood);color:#fbe9e2;padding-bottom:clamp(40px,6vw,88px)}
+.grid{max-width:1240px;margin:auto;padding:0 var(--edge);display:grid;gap:44px clamp(20px,3vw,44px)}
+@media(min-width:680px){.grid{grid-template-columns:repeat(12,minmax(0,1fr))}article{grid-column:span 6}article:nth-child(4n+1){grid-column:span 7}article:nth-child(4n+2){grid-column:span 5}article:nth-child(4n+3){grid-column:span 5}article:nth-child(4n){grid-column:span 7}}
+article button{display:block;width:100%;padding:0;border:0;background:#000;margin-bottom:16px;overflow:hidden}
+article img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;transition:transform .6s}
+@media(min-width:680px){article img{aspect-ratio:auto;height:clamp(200px,27vw,380px)}}
+article button:hover img{transform:scale(1.03)}
+article h3{margin-bottom:8px}
+
+/* made */
+#made{background:var(--fire);color:var(--ink);padding-bottom:clamp(36px,5vw,72px)}
+dl{max-width:1240px;margin:0 auto;padding:0 var(--edge);display:grid;gap:26px clamp(20px,3vw,44px);grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+dt{font:500 clamp(40px,5vw,60px)/1 "EB Garamond",Georgia,serif;font-variant-numeric:lining-nums;white-space:nowrap}
+dd{margin:8px 0 0;max-width:30ch}
+.note{max-width:1240px;margin:34px auto 0;padding:0 var(--edge)}
+
+/* credits */
+footer{background:#fff;color:var(--ink);padding:clamp(32px,4vw,60px) max(var(--edge),calc((100vw - 1240px)/2 + var(--edge)));display:grid;gap:24px clamp(28px,5vw,88px)}
+@media(min-width:680px){footer{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+footer h2{margin-bottom:12px}
+ul{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+li b{display:block;font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

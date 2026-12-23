@@ -10,8 +10,8 @@ folder holds the pipelines that made them, so you can make your own from any gam
 | [`montage-best-plays/`](montage-best-plays/README.md) | Five games of cunning plays, then GPT-6 Astra hunting and hiding | 5.5 min |
 | [`explainer-three-tricks/`](explainer-three-tricks/README.md) | Three games told as puzzles, with a "village suspicion" meter from the belief probes | 2 min |
 
-There is also [`five-ghosts-3d/`](five-ghosts-3d/README.md), a 130-second 3D film of one game that runs live in the browser (Three.js, no
-voices or video files), so the steps below don't apply to it.
+There is also [`the-first-move/`](the-first-move/README.md), a 2:46 path-traced 3D film about a different game, Conway's Game of Life. It has
+its own renderer and pipeline, so the steps below don't apply to it.
 
 ## How a pipeline works
 
