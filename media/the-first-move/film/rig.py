@@ -63,13 +63,13 @@ class Clock:   # turns as a function of time from a rate curve; slow turns land 
         return s.T0+i+e
 import os
 OV={a.split('=')[0]:(lambda v:v[0] if len(v)==1 else v)([float(x) for x in a.split('=')[1].split(',')]) for a in os.environ.get('OV','').split()}   # quick experiments: OV='hotLen=90 expo=1.5'
-def write(path,f,t0,N,fps,base,first=0,shutter=.5):   # N frames; frame i is open around t0+(i+.5)/fps
+def write(path,f,t0,N,fps,base,first=0,shutter=.5):   # N frames; frame i is open around t0+(i+.5)/fps; a turn that has landed is not blurred on into the next one
     out=[];last={};h=shutter/fps/2
     for i in range(N):
         t=t0+(i+.5)/fps;u,k=f(t);k={**base,**k};a,b=f(t-h)[1],f(t+h)[1]
         for q,d in(('co','dco'),('cf','dcf'),('cu','dcu'),('cnO','dcnO')):
             if q in a:k[d]=[y-x for x,y in zip(a[q],b[q])]
-        k['dT']=k.pop('dT_',b['T']-a['T']);k.update(OV);k['crT']=t;k['crD']=2*h;out.append(f'frame {first+i}');
+        k['dT']=k.pop('dT_',0 if b['T']==k['T'] else b['T']-a['T']);k.update(OV);k['crT']=t;k['crD']=2*h;out.append(f'frame {first+i}');
         if last.get('use')!=u: out.append('use '+u);last['use']=u
         for q,v in k.items():
             if q=='W' or last.get(q)!=v: out.append(f'{q} {fmt(v)}');last[q]=v

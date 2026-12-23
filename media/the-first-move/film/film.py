@@ -60,7 +60,7 @@ def A(t):
     k['sunDir']=sun(mix(168,193,ss(47,66,t)),mix(26,13.5,ss(49,64,t)));k['sunDisc']=mix(0,5,ss(50,54,t))
     s=ss(SETTLE-.1,SETTLE+2.2,t);k['actMix']=mix(k['actMix'],1,s);k['hotPow']*=mix(1,.55,s)
     k.update(count(t,k));return 'R',k
-# the turn count stands on the floor beside the tower, cast from the same fire; it keeps its size as the camera draws back, and goes cold when the game settles
+# the turn count stands on the floor beside the tower, cast from the same fire; it keeps its size as the camera draws back, goes cold when the game settles, and fades before the frame's edge can cut it
 GL=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'glyphs.json')));GI={c:i for i,c in enumerate('0123456789,turns')};CN0,CN1=30.2,B0_
 def number(t):
     if t<34.9:return sum(t>=a+.10 for a in FLAT)   # the five squares are turn 0: nothing has been played yet
@@ -76,7 +76,7 @@ def count(t,k):
     x-=.10
     for c in reversed(f'{n:,}'):w=adv[c][0] if c==',' else cw;x-=w;put(c,w,1.)
     fl=math.exp(-(t-SETTLE)/.7)*ss(SETTLE-.03,SETTLE+.03,t) if t>SETTLE-.03 else 0
-    d=dict(cnO=P,cnU=r,cnV=u,cnH=H,cnW=-x+.1,cnB=GL['base'],cnN=len(q),cnS=.975*ss(50.6,51.6,t)*(1-ss(60.5,62,t)),cnA=1.5*ss(CN0,CN0+.7,t)*(1+1.4*fl),cnC=ss(SETTLE+.6,SETTLE+4.2,t),cnK=mix(1.,.62,ss(SETTLE+.4,SETTLE+4.2,t))*mix(.55,1,ss(CN0,CN0+1.2,t)))
+    d=dict(cnO=P,cnU=r,cnV=u,cnH=H,cnW=-x+.1,cnB=GL['base'],cnN=len(q),cnS=.975*ss(50.6,51.6,t)*(1-ss(60.5,62,t)),cnA=1.5*ss(CN0,CN0+.7,t)*(1+1.4*fl)*(1-ss(CN1-2.42,CN1-1.35,t)),cnC=ss(SETTLE+.6,SETTLE+4.2,t),cnK=mix(1.,.62,ss(SETTLE+.4,SETTLE+4.2,t))*mix(.55,1,ss(CN0,CN0+1.2,t)))
     for i in range(10):d[f'cs{i}']=q[i] if i<len(q) else [0,9,1]
     return d
 # ---------------------------------------------------------------- B: symmetry seen from under the board

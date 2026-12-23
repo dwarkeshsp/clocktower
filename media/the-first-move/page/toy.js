@@ -2,7 +2,7 @@
 {
 const $=s=>document.querySelector(s),root=$('#toy'),cv=$('#board'),gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,small=matchMedia('(max-width:800px)').matches||navigator.maxTouchPoints>2;
-if(!gl)root.classList.add('nogl');else{
+if(!gl){root.classList.add('nogl');$('#toy .intro p').textContent='The board needs WebGL 2, which is missing or switched off in this browser.'}else{
 // ------------------------------------------------------------ the game
 const N=512,C=N>>1,CAP=small?260000:760000,H=.5;
 let cur=new Uint8Array(N*N),nxt=new Uint8Array(N*N),run=new Uint8Array(N*N),seed=[],turn=0,box=[C,C,C,C],alive=0,pops=[],settled=0;

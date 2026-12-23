@@ -10,7 +10,7 @@ for s in S:
     if not k or k[0]!=0 or n!=plan[s]['frames']:sys.exit(f'{s}: {n} of {plan[s]["frames"]} frames are here')
     want+=n;open(f'{O}/{s}.lst','w').write(''.join(f"file 'p/{os.path.basename(p)}'\n" for p in P));inp+=['-f','concat','-safe','0','-r',str(F),'-i',f'{O}/{s}.lst']
 pre=math.floor(f.PRE*F+.5);T=f'setpts=N/{F}/TB,settb=1/{F},setpts=N,format=yuv420p10le';m=plan['M']['frames'];fade=round(2.05*F)
-g=f'[0:v]{T},split[a0][a1];[a0]trim=start_frame={pre},setpts=PTS-STARTPTS[a];[a1]trim=end_frame={pre},setpts=PTS-STARTPTS[p];[1:v]{T}[m];[m][p]xfade=transition=fade:duration={fade/F:.6f}:offset={(m-pre)/F:.6f}[e];'
+g=f'[0:v]{T},split[a0][a1];[a0]trim=start_frame={pre},setpts=PTS-STARTPTS[a];[a1]trim=end_frame={pre},setpts=PTS-STARTPTS[p];[1:v]{T}[m];[m][p]xfade=transition=fade:duration={fade/F:.6f}:offset={(m-pre)/F:.6f}'+('[e0];[e0]split[e][e1];[e1]format=yuv420p10le,extractplanes=y[y];' if HASH else '[e];')
 g+=''.join(f'[{i}:v]{T}[s{i}];' for i in range(2,len(S)))+'[a]'+''.join(f'[s{i}]' for i in range(2,len(S)))+f'[e]concat=n={len(S)}:v=1:a=0,setpts=N/{F}/TB[v]'
 want-=pre;print(want,'frames,',want/F,'s',flush=True)
-sys.exit(subprocess.call(['ffmpeg','-v','error','-y']+inp+['-i',snd,'-filter_complex',g,'-map','[v]','-map',f'{len(S)}:a','-fps_mode','passthrough','-enc_time_base',f'1:{F}','-t',f'{want/F:.5f}']+args+[res]) if not HASH else subprocess.call(['ffmpeg','-v','error','-y']+inp+['-filter_complex',g,'-map','[v]','-fps_mode','passthrough','-f','framemd5',res]))
+sys.exit(subprocess.call(['ffmpeg','-v','error','-y']+inp+['-i',snd,'-filter_complex',g,'-map','[v]','-map',f'{len(S)}:a','-fps_mode','passthrough','-enc_time_base',f'1:{F}','-t',f'{want/F:.5f}']+args+[res]) if not HASH else subprocess.call(['ffmpeg','-v','error','-y']+inp+['-filter_complex',g,*sum((['-map',a,'-fps_mode','passthrough','-f','framemd5',b] for a,b in (('[v]',res),('[y]',res[:-4]+'-end.md5'))),[])]))

@@ -40,6 +40,7 @@ python ticks.py && python score.py && python sfx.py && python mix.py
 cd /work/film
 gcc -O3 -march=native -ffast-math -fopenmp -o hdr hdr.c -lm
 python deliver.py fin /work/score/mix.wav       # 4K, 4K HDR and 1080p MP4s, and the page's video parts, loop and stills in fin/give
+python join.py fin - fin/film.md5 && python check.py fin   # proof that every rendered frame is in the film once and in order
 ```
 
 ## How it fits together
@@ -53,6 +54,8 @@ python deliver.py fin /work/score/mix.wav       # 4K, 4K HDR and 1080p MP4s, and
 - `hdr.c` gives the finished picture back the brightness that normal video cannot carry. Everything up to paper white stays as graded; hotter
   squares go up to about 1,000 nits.
 - `join.py` and `check.py` prove that no frame is dropped, repeated or out of order.
+- `player.js` streams the film in five-second parts and picks a size that the screen, the device and the line can carry. `film/film.json`, which
+  `deliver.py` writes, lists the sizes. A size may name an address for each part (`files`); otherwise the parts are `film/ID-00.mp4` and up.
 
 ## Credits
 
