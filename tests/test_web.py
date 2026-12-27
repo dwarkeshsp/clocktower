@@ -2,10 +2,13 @@
 API against practice bots, persistence across a restart, spend caps, own-key handling, rate limits and the
 HTTP layer. No API calls: AI seats are `random` bots and costs are faked."""
 import argparse
+import asyncio
 import json
 import os
 import random
 import re
+import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -16,6 +19,7 @@ from pathlib import Path
 from unittest import mock
 
 import clocktower.web as web
+from clocktower.agents import HumanSeat, Request
 from clocktower.check_play import PlayCheck
 from clocktower.llm import BudgetExceeded
 from clocktower.state import Grimoire
@@ -528,6 +532,111 @@ class KeyTest(unittest.TestCase):
             t.set_key(a, 'anthropic', '')  # removing the key puts the table back on what it can play
             self.assertTrue(t.ready(t.config['good_model']))
             self.assertEqual(t.payer()[0], 'house')
+
+
+class HumanSeatTest(unittest.TestCase):
+    def test_a_move_accepted_at_the_deadline_counts(self):
+        """The page was told the move was sent, so the timeout may not throw it away."""
+        async def go():
+            seat, accepted = HumanSeat('Ann', timeout=0.1), []
+
+            def late():  # the loop is busy past the deadline while the web thread submits
+                th = threading.Thread(target=lambda: accepted.append(seat.submit({'say': 'hi'}, seat.turn)))
+                th.start()
+                th.join()
+                time.sleep(0.2)
+            asyncio.get_running_loop().call_later(0.05, late)
+            reply = await seat.act('', Request('beat', '', 1))
+            return accepted, reply.action
+        self.assertEqual(asyncio.run(go()), ([True], {'say': 'hi'}))
+
+
+@unittest.skipUnless(shutil.which('node'), 'needs node')
+class WhisperPageTest(unittest.TestCase):
+    """The table page's own code (table.js), run in Node against a stub page and scripted server replies."""
+
+    HARNESS = """
+const els = {};
+const element = () => ({ dataset: {}, children: [], style: { setProperty() {} }, hidden: false, className: '', innerHTML: '',
+  classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, removeAttribute() {},
+  addEventListener() {}, insertAdjacentHTML() {}, querySelector: () => null, querySelectorAll: () => [], focus() {},
+  appendChild(c) { this.children.push(c); }, scrollHeight: 0, scrollTop: 0, clientHeight: 0, offsetHeight: 0 });
+const document = { getElementById: (id) => (els[id] ||= element()), createElement: element, querySelectorAll: () => [],
+  addEventListener() {}, body: element(), documentElement: element(), title: '' };
+const location = { pathname: '/t/abcdef', hash: '', origin: '' }, history = { replaceState() {} }, navigator = {};
+const matchMedia = () => ({ matches: true, addEventListener() {} }), getComputedStyle = () => ({ display: 'none' });
+const window = { addEventListener() {} }, addEventListener = () => {}, setTimeout = () => 0, clearTimeout = () => {}, setInterval = () => 0;
+let localStorage;
+"""
+    SETUP = """
+const names = ['Ann', 'Bo', 'Cy'], shown = () => $('feed').children.filter((e) => !e.hidden).map((e) => e.dataset.cat);
+const turn = (n) => n && { turn: n, kind: 'beat', mode: 'private', prompt: '', options: [], words: 150, whisper_words: 150 };
+const state = (next, events, pending) => ({ seated: true, game: 'g', run: 1, next, events, pending: turn(pending), over: false,
+  players: names.map((name) => ({ name, alive: true, ghost: true })), me: { seat: 'Ann', known: {}, alive: true, character: 'Chef' } });
+const whisper = (to) => ({ kind: 'whisper', day: 1, data: { from: 'Ann', to: [to], text: 'hello' } });
+api = (path) => (path === 'act' ? act() : Promise.resolve(replies.shift()));
+let replies = [], act = () => Promise.resolve({ ok: true });
+const poll = (...s) => { replies = s; return pollState(); };
+const draft = (to, text) => { T.form.picks = [to]; T.form.text = text; };
+const refused = () => { const e = new Error('That turn has passed.'); e.status = 400; return Promise.reject(e); };
+const flush = () => new Promise((r) => setImmediate(r));
+"""
+
+    def page(self, script):
+        js = (web.PAGE / 'table.js').read_text()
+        js = js[:js.index('// ---------------------------------------------------------------- turn alerts')]
+        js = js.replace('async function api(', 'let api = async function (', 1)
+        tail = 'function alertTurn() {}\nfunction renderReveal() {}\n'
+        run = f'(async () => {{ {script} }})().then((r) => console.log(JSON.stringify(r)));'
+        out = subprocess.run(['node', '-e', self.HARNESS + js + tail + self.SETUP + run], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_own_whisper_shows_through_a_filter(self):
+        got = self.page("""
+            await poll(state(1, [], 1));
+            T.who = 'Bo';
+            await poll(state(2, [whisper('Bo')], 0));
+            const kept = T.who;
+            await poll(state(3, [whisper('Cy')], 0));
+            const cleared = T.who, both = shown().length;
+            T.filter = 'town';
+            await poll(state(4, [whisper('Bo')], 0));
+            return [kept, cleared, both, T.filter, shown().length];""")
+        self.assertEqual(got, ['Bo', None, 2, 'all', 3])
+
+    def test_whisper_kept_when_the_turn_passes(self):
+        got = self.page("""
+            await poll(state(1, [], 1));
+            draft('Cy', 'half writ');
+            await poll(state(1, [], 0));
+            const told = $('dock').innerHTML.includes('Your turn passed');
+            await poll(state(1, [], 2));
+            return [told, T.form.picks, T.form.text, T.form.err.includes('still here'), T.unsent];""")
+        self.assertEqual(got, [True, ['Cy'], 'half writ', True, None])
+
+    def test_whisper_kept_when_the_server_refuses_it_late(self):
+        got = self.page("""
+            await poll(state(1, [], 1));
+            draft('Cy', 'too late');
+            let refuse; act = () => new Promise((_, no) => { refuse = () => refused().catch(no); });
+            submit(false);
+            await poll(state(1, [], 2));   // the next turn is on screen before the refusal arrives
+            refuse(); await flush();
+            return [T.form.picks, T.form.text, T.form.err.includes('still here')];""")
+        self.assertEqual(got, [['Cy'], 'too late', True])
+
+    def test_a_delivered_whisper_is_not_offered_again(self):
+        got = self.page("""
+            await poll(state(1, [], 1));
+            draft('Cy', 'got there');
+            act = () => Promise.reject(new TypeError('Failed to fetch'));   // the reply was lost, not the move
+            submit(false); await flush();
+            await poll(state(1, [], 0));
+            const kept = T.unsent.unsure;
+            await poll(state(2, [whisper('Cy')], 2));
+            return [kept, T.unsent, T.form.text];""")
+        self.assertEqual(got, [True, None, ''])
 
 
 class ReadsTest(unittest.TestCase):

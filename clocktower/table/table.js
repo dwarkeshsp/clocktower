@@ -283,7 +283,7 @@ function resetTable(game) {
     game, since: 0, players: [], me: null, pending: null, sent: null, over: false, reveal: null, revealShown: false,
     filter: 'all', who: null, head: '', day: 0, stage: '', nominee: null, yes: new Set(), block: null, tie: false,
     speaking: null, wh: {}, ballot: null, form: null, deadline: null, alertedTurn: null, did: '', needed: null,
-    progress: null, townSig: '', whyOpen: false,
+    progress: null, townSig: '', whyOpen: false, unsent: null,
   });
   $('feed').innerHTML = '';
   $('reveal').hidden = true;
@@ -330,7 +330,10 @@ async function pollState() {
     if (stick || myTurn) { feed.scrollTop = feed.scrollHeight; $('jump').hidden = true; }
     else if (S.events.length) $('jump').hidden = false;
   }
-  if ((S.pending && S.pending.turn) !== prevTurn) { T.form = null; renderDock(); }
+  if ((S.pending && S.pending.turn) !== prevTurn) {
+    if (prevTurn && T.sent !== prevTurn) keepUnsent(T.form);   // the turn passed (its time ran out) with a whisper half written
+    T.form = null; renderDock();
+  }
   else if (!S.pending && waitSig() !== T.waitSig) renderDock();   // idle: keep the waiting line in step with the phase
   else tickDock();
   paintTally();
@@ -687,6 +690,19 @@ function addEvent(ev, quiet) {
   el.dataset.who = who.join(' ');
   el.hidden = !matches(el);
   feed.appendChild(el);
+  if (ev.kind === 'whisper' && d.from === me) {
+    T.unsent = null;               // it did arrive, whatever became of the reply
+    if (el.hidden) showWhisper(who);
+  }
+}
+
+/** Your own whisper must not vanish behind a filter set earlier: drop whichever filter hides it. */
+function showWhisper(who) {
+  if (T.who && !who.includes(T.who)) T.who = null;
+  if (T.filter !== 'whisper') T.filter = 'all';
+  renderFilters(); applyFilter();
+  const feed = $('feed');
+  feed.scrollTop = feed.scrollHeight; $('jump').hidden = true;
 }
 
 // ---------------------------------------------------------------- the dock
@@ -696,13 +712,22 @@ function newForm(p) {
   const others = T.players.map((x) => x.name).filter((x) => x !== T.me.seat);
   const f = { picks: [], text: '', shot: null, showShot: false, remark: false, err: '' };
   if (p.kind === 'night' || p.kind === 'ravenkeeper') Object.assign(f, { mode: 'night', pickable: p.options, max: p.n_targets });
-  else if (p.kind === 'beat' && p.mode === 'private') Object.assign(f, { mode: 'whisper', pickable: others, max: 2 });
+  else if (p.kind === 'beat' && p.mode === 'private') {
+    Object.assign(f, { mode: 'whisper', pickable: others, max: 2 });
+    if (T.unsent) { Object.assign(f, { picks: T.unsent.picks, text: T.unsent.text, err: `${unsentText()} It is still here: send it now, or change it.` }); T.unsent = null; }
+  }
   else if (p.kind === 'nominate') Object.assign(f, { mode: 'nominate', pickable: p.options, max: 1 });
   else if (p.kind === 'vote') Object.assign(f, { mode: 'vote', pickable: null });
   else if (p.kind === 'defense') Object.assign(f, { mode: 'defense', pickable: null });
   else Object.assign(f, { mode: 'speak', pickable: null });
   return f;
 }
+
+/** A whisper whose turn passed before it was sent is kept for the next whisper turn, and the player is told. */
+function keepUnsent(f) {
+  if (f && f.mode === 'whisper' && f.text.trim()) T.unsent = { picks: f.picks.slice(), text: f.text, unsure: !!f.unsure };
+}
+const unsentText = () => (T.unsent.unsure ? 'The connection failed, so your last whisper may not have been sent.' : 'Your turn passed before your last whisper was sent.');
 
 function togglePick(name) {
   const f = T.form;
@@ -814,7 +839,7 @@ function renderDock() {
     $('see-reveal').onclick = renderReveal;
     return setDockHeight();
   }
-  if (!p) { dock.className = 'idle'; dock.innerHTML = `<div class="wait">${ICON.glass}<span>${waitingText()}</span></div>${tally()}`; return setDockHeight(); }
+  if (!p) { dock.className = 'idle'; dock.innerHTML = `<div class="wait">${ICON.glass}<span>${waitingText()}</span></div>${T.unsent ? `<p class="err" role="alert">${unsentText()} It is kept for your next whisper.</p>` : ''}${tally()}`; return setDockHeight(); }
   if (T.sent === p.turn) {
     dock.className = 'idle sealed';
     dock.innerHTML = `<div class="wait">${ICON.seal}<span><b>${esc(T.did || 'Sent')}.</b> Waiting for the others…</span></div>${tally()}`;
@@ -926,7 +951,7 @@ function describe(a, f, pass) {
 }
 
 async function submit(pass, vote) {
-  const p = T.pending, f = T.form;
+  const p = T.pending, f = T.form, { game, run } = T;
   const a = { say: '', whispers: [], nominate: null, vote: null, targets: [], slayer_shot: null };
   if (!pass) {
     if (f.mode === 'night') a.targets = f.picks.slice();
@@ -945,7 +970,13 @@ async function submit(pass, vote) {
     await api('act', { turn: p.turn, action: a });
     pollState();  // what the move set in motion, without waiting out the poll interval
   } catch (e) {
+    f.unsure = !e.status;  // no reply at all: the server may have the move
     if (T.pending && T.pending.turn === p.turn) { T.sent = null; f.err = e.message; renderDock(); renderPhase(); }
+    else if (T.game === game && T.run === run) {  // the table has moved on, and the move was refused
+      keepUnsent(f);
+      if (T.form && T.form.mode === 'whisper' && !T.form.text && !T.form.picks.length) T.form = null;  // offer it in the turn just begun
+      if (!T.pending || !T.form) renderDock();
+    }
   }
 }
 

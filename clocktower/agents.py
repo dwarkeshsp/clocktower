@@ -107,7 +107,8 @@ class HumanSeat:
                     return Reply(await asyncio.wait_for(asyncio.shield(self.future), wait))
                 except asyncio.TimeoutError:
                     if self.deadline and time.time() >= self.deadline:
-                        return Reply({})
+                        # a move accepted at the last moment still counts: the page was told it was sent
+                        return Reply(self.future.result() if self.future.done() else {})
             return Reply({})
         finally:
             self.pending, self.future, self.deadline = None, None, None
