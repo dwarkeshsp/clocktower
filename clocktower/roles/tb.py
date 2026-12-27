@@ -2,7 +2,7 @@
 from __future__ import annotations
 from itertools import combinations, product
 
-from ..characters import ALL, INFO_ROLES, MINIONS, OUTSIDERS, TOWNSFOLK
+from ..characters import INFO_ROLES, kind
 from ..state import ROLES
 from ..storyteller import POLICY, Choice, norm, yes_choice
 from . import Ask, Role
@@ -18,7 +18,7 @@ def red_herring_choice(g):
     """A good player who registers as the Demon to the Fortune Teller: usually a Townsfolk other than
     the Fortune Teller (so a good player is framed), else any good player."""
     good = [p.name for p in g.players if not p.evil]
-    townsfolk = [p.name for p in g.players if p.character in TOWNSFOLK and p.character != 'Fortune Teller']
+    townsfolk = [p.name for p in g.players if p.character in g.script.townsfolk and p.character != 'Fortune Teller']
 
     def style(r):
         pool = townsfolk if townsfolk and r.random() < POLICY['herring_townsfolk'] else good
@@ -35,8 +35,8 @@ def pick_bluffs(r, options, drunk, drunk_shown=None):
              if c and r.random() >= keep}
     if len([c for c in options if c not in avoid]) >= 3:
         options = [c for c in options if c not in avoid]
-    townsfolk = [c for c in options if c not in OUTSIDERS]
-    outsiders = [c for c in options if c in OUTSIDERS]
+    townsfolk = [c for c in options if kind(c) != 'Outsider']
+    outsiders = [c for c in options if kind(c) == 'Outsider']
     picks = []
     info = [c for c in townsfolk if c in INFO_ROLES]
     if info:
@@ -65,13 +65,20 @@ def _pair(r, first, others, avoid=()):
 
 def pair_choice(g, p, ability):
     """Washerwoman / Librarian / Investigator starting information."""
-    group = {'Washerwoman': TOWNSFOLK, 'Librarian': OUTSIDERS, 'Investigator': MINIONS}[ability]
+    script = g.script
+    group = {'Washerwoman': script.townsfolk, 'Librarian': script.outsiders, 'Investigator': script.minions}[ability]
     others = [q.name for q in g.players if q is not p]
     impaired = g.impaired(p)
-    values = [{'players': [a, b], 'character': c} for a, b in combinations(others, 2) for c in group
-              if impaired or any(c in g.registers_as(g[x]) for x in (a, b))]
-    if ability != 'Investigator' and (impaired or not any(g.registers_as(q) <= set(group) for q in g.players if q is not p)):
-        values.append({'players': [], 'character': None})  # "zero Outsiders" / "no other Townsfolk" in play
+    truths = [{'players': [a, b], 'character': c} for a, b in combinations(others, 2) for c in group
+              if any(c in g.registers_as(g[x]) for x in (a, b))]
+    values = ([{'players': [a, b], 'character': c} for a, b in combinations(others, 2) for c in group] if impaired
+              else list(truths))
+    if (ability != 'Investigator' and (impaired or not any(g.registers_as(q) <= set(group) for q in g.players if q is not p))
+            or not truths):  # (no Minion is left when a Scarlet Woman has become the Demon)
+        none = {'players': [], 'character': None}  # "zero Outsiders" / "no other Townsfolk" in play
+        values.append(none)
+        if not any(g.registers_as(q) <= set(group) for q in g.players if q is not p):
+            truths.append(none)
 
     def false_pair(r, first, pool):
         """A pair with `first` and a character from `pool` that neither player really is (nor believes
@@ -91,20 +98,20 @@ def pair_choice(g, p, ability):
                 shown = r.choice(evil) if evil and r.random() < POLICY['false_vouch_evil'] else r.choice(others)
                 return false_pair(r, shown, [g.fake_good(r, bluffs=g[shown].evil) for _ in range(6)])
             if ability == 'Librarian':
-                if not any(q.character in OUTSIDERS for q in g.players):
+                if not any(q.character in script.outsiders for q in g.players):
                     return {'players': [], 'character': None}  # the false world has no Outsiders either
                 shown = r.choice(evil + [framed])
-                return false_pair(r, shown, [g.fake_good(r, (OUTSIDERS,), bluffs=g[shown].evil) for _ in range(6)])
+                return false_pair(r, shown, [g.fake_good(r, (script.outsiders,), bluffs=g[shown].evil) for _ in range(6)])
             return false_pair(r, framed, g.minions_shown())  # frame a good player
         real = [(q.name, q.character) for q in g.players if q is not p and q.character in group]
         mis = []  # a misregistering Spy (as a Townsfolk or Outsider) or Recluse (as a Minion)
         for q in g.players:
-            if q is p or q.character not in ('Spy', 'Recluse') or q.character in group:
+            if q is p or q.ability not in ('Spy', 'Recluse') or q.character in group:
                 continue
             options = g.registers_as(q) & set(group)
             if not options:
                 continue
-            if q.character == 'Spy':  # never the recipient's own character (that would point at the Spy)
+            if q.ability == 'Spy':  # never the recipient's own character (that would point at the Spy)
                 mis.append((q.name, g.fake_good(r, (group,), avoid=(p.shown,))))
             else:
                 mis.append((q.name, r.choice(sorted(options & set(g.minions_shown())))))
@@ -116,7 +123,7 @@ def pair_choice(g, p, ability):
         if ability == 'Investigator' and r.random() < POLICY['pair_partner_good']:
             avoid = {q.name for q in g.players if q.evil}  # the second player is a good one
         return {'players': _pair(r, n, others, avoid), 'character': c}
-    return Choice(f'{ability}:{p.name}', values, style)
+    return Choice(f'{ability}:{p.name}', values, style, truths)
 
 
 def _pairs(ring, evil):
@@ -134,7 +141,7 @@ def chef_choice(g, p):
         if g.impaired(p) and g.misinformed(p, r):
             return {'number': g.false_result(p, r, lambda r: _pairs(ring, g.false_evil(p, r)), possible)}
         return {'number': _pairs(ring, g.sample_evil(r))}
-    return Choice(f'Chef:{p.name}', [{'number': x} for x in values], style)
+    return Choice(f'Chef:{p.name}', [{'number': x} for x in values], style, [{'number': x} for x in possible])
 
 
 def empath_choice(g, p):
@@ -148,7 +155,7 @@ def empath_choice(g, p):
             return {'number': g.false_result(p, r, count, possible)}
         evil = g.sample_evil(r)
         return {'number': sum(1 for q in nb if q.name in evil)}
-    return Choice(f'Empath:{p.name}', [{'number': x} for x in values], style)
+    return Choice(f'Empath:{p.name}', [{'number': x} for x in values], style, [{'number': x} for x in possible])
 
 
 def fortune_teller_choice(g, p, targets):
@@ -161,25 +168,25 @@ def fortune_teller_choice(g, p, targets):
         if impaired and g.misinformed(p, r):  # in the false world the framed player is the Demon
             def yes(r):
                 framed, _ = g.decoy(p, r)
-                recluse = any(g[t].character == 'Recluse' and r.random() < POLICY['recluse_evil'] for t in targets)
-                herring = g.red_herring if p.character == 'Drunk' else None  # a poisoned FT's false world has none
+                recluse = any(g[t].ability == 'Recluse' and r.random() < POLICY['recluse_evil'] for t in targets)
+                herring = g.red_herring if p.deluded else None  # a poisoned FT's false world has none
                 return recluse or any(t in (framed, herring) for t in targets)
             return {'yes': g.false_result(p, r, yes, possible)}
         if len(possible) == 1:
             return {'yes': next(iter(possible))}
         return {'yes': r.random() < POLICY['recluse_evil']}
-    return Choice(f'Fortune Teller:{p.name}', [{'yes': x} for x in values], style)
+    return Choice(f'Fortune Teller:{p.name}', [{'yes': x} for x in values], style, [{'yes': x} for x in possible])
 
 
 def character_choice(g, p, ability, target):
     """Undertaker (executed player) and Ravenkeeper (chosen player)."""
     t = g[target]
     impaired = g.impaired(p)
-    values = ALL if impaired else sorted(g.registers_as(t))
+    values = g.script.all if impaired else sorted(g.registers_as(t))
 
     def as_good(r):  # an evil player shown as a good character (usually a Demon bluff), never the recipient's
         for _ in range(30):
-            c = g.fake_good(r, (TOWNSFOLK, OUTSIDERS))
+            c = g.fake_good(r, (g.script.townsfolk, g.script.outsiders))
             if c != p.shown:
                 return c
         return c
@@ -194,21 +201,22 @@ def character_choice(g, p, ability, target):
         def false_world(r):  # what a working ability would show in the false world
             framed, evil = g.decoy(p, r)
             if t.name in evil:  # the framed player is the false world's Imp, the others its Minions
-                return 'Imp' if t.name == framed and imp_ok else r.choice(g.minions_shown())
+                return g.a_demon(r) if t.name == framed and imp_ok else r.choice(g.minions_shown())
             if t.evil:  # the real evil player is good in the false world
                 return as_good(r)
-            if t.character == 'Recluse' and r.random() < POLICY['recluse_evil']:
+            if t.ability == 'Recluse' and r.random() < POLICY['recluse_evil']:
                 return g.evil_character(r, imp_ok)
             return t.character  # an unframed good player is who they are
 
         if impaired and g.misinformed(p, r):
             return {'character': g.false_result(p, r, false_world, set(g.registers_as(t)))}
-        if t.character == 'Spy' and len(values) > 1 and r.random() > POLICY['spy_evil']:
+        if t.ability == 'Spy' and len(values) > 1 and r.random() > POLICY['spy_evil']:
             return {'character': as_good(r)}
-        if t.character == 'Recluse' and len(values) > 1 and r.random() < POLICY['recluse_evil']:
+        if t.ability == 'Recluse' and len(values) > 1 and r.random() < POLICY['recluse_evil']:
             return {'character': g.evil_character(r, imp_ok)}
         return {'character': t.character}
-    return Choice(f'{ability}:{p.name}', [{'character': c} for c in values], style)
+    return Choice(f'{ability}:{p.name}', [{'character': c} for c in values], style,
+                  [{'character': c} for c in ({p.shown} if t is p else g.registers_as(t))])
 
 
 def heir_choice(minions):
@@ -238,7 +246,7 @@ def info_text(ability, value, target=None):
         if not v['players']:
             if ability == 'Washerwoman':
                 return 'You learn that there are no other Townsfolk in play.'
-            return 'You learn that there are zero Outsiders in play.'
+            return f'You learn that there are {"zero Outsiders" if ability == "Librarian" else "no Minions"} in play.'
         a, b = v['players']
         return f'You learn that either {a} or {b} is the {v["character"]}.'
     if ability == 'Chef':
@@ -263,7 +271,8 @@ def tb_bluffs(game):
 
 
 def grimoire_text(g):
-    """The Grimoire as the Spy sees it, reminder tokens included."""
+    """The Grimoire as the Spy and the Widow see it, reminder tokens included."""
+    drunk = {e.target for e in g.effects if e.kind == 'drunk' and g._sourced(e)}
     protected = {e.target for e in g.effects if e.kind == 'safe'}
     masters = {p.memory['master'] for p in g.players if p.memory.get('master')}
     lines = []
@@ -271,7 +280,10 @@ def grimoire_text(g):
         tags = []
         if p.shown != p.character: tags.append(f'thinks they are the {p.shown}')
         if not p.alive: tags.append('DEAD' + ('' if p.ghost_vote else ', ghost vote used'))
-        if g.is_poisoned(p): tags.append('POISONED')
+        if g.is_poisoned(p): tags.append('DRUNK' if p.name in drunk else 'POISONED')
+        if p.acts:
+            tags.append(f'has the ability: {ROLES[p.gained].text}' if ROLES[p.acts].slot and p.gained else
+                        f'has the ability of the {p.gained}' if p.gained else f'treated as the {p.acts}, falsely')
         if p.name in protected: tags.append('protected by the Monk tonight')
         if p.name == g.red_herring: tags.append("Fortune Teller's red herring")
         if p.name in masters: tags.append("Butler's master")
@@ -289,6 +301,9 @@ class Drunk(Role):
     name = 'Drunk'
 
     def setup(self, game, p):
+        self.disguise(game, p)
+
+    def disguise(self, game, p):
         in_play = {q.character for q in game.g.players}
         p.shown = game.decide(drunk_as_choice([c for c in game.g.script.townsfolk if c not in in_play]))['character']
 
@@ -327,6 +342,10 @@ class FortuneTeller(Info):
     def setup(self, game, p):
         game.g.red_herring = game.decide(red_herring_choice(game.g))['players'][0]
 
+    def begin(self, game, p):
+        if not game.g.red_herring:
+            self.setup(game, p)
+
     def question(self, game, p, n):
         return Ask('Choose two players: you learn whether either of them is the Demon.', 2)
 
@@ -355,6 +374,8 @@ class Monk(Role):
     async def act(self, game, p, targets, character, n):
         if game.g.works(p, 'Monk'):
             game.g.add_effect('safe', targets[0], p, game.g.tick + 1)
+        else:
+            game.failed(p)
 
     def saves(self, game, p, victim, cause, spend):
         return cause == 'demon' and game.g.protected_by(victim, p)
@@ -364,7 +385,7 @@ class Ravenkeeper(Info):
     name = 'Ravenkeeper'
 
     async def after_night(self, game, p, n):
-        targets = await game.ask_targets(p, 'ravenkeeper', f'Night {n}: you were killed in the night. Ravenkeeper: '
+        targets = await game.ask_targets(p, 'ravenkeeper', f'Night {n}: you were killed in the night. {p.shown}: '
                                          'choose a player to learn their character (`targets`).')
         game.learn(p, character_choice(game.g, p, 'Ravenkeeper', targets[0]), targets[0])
 
@@ -380,7 +401,7 @@ class Virgin(Role):
         if not g.works(p, 'Virgin'):
             return False
         townsfolk = nominator.character in g.script.townsfolk
-        if nominator.character == 'Spy' and not g.is_poisoned(nominator):
+        if nominator.ability == 'Spy' and not g.is_poisoned(nominator):
             townsfolk = game.decide(yes_choice(f'Virgin:{nominator.name}', POLICY['spy_virgin']))['yes']
         if townsfolk:
             game.emit('virgin', {'nominator': nominator.name, 'nominee': p.name})
@@ -397,12 +418,12 @@ class Slayer(Role):
         if target not in game.names or target == speaker.name:
             return
         t, died = g[target], False
-        if speaker.alive and speaker.character == 'Slayer' and not speaker.memory.get('used'):
+        if speaker.alive and speaker.ability == 'Slayer' and not speaker.memory.get('used'):
             speaker.memory['used'] = True
             if not g.is_poisoned(speaker) and t.alive:
                 if g.is_demon(t):
                     died = True
-                elif t.character == 'Recluse' and not g.is_poisoned(t):
+                elif t.ability == 'Recluse' and not g.is_poisoned(t):
                     died = game.decide(yes_choice(f'Slayer:{t.name}', POLICY['recluse_slain']))['yes']
         game.emit('slayer', {'shooter': speaker.name, 'target': target, 'died': died})
         if died:
@@ -487,7 +508,8 @@ class ScarletWoman(Role):
 
     def on_death(self, game, p, victim, cause, before):
         if game.g.is_demon(victim) and cause != 'starpass' and p is not victim and self.can_inherit(game, p, before):
-            game.become(p, victim.character, 'Scarlet Woman')
+            game.become(p, victim.character, 'Scarlet Woman', team=p.team)
+            game.briefed(p)
             game.emit('notice', {'text': f'The Demon has died — and because you are the Scarlet Woman, you are now the '
                                          f'{victim.character}! From the next night you choose who dies.'}, [p.name])
 
@@ -501,8 +523,10 @@ class Imp(Role):
 
     async def act(self, game, p, targets, character, n):
         g, target = game.g, game.g[targets[0]]
-        if not g.works(p, 'Imp'):
+        if game.arbitrary and game.arbitrary[0] == n:  # (the Pit-Hag made a Demon tonight)
             return
+        if not g.works(p, 'Imp'):
+            return game.failed(p) if target.alive else None
         if target is not p or game.saved(p, 'demon'):  # a Monk-protected Imp cannot die, so no starpass
             if target is not p:
                 game.attack(p, target)
@@ -515,6 +539,7 @@ class Imp(Role):
         heir = (sw if sw and ROLES['Scarlet Woman'].can_inherit(game, sw, before) else
                 g[game.decide(heir_choice(living))['players'][0]] if living else None)
         if heir:
-            game.become(heir, 'Imp', 'starpass')
+            game.become(heir, 'Imp', 'starpass', team=heir.team)
+            game.briefed(heir)
             game.emit('notice', {'text': f'Night {n}: the Imp killed themselves, and you are now the Imp! '
                                          'From tomorrow night you choose who dies.'}, [heir.name])

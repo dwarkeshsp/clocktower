@@ -54,7 +54,9 @@ class RandomSeat:
         r, others = self.rng, [n for n in self.names if n != self.name]
         a = {'say': '', 'whispers': [], 'nominate': None, 'vote': None, 'targets': [],
              'slayer_shot': None, 'character': None, 'gossip': None}
-        if request.kind in ('night', 'ravenkeeper'):
+        if request.kind == 'point':
+            a['targets'] = [r.choice(request.options)]
+        elif request.kind in ('night', 'ravenkeeper'):
             if not (request.optional and r.random() < 0.6):
                 a['targets'] = r.sample(request.options, min(request.n_targets, len(request.options)))
                 a['character'] = r.choice(request.characters) if request.characters else None
@@ -74,12 +76,12 @@ class RandomSeat:
             a['say'] = 'I am good, I promise.'
         elif request.kind == 'vote':
             a['vote'] = r.random() < 0.5
-        spoken = {'gossip', 'juggle', 'ask_storyteller'} & set(self.script.fields if self.script else ())
+        spoken = {'gossip', 'juggle', 'ask_storyteller', 'damsel_guess', 'puzzle_guess'} & set(self.script.fields if self.script else ())
         if spoken and request.mode and r.random() < 0.1:
             guess = {'player': r.choice(others), 'character': r.choice(self.script.all)}
             text = f"{guess['player']} is {r.choice(['evil', 'good', guess['character']])}"
             field = r.choice(sorted(spoken))
-            a[field] = [guess] if field == 'juggle' else text
+            a[field] = [guess] if field == 'juggle' else guess['player'] if field.endswith('_guess') else text
         return Reply(a)
 
 

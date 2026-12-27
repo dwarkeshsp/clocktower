@@ -9,6 +9,7 @@ import re
 from .characters import kind, script_text
 from .llm import BudgetExceeded, SeatFailed
 from .schema import _obj
+from .state import ROLES
 
 REFEREE = 'claude-sonnet-5-5'  # the same model in every rated game
 
@@ -35,7 +36,18 @@ class PatternReferee:
 
     answer = truth
 
-    async def broke_madness(self, p, what, must, speech, game):
+    async def accuracy(self, guess, ability, game):
+        """How close an Amnesiac's guess is, by the share of the ability's words it has."""
+        words = lambda s: set(re.findall(r'[a-z]{4,}|[0-9]', s.lower()))
+        share = len(words(guess) & words(ability)) / len(words(ability))
+        return 'bingo' if share > 0.9 else 'hot' if share > 0.6 else 'warm' if share > 0.3 else 'cold'
+
+    async def claimed(self, p, speech, game):
+        """The character p last said they were, or None."""
+        claims = [m[1] for s in speech for m in re.finditer(r"I(?:'m| am) the ([A-Z][\w' -]*\w)", s)]
+        return next((c for c in reversed(claims) if c in game.script.all), None)
+
+    async def broke_madness(self, p, what, must, speech, game, all_days=False):
         """`must`: p has to claim to be `what` (else: must not)."""
         claims = [m[1] for s in speech for m in re.finditer(r"I(?:'m| am) the ([A-Z][\w' -]*\w)", s)]
         if must:
@@ -57,6 +69,13 @@ MUST = """They must sincerely try to convince the town that they are the {what}.
 MUST_NOT = """They must not let on that they are {what}. They break it if they claim or clearly hint to anyone that they are an Outsider, or say they could be executed for what they say. Claiming to be something else, or saying nothing about their character, keeps it."""
 
 
+PIXIE = """They were asked to convince the town that they are the {what}. Verdict "kept" if, taking the whole game together, they made a real and sincere-sounding effort to be believed to be the {what}: they claimed it in town and stood by it. Verdict "broke" if they never clearly claimed it, claimed to be something else, or let on that they were only pretending."""
+ACCURACY = """The Amnesiac has an ability but does not know what it is. Each day they guess, and the Storyteller says how close the guess is. Compare the guess with the real ability, by what it says and not how it is worded.
+
+"bingo": the same ability in substance (small differences in wording, or leaving out a detail such as which nights, are fine). "hot": the right idea with one important part wrong or missing. "warm": something real in common, such as the kind of thing it learns or does, but not the main idea. "cold": little or nothing in common."""
+CLAIM = """You are given everything one player has said in town this game. Name the character on this script they have most recently claimed to be. Answer "none" if they never clearly claimed one."""
+
+
 def facts(game):
     """What the referee is shown: the Grimoire, and what has happened at night and to whom."""
     g, lines = game.g, []
@@ -64,6 +83,7 @@ def facts(game):
         tags = [('alive, but registers as dead' if p.looks_dead else 'alive') if p.alive else 'dead']
         if g.is_poisoned(p): tags.append('drunk or poisoned')
         if p.shown != p.character: tags.append(f'believes they are the {p.shown}')
+        if p.gained: tags.append(f'has the ability: {ROLES[p.gained].text}' if ROLES[p.gained].slot else f'has the ability of the {p.gained}')
         lines.append(f'{p.seat + 1}. {p.name}: {p.character} ({"evil" if p.evil else "good"}; {", ".join(tags)})')
     lines += ['', f'It is day {game.day}. Seats run clockwise in this order, and the last sits beside the first.',
               'What has happened:']
@@ -117,8 +137,17 @@ class ModelReferee:
 
     answer = truth
 
-    async def broke_madness(self, p, what, must, speech, game):
-        rule = (MUST if must else MUST_NOT).format(what=what)
+    async def accuracy(self, guess, ability, game):
+        return await self.rule(game, ACCURACY, f'The real ability: "{ability}"\nThe guess: "{guess}"', ['cold', 'warm', 'hot', 'bingo'])
+
+    async def claimed(self, p, speech, game):
         said = '\n'.join(f'- {s}' for s in speech) or '(nothing)'
-        text = f'Day {game.day}. What {p.name} has said today:\n{said}\n\nHas {p.name} kept or broken their madness?'
+        verdict = await self.rule(game, CLAIM, f'What {p.name} has said:\n{said}\n\nWhich character has {p.name} claimed to be?',
+                                  game.script.all + ['none'])
+        return None if verdict == 'none' else verdict
+
+    async def broke_madness(self, p, what, must, speech, game, all_days=False):
+        rule = (PIXIE if all_days else MUST if must else MUST_NOT).format(what=what)
+        said = '\n'.join(f'- {s}' for s in speech) or '(nothing)'
+        text = f'Day {game.day}. What {p.name} has said {"this game" if all_days else "today"}:\n{said}\n\nHas {p.name} kept or broken their madness?'
         return await self.rule(game, MADNESS.format(rule=rule), text, ['kept', 'broke']) == 'broke'

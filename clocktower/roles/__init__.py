@@ -21,6 +21,9 @@ them in a fixed order and never asks which script is being played, so any script
     on_nomination, votes_with, on_execution, after_execution, day_end    the rest of the day
     passive     who is drunk or poisoned simply because this player is alive
     begin       they have just got this ability, mid-game
+    disguise    what they are told they are instead, if that is not the truth
+    known_to    what this player's ability lets another player know from the start
+    aftermath   the day's execution is over
     holds_victory   this team can't win yet
 
 `p` is always the player whose card it is. Moments that belong to an ability check that it works; `question`,
@@ -46,6 +49,7 @@ class Role:
     name = ''
     own_slot = False            # wakes in its own place in the night, not its apparent character's (the Lunatic)
     save_order = 0              # when several abilities could stop a death, the lowest goes first
+    slot = None                 # whose place in the night it shares, for abilities that are not a character's own
     last_words = None           # what a newly dead player may publicly claim to do, for characters with such a power
     must_choose = False         # and whether the real one has to
 
@@ -58,7 +62,10 @@ class Role:
 
     # before the game
     def setup(self, game, p): pass
-    def intro(self, game, p, reader): return None  # lines added to `reader`'s introduction
+    def intro(self, game, p, reader): return self.known_to(game, p, reader)  # lines added to `reader`'s introduction
+    def known_to(self, game, p, reader): return []
+    def disguise(self, game, p): pass
+    def lent(self, game): return self.name  # the ability to lend someone who is to have this character's
 
     def begin(self, game, p): pass  # p has just got this ability, mid-game
 
@@ -88,6 +95,7 @@ class Role:
     def votes_with(self, game, p): return None
     def on_execution(self, game, p): return None
     def after_execution(self, game, p, executed): pass
+    async def aftermath(self, game, p): pass
     def day_end(self, game, p): pass
     def on_last_words(self, game, p, target): pass
     async def claim(self, game, speaker, act): pass
@@ -95,7 +103,8 @@ class Role:
     def holds_victory(self, g, p, winner): return False
 
 
-from . import bmr, sv, tb  # noqa: E402
+from . import bmr, more, sv, tb  # noqa: E402
 
-CARDS = (tb, bmr, sv)  # importing them registers their cards
-BLUFFS = {'tb': tb.tb_bluffs, 'bmr': bmr.bluffs, 'sv': bmr.bluffs}  # how each script picks the Demon's three bluffs
+CARDS = (tb, bmr, sv, more)  # importing them registers their cards
+BLUFFS = {'tb': tb.tb_bluffs, 'bmr': bmr.bluffs, 'sv': bmr.bluffs, 'ecp': tb.tb_bluffs, 'cat': bmr.bluffs,
+          'ext': bmr.bluffs}  # how each script picks the Demon's three bluffs
