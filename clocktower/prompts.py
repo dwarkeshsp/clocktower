@@ -10,22 +10,34 @@ def _teams(n, script):
     tf, os_, mn = SETUPS[n]
     minions = 'one Minion' if mn == 1 else f'{mn} Minions'
     outsiders = f"{os_} Outsider{'' if os_ == 1 else 's'}"
-    if script.key == 'tb':
-        demon, name = 'the Demon (the Imp)', 'the Imp'
-        change = 'if the Baron is in play there are two fewer Townsfolk and two more Outsiders'
-    else:
-        demon, name = 'one Demon', 'one Demon'
-        change = ('if the Fang Gu is in play there is one more Outsider and one fewer Townsfolk' + (
-            ', and if the Vigormortis is, one fewer Outsider and one more Townsfolk' if os_ else '')) if script.key == 'sv' else (
-                  'if the Godfather is in play there is one more Outsider and one fewer Townsfolk' +
-                  (', or the other way round' if os_ else ''))
-    who = 'The Imp' if script.key == 'tb' else 'The Demon'
+    imp = script.demons == ['Imp']
+    demon, name = ('the Demon (the Imp)', 'the Imp') if imp else ('one Demon', 'one Demon')
+    who, change = 'The Imp' if imp else 'The Demon', CHANGES[script.key](os_)
+    knows = '' if 'Marionette' not in script.all else (
+        ' The Marionette is the exception: they do not know they are evil, and only the Demon is told who they are.')
     return (f"Teams. Good: Townsfolk and Outsiders. Evil: {demon} and {minions}. With {WORDS[n]} players "
             f"there are normally {tf} Townsfolk, {outsiders}, {minions} and {name}; {change}. Each character is in play at "
             f"most once. You know your own character, not anyone else's.\n"
             f"Evil knows itself. {who} and {'its Minion know each other' if mn == 1 else 'its Minions all know one another'} "
-            f"from the start, and {who[0].lower() + who[1:]} learns three good characters that are not in play (bluffs). Evil players can "
+            f"from the start, and {who[0].lower() + who[1:]} learns three good characters that are not in play (bluffs).{knows} Evil players can "
             f"only talk the way everyone else does: in town or by whisper.")
+
+
+# How characters change the number of Outsiders, given how many there normally are.
+CHANGES = {
+    'tb': lambda n: 'if the Baron is in play there are two fewer Townsfolk and two more Outsiders',
+    'bmr': lambda n: ('if the Godfather is in play there is one more Outsider and one fewer Townsfolk'
+                      + (', or the other way round' if n else '')),
+    'sv': lambda n: ('if the Fang Gu is in play there is one more Outsider and one fewer Townsfolk'
+                     + (', and if the Vigormortis is, one fewer Outsider and one more Townsfolk' if n else '')),
+    'ecp': lambda n: 'if the Baron is in play there are two fewer Townsfolk and two more Outsiders',
+    'cat': lambda n: ('if the Fang Gu is in play there is one more Outsider and one fewer Townsfolk'
+                      + (', if the Vigormortis is, one fewer Outsider and one more Townsfolk' if n else '')
+                      + (', and the Godfather makes it one more or one fewer' if n else ', and the same if the Godfather is')
+                      + '; the Balloonist may add one Outsider in place of a Townsfolk'),
+    'ext': lambda n: ('if the Huntsman is in play the Damsel always is too, taking a Townsfolk\'s place if not already '
+                      'in play'),
+}
 
 
 # What differs between scripts in the player prompt. Everything else is shared.
@@ -107,6 +119,103 @@ SCRIPT_TEXT = {
                    'their first day.\n'
                    "- ask_storyteller: a yes/no question to privately use the Artist's ability, otherwise null. You can ask on any "
                    'turn during the day, and only the Artist gets an answer.'),
+    },
+    'ecp': {
+        'WINNING': 'The Saint and Mayor add other ways to win or lose.',
+        'KILLS': 'the Imp kills, and the Assassin, Gambler and Moonchild can cause other deaths',
+        'NIGHT': ("Night order: the Poisoner acts first, then the Monk, Gambler and Devil's Advocate, then the Imp, the Assassin and the "
+                  'Moonchild; the information roles (Empath, Fortune Teller, Undertaker and the rest) come after that, so a player '
+                  'killed in the night does not wake again that night (except the Ravenkeeper, whose ability is triggered by that '
+                  'death). On the first night the Monk, Gambler, Imp and Assassin do not act.'),
+        'REVEAL': ("their character stays secret unless an ability (such as the Undertaker's or the Ravenkeeper's) shows it to "
+                   'someone.'),
+        'DEAD': 'they have no ability (except the Moonchild, whose ability is about their own death), cannot nominate',
+        'IMPAIRED': ('Information from a working ability is true, except that the Spy and Recluse can register as something they '
+                     "are not, and the Fortune Teller's red herring registers as a Demon to the Fortune Teller.\n"
+                     'Someone who is executed may not die (the Fool, or a player the Devil\'s Advocate chose): the Storyteller says '
+                     'that they did not, and never says why.\n'
+                     "Two abilities are used out loud, and anyone can claim to use them: the Slayer's shot, and the Moonchild's choice "
+                     'when they learn that they died. A fake or failed one simply does nothing.'),
+        'WRONG': ('players may be drunk or poisoned, the Spy and Recluse can misregister, and the Fortune Teller has a red '
+                  'herring.'),
+        'TIPS': ("- The Demon's three bluffs are characters not in play (though the Drunk may believe they are one of them). The "
+                 'Minions only learn them if the Demon shares them.\n'
+                 '- Night deaths are evidence too: how many there were, who died, and who survived.'),
+        'FIELDS': ("- slayer_shot: a player's name to publicly use the Slayer's ability, otherwise null. You can shoot on any "
+                   'public turn: the town square, the call for nominations, or the comments on a nomination.\n'
+                   "- character: a character's name, when the prompt asks you to name one, otherwise null.\n"
+                   "- ask_storyteller: a yes/no question to privately use the Artist's ability, otherwise null. You can ask on any "
+                   'turn during the day, and only the Artist gets an answer.'),
+    },
+    'cat': {
+        'WINNING': '',
+        'KILLS': 'the Demon kills, and the Godfather and Gambler can cause other deaths',
+        'NIGHT': ('Night order: first the Philosopher, Snake Charmer, Gambler, Cerenovus and Pit-Hag; then the Demon and the Godfather; '
+                  'then the Balloonist, Dreamer, Fortune Teller and others who only learn something, so a player killed in the night '
+                  'does not wake again that night (except the Ravenkeeper, whose ability is triggered by that death). The Widow acts '
+                  'on their first night only. On the first night the Gambler, Pit-Hag, Godfather and Demon do not act.'),
+        'REVEAL': 'their character stays secret unless an ability shows it to someone.',
+        'DEAD': ('they have no ability (except the Sweetheart, whose ability is about their own death, and Minions killed by the '
+                 'Vigormortis), cannot nominate'),
+        'IMPAIRED': ("Information from a working ability is true, except that the Recluse can register as evil, and the Fortune Teller's "
+                     'red herring registers as a Demon to the Fortune Teller.\n'
+                     'Characters and teams can change during the game. Whoever changes is told their new character and team at once; '
+                     'nobody else is. You win or lose with the team you are on at the end.\n'
+                     'Some abilities are never named to the player who has them. The Cannibal is not told whose ability they have, or '
+                     'that they are poisoned: they are simply woken and asked or told things. If the executed player was evil, the '
+                     'Storyteller pretends. The Amnesiac likewise only sees what the Storyteller does, and may guess once a day: the '
+                     'answer is cold, warm, hot or bingo.\n'
+                     'Madness. A player who is "mad" that they are a character must sincerely try to convince the town of it, and the '
+                     'Mutant must not let on that they are an Outsider. The Storyteller judges whether they really try, hears '
+                     'everything said in town and sometimes overhears a whisper, and might execute a player who breaks their '
+                     'madness. That is the day\'s execution, and the day ends.'),
+        'WRONG': ('players may be drunk or poisoned, some do not know who they really are (the Drunk, and the Lunatic, who honestly '
+                  'believes they are the Demon), and what was true of a player yesterday may have changed in the night.'),
+        'TIPS': ("- The Demon's three bluffs are characters not in play (though the Drunk may believe they are one of them). The "
+                 'Minions only learn them if the Demon shares them.\n'
+                 '- The number of Outsiders is a clue to which evil characters are in play.\n'
+                 '- Night deaths are evidence too: the Demon chooses who dies, and who survives.'),
+        'FIELDS': ("- character: a character's name, when the prompt asks you to name one, otherwise null.\n"
+                   "- ask_storyteller: what you say to the Storyteller in private to use the Amnesiac's ability (your guess at what your "
+                   'ability is), otherwise null. You can do this on any turn during the day, once a day.'),
+    },
+    'ext': {
+        'WINNING': 'The Damsel and Boomdandy add other ways for the game to end.',
+        'KILLS': 'the Demon kills',
+        'NIGHT': ('Night order: first the Poisoner, Monk and Huntsman; then the Demon; then the Barber\'s swap; then the information '
+                  'roles (Empath, Dreamer, Oracle and Mathematician), so a player killed in the night does not wake again that night '
+                  '(except the Ravenkeeper, whose ability is triggered by that death). On the first night the Monk, Oracle and Demon do '
+                  'not act.'),
+        'REVEAL': 'their character stays secret unless an ability shows it to someone.',
+        'DEAD': 'they have no ability (except the Barber, whose ability is about their own death), cannot nominate',
+        'IMPAIRED': ('Information from a working ability is true, except that the Spy and Recluse can register as something they are '
+                     'not.\n'
+                     'Characters can change during the game. Whoever changes is told their new character at once; nobody else is.\n'
+                     'Some abilities are never named to the player who has them. The Cannibal is not told whose ability they have, or '
+                     'that they are poisoned, and a Pixie is not told when they gain one: they are simply woken and asked or told '
+                     'things. If the player the Cannibal follows was evil, the Storyteller pretends.\n'
+                     'Madness. The Mutant must not let on that they are an Outsider. The Storyteller hears everything said in town, '
+                     'sometimes overhears a whisper, and might execute a Mutant who does. That is the day\'s execution, and the day '
+                     'ends. The Storyteller also judges whether a Pixie really tried to be believed.\n'
+                     'The Minions have one public guess at the Damsel between them, for the whole game. Anyone can call out a guess, '
+                     'and nothing happens unless a Minion is right. If the Spy is or has been in play, the Damsel is poisoned, and a '
+                     'guess does nothing.\n'
+                     'If the Boomdandy goes off, everyone says a last word and then all players, dead ones too, point at one of the '
+                     'last three at the same moment.'),
+        'WRONG': ('players may be drunk or poisoned, the Spy and Recluse can misregister, and the Marionette honestly believes they are '
+                  'a good character.'),
+        'TIPS': ("- The Demon's three bluffs are characters not in play (though the Marionette may believe they are one of them). The "
+                 'other Minions only learn them if the Demon shares them.\n'
+                 '- The Demon poisons the nearest Townsfolk on each side, so whose information is wrong says something about where the '
+                 'Demon sits.\n'
+                 '- Night deaths are evidence too: the Demon chooses who dies, and who survives.'),
+        'FIELDS': ("- ask_storyteller: what you say to the Storyteller in private to use an ability, otherwise null: the Artist's yes/no "
+                   "question, or the Fisherman's request for advice. You can do this on any turn during the day, and only a player with "
+                   'such an ability gets an answer.\n'
+                   "- damsel_guess: a player's name to publicly guess that they are the Damsel, otherwise null. You can do this once, on "
+                   'any public turn.\n'
+                   "- puzzle_guess: a player's name to privately use the Puzzlemaster's one guess at who is drunk, otherwise null. You "
+                   'can do this on any turn during the day.'),
     },
 }
 

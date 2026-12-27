@@ -20,7 +20,8 @@ def player_schema(names, script=TB):
              'character': _nullable({'type': 'string', 'enum': script.all}),
              'gossip': _nullable({'type': 'string'}),
              'juggle': {'type': 'array', 'items': _obj({'player': name, 'character': {'type': 'string', 'enum': script.all}})},
-             'ask_storyteller': _nullable({'type': 'string'})}
+             'ask_storyteller': _nullable({'type': 'string'}),
+             'damsel_guess': _nullable(name), 'puzzle_guess': _nullable(name)}
     return _obj({
         'say': {'type': 'string'},
         'whispers': {'type': 'array', 'items': _obj({'to': {'type': 'array', 'items': name}, 'text': {'type': 'string'}})},

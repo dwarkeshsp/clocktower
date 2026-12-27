@@ -15,7 +15,8 @@ GOOD = TOWNSFOLK + OUTSIDERS
 # The Baron turns two Townsfolk into Outsiders.
 SETUPS = {5: (3, 0, 1), 6: (3, 1, 1), 7: (5, 0, 1), 8: (5, 1, 1), 9: (5, 2, 1), 10: (7, 0, 2), 11: (7, 1, 2),
           12: (7, 2, 2), 13: (9, 0, 3), 14: (9, 1, 3), 15: (9, 2, 3)}
-INFO_ROLES = {'Washerwoman', 'Librarian', 'Investigator', 'Chef', 'Empath', 'Fortune Teller', 'Undertaker', 'Ravenkeeper'}
+INFO_ROLES = {'Washerwoman', 'Librarian', 'Investigator', 'Chef', 'Empath', 'Fortune Teller', 'Undertaker', 'Ravenkeeper',
+              'Clockmaker', 'Grandmother', 'Dreamer', 'Balloonist', 'Savant', 'Oracle', 'Mathematician', 'Artist'}
 
 ABILITY = {
     'Washerwoman': 'You start knowing that 1 of 2 players is a particular Townsfolk.',
@@ -198,7 +199,69 @@ ABILITY.update({
     'Vortox': 'Each night*, choose a player: they die. Townsfolk abilities yield false info. Each day, if no-one is '
               'executed, evil wins.',
 })
-SCRIPTS = {'tb': TB, 'bmr': BMR, 'sv': SV}
+
+# Mixed scripts: characters from several sets. Travellers and other extras on the original sheets are left out.
+ECP = Script('ecp', 'Everyone Can Play',
+             ['Librarian', 'Clockmaker', 'Grandmother', 'Fortune Teller', 'Empath', 'Monk', 'Undertaker', 'Gambler',
+              'Artist', 'Slayer', 'Fool', 'Ravenkeeper', 'Mayor'],
+             ['Drunk', 'Recluse', 'Saint', 'Moonchild'],
+             ['Baron', 'Poisoner', 'Assassin', "Devil's Advocate", 'Spy', 'Scarlet Woman'],
+             ['Imp'],
+             first=[('Poisoner', "Devil's Advocate", 'Fortune Teller')],
+             other=[('Poisoner', 'Monk', 'Gambler', "Devil's Advocate", 'Imp', 'Assassin'), 'Moonchild', ('Fortune Teller',)],
+             first_info=['Librarian', 'Empath', 'Fortune Teller', 'Clockmaker', 'Grandmother', 'Spy'],
+             other_info=['Empath', 'Fortune Teller', 'Undertaker', 'Spy'],
+             setup=['Drunk', 'Fortune Teller', 'bluffs'], outsider_change={'Baron': (2,)},
+             fields=('slayer_shot', 'character', 'ask_storyteller'))
+
+CAT = Script('cat', 'Catfishing',
+             ['Chef', 'Investigator', 'Grandmother', 'Balloonist', 'Snake Charmer', 'Dreamer', 'Fortune Teller', 'Gambler',
+              'Savant', 'Philosopher', 'Cannibal', 'Amnesiac', 'Ravenkeeper'],
+             ['Lunatic', 'Drunk', 'Recluse', 'Sweetheart', 'Mutant'],
+             ['Godfather', 'Cerenovus', 'Pit-Hag', 'Widow'],
+             ['Imp', 'Vigormortis', 'Fang Gu'],
+             first=[('Philosopher',), ('Widow', 'Snake Charmer', 'Cerenovus', 'Dreamer', 'Fortune Teller', 'Amnesiac')],
+             other=['Cannibal', ('Philosopher',), 'Cannibal',
+                    ('Snake Charmer', 'Gambler', 'Cerenovus', 'Pit-Hag', 'Lunatic', 'Amnesiac'), ('Widow',),
+                    ('Imp', 'Vigormortis', 'Fang Gu'), ('Godfather',), 'Pit-Hag', ('Dreamer', 'Fortune Teller')],
+             first_info=['Chef', 'Investigator', 'Grandmother', 'Godfather', 'Balloonist', 'Dreamer', 'Fortune Teller', 'Amnesiac'],
+             other_info=['Balloonist', 'Dreamer', 'Fortune Teller', 'Amnesiac'],
+             setup=['Drunk', 'Amnesiac', 'Fortune Teller', 'bluffs', 'Lunatic'],
+             outsider_change={'Godfather': (-1, 1), 'Fang Gu': (1,), 'Vigormortis': (-1,), 'Balloonist': (0, 1)},
+             fields=('character', 'ask_storyteller'))
+
+EXT = Script('ext', 'Extension Cord',
+             ['Investigator', 'Pixie', 'Empath', 'Mathematician', 'Dreamer', 'Oracle', 'Monk', 'Huntsman', 'Artist',
+              'Fisherman', 'Soldier', 'Cannibal', 'Ravenkeeper'],
+             ['Recluse', 'Barber', 'Mutant', 'Damsel', 'Puzzlemaster'],
+             ['Poisoner', 'Spy', 'Marionette', 'Boomdandy', 'Scarlet Woman'],
+             ['No Dashii'],
+             first=[('Poisoner', 'Huntsman'), ('Dreamer',)],
+             other=['Cannibal', 'Pixie', ('Poisoner', 'Monk', 'Huntsman', 'No Dashii'), 'Pixie', 'Barber', ('Dreamer',)],
+             first_info=['Investigator', 'Pixie', 'Empath', 'Dreamer', 'Mathematician', 'Spy'],
+             other_info=['Empath', 'Dreamer', 'Oracle', 'Mathematician', 'Spy'],
+             setup=['Marionette', 'Puzzlemaster', 'bluffs'], outsider_change={'Huntsman': (0, 1)},
+             fields=('ask_storyteller', 'damsel_guess', 'puzzle_guess'))
+ABILITY.update({
+    'Balloonist': 'Each night, you learn a player of a different character type than last night. [+0 or +1 Outsider]',
+    'Cannibal': 'You have the ability of the recently killed executee. If they are evil, you are poisoned until a good player '
+                'dies by execution.',
+    'Amnesiac': 'You do not know what your ability is. Each day, privately guess what it is: you learn how accurate you are.',
+    'Widow': 'On your 1st night, look at the Grimoire & choose a player: they are poisoned. 1 good player knows a Widow is in '
+             'play.',
+    'Pixie': 'You start knowing 1 in-play Townsfolk. If you were "mad" that you were this character, you gain their ability '
+             'when they die.',
+    'Huntsman': 'Once per game, at night, choose a living player: the Damsel, if chosen, becomes a not-in-play Townsfolk. '
+                '[+the Damsel]',
+    'Fisherman': 'Once per game, during the day, visit the Storyteller for some advice to help your team win.',
+    'Damsel': 'All Minions know a Damsel is in play. If a Minion publicly guesses you (once), your team loses.',
+    'Puzzlemaster': '1 player is drunk, even if you die. If you guess (once) who it is, learn the Demon player, but guess wrong '
+                    '& get false info.',
+    'Marionette': 'You think you are a good character, but you are not. The Demon knows who you are. [You neighbour the Demon]',
+    'Boomdandy': 'If you are executed, all but 3 players die. After a 10 to 1 countdown, the player with the most players '
+                 'pointing at them, dies.',
+})
+SCRIPTS = {'tb': TB, 'bmr': BMR, 'sv': SV, 'ecp': ECP, 'cat': CAT, 'ext': EXT}
 EVERY_DEMON = {c for s in SCRIPTS.values() for c in s.demons}
 EVERY_EVIL = {c for s in SCRIPTS.values() for c in s.evil}
 

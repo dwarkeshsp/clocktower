@@ -58,6 +58,14 @@ POLICY = {
     'new_kind_quiet': 0.6,       # the Pit-Hag turned a Demon into another Demon: no one dies that night
     'old_demon_dies': 0.7,       # the Pit-Hag made a second Demon, on the evil team: the old one dies
     'old_demon_dies_good': 0.25, # the same, but the new Demon is on the good team
+
+    # Mixed scripts
+    'spy_grandchild': 0.2,       # the Spy registers as good to a Grandmother, and is shown as the grandchild
+    'guess_misregister': 0.5,    # a Gambler who names what the Spy or Recluse could register as is right
+    'balloonist_demon': 0.5,     # how likely the Balloonist is to be shown the Demon, against 1 for each other type
+    'marionette_outsider': 0.15, # the Marionette thinks they are an Outsider (else a Townsfolk)
+    'puzzle_townsfolk': 0.85,    # the Puzzlemaster's drunk player is a Townsfolk (else an Outsider)
+    'puzzle_frames_good': 0.8,   # a wrong guess is answered with a good player's name (else a Minion's)
 }
 
 
@@ -77,9 +85,10 @@ def _key(v):
 class Choice:
     """A decision the Storyteller makes: every legal value, and the scripted style."""
 
-    def __init__(self, id, values, style: Callable[[random.Random], dict]):
+    def __init__(self, id, values, style: Callable[[random.Random], dict], truths=None):
         self.id, self.values, self.style = id, [norm(v) for v in values], style
         self.keys = {_key(v) for v in self.values}
+        self.truths = None if truths is None else {_key(v) for v in truths}  # what a working ability could give, if it is known
         self.auto = len(self.keys) == 1  # only one legal value: nothing to decide
 
     def legal(self, value):

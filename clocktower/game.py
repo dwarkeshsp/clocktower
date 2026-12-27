@@ -30,8 +30,8 @@ from .prompts import dawn_narration
 from .referee import PatternReferee
 from .render import render
 from .roles import BLUFFS
-from .state import ROLES, Grimoire, random_setup, setup_error
-from .storyteller import POLICY, norm, yes_choice
+from .state import ROLES, Grimoire, random_setup, seat_marionette, setup_error
+from .storyteller import POLICY, _key, norm, yes_choice
 ALL_NAMES = ['Alex', 'Blair', 'Casey', 'Drew', 'Ellis', 'Frankie', 'Gray', 'Harper', 'Indigo', 'Jules', 'Kit',
              'Logan', 'Morgan', 'Noel', 'Oakley']
 NAMES = ALL_NAMES[:9]  # the default nine-player table
@@ -198,6 +198,7 @@ class Game:
         else:
             chars = random_setup(self.rng, self.minion, len(names), script, self.demon)
             self.rng.shuffle(chars)
+            seat_marionette(self.rng, chars, script)
         err = setup_error(chars, script)
         if err:
             raise ValueError(err)
@@ -217,6 +218,7 @@ class Game:
                             **({'script': script.key} if script.key != 'tb' else {})}, 'audit')
 
         minions = [q.name for q in g.players if q.character in script.minions]
+        knowing = [m for m in minions if not g[m].believes]  # (the Marionette is nobody's teammate as far as they know)
         for p in g.players:
             left, right = names[(p.seat - 1) % len(names)], names[(p.seat + 1) % len(names)]
             lines = [f'You are {p.name}. The players, clockwise: {seating} (and back to {names[0]}). '
@@ -224,8 +226,8 @@ class Game:
                      f'Your character: {card(p.shown)}']
             if g.is_demon(p):
                 lines.append(self.demon_intro(minions, g.bluffs))
-            elif p.character in script.minions:
-                others = [m for m in minions if m != p.name]
+            elif p.name in knowing:
+                others = [m for m in knowing if m != p.name]
                 lines.append(f'The Demon is {g.demon().name}.'
                              + (f' Your fellow Minion{"" if len(others) == 1 else "s"}: {", ".join(others)} (you do not '
                                 'know which Minion characters).' if others else ''))
@@ -264,7 +266,9 @@ class Game:
         Returns the words, or with `value` what was decided."""
         self.woke.add(p.name)
         decided = self.decide(choice)
-        text = ROLES[p.shown].tell(decided, target)
+        text = ROLES[p.acting].tell(decided, target)
+        if choice.truths is not None and _key(decided) not in choice.truths:
+            self.failed(p)
         self.emit('info', {'text': f'{"Night" if self.phase == "night" else "Day"} {self.day} — {p.shown}: {text}'}, [p.name])
         return decided if value else text
 
@@ -275,14 +279,44 @@ class Game:
         """p is now `character` (and on `team`, if that is not simply the character's own)."""
         p.character = p.shown = character
         p.memory = {'new': self.day}
+        self.chosen.pop(p.name, None)  # (what they chose tonight as someone else means nothing now)
         p.team = team
         self.emit('becomes', {'player': p.name, 'character': character}, 'audit')
-        p.gained = None
+        p.own = p.gained = p.acts = p.believes = None
+        self.g.been.add(character)
         self.changed(p, cause)
 
     def begin(self, p):
-        """p has just got a new ability: whatever it does on arrival happens now."""
-        ROLES[p.ability].begin(self, p)
+        """p has just got a new ability (or thinks so): whatever it does on arrival happens now."""
+        for c in dict.fromkeys((p.ability, p.acting)):
+            ROLES[c].begin(self, p)
+
+    def briefed(self, p):
+        """p has just become a different character: what others' abilities let that character know."""
+        lines = [line for q in self.g.players if q is not p for line in ROLES[q.ability].known_to(self, q, p)]
+        if lines:
+            self.emit('notice', {'text': ' '.join(lines)}, [p.name])
+
+    def lend(self, p, character, acts=None):
+        """p has the ability of `character` (None: only seems to have that of `acts`), and is not told."""
+        given = ROLES[acts or character].lent(self)
+        p.gained, p.acts = given if character == (acts or character) else character, given
+        p.memory = {'new': self.day, **{k: p.memory[k] for k in ('lunch',) if k in p.memory}}
+        self.chosen.pop(p.name, None)
+        self.note(f'{p.name} ({p.shown}) now has the ability of the {p.gained}.' if character else
+                  f'{p.name} ({p.shown}) is treated as if they had the ability of the {p.acts}.')
+        self.begin(p)
+
+    def guessed(self, t, character, who):
+        """Whether naming `character` for t is right (the Spy and Recluse may register as something else)."""
+        return character == t.character or (character in self.g.registers_as(t) and self.decide(
+            yes_choice(f'{who}:{t.name}', POLICY['guess_misregister']))['yes'])
+
+    def seems_evil(self, t, who):
+        """Whether t registers as evil to `who`'s ability."""
+        if len(self.g.registers_evil(t)) == 1:
+            return t.evil
+        return self.decide(yes_choice(f'{who}:{t.name}', POLICY['spy_evil' if t.ability == 'Spy' else 'recluse_evil']))['yes']
 
     def failed(self, p):
         """p's ability went wrong because of someone else's."""
@@ -329,7 +363,7 @@ class Game:
         """A Demon attacks a player, who dies unless something prevents it. Returns whether they did."""
         if not target.alive or self.saved(target, 'demon', spend=True):
             return False
-        return self.kill(ROLES[target.character].redirect(self, target, demon), 'demon')
+        return self.kill(ROLES[target.ability].redirect(self, target, demon), 'demon')
 
     def kill(self, p, cause):
         """p dies (every protection has been considered). Returns True if the town will see them dead."""
@@ -350,7 +384,7 @@ class Game:
     # ---- night -------------------------------------------------------------------------------
     def request(self, p, n):
         """The question p is woken with tonight, or None."""
-        ask = ROLES[p.shown].question(self, p, n) if p.memory.get('exorcised') != n else None
+        ask = ROLES[p.acting].question(self, p, n) if p.memory.get('exorcised') != n else None
         if ask is None or not (ask.n or ask.characters):
             return None
         names = [' Put your choice in `targets`.'] if ask.n else []
@@ -366,25 +400,25 @@ class Game:
         for p in [q for q in g.players if g.active(q)]:
             if self.slot(p) not in roles:
                 continue
-            await ROLES[p.shown].before(self, p, n)
+            await ROLES[p.acting].before(self, p, n)
             req = self.request(p, n)
             if req:
                 requests[p.name] = req
                 self.woke.add(p.name)
         acts = await self.ask_many(requests)
-        named = {}
+        named, picked = {}, {}
         for name, req in requests.items():
-            self.chosen[name] = self.targets(name, acts[name], req)
+            self.chosen[name] = picked[name] = self.targets(name, acts[name], req)
             named[name] = self.character_named(name, acts[name], req)
             self.emit('night_choice', {'player': name, 'role': g[name].shown,
                                        'targets': self.chosen[name] + ([named[name]] if named[name] else [])}, 'audit')
         for role in roles:
             for p in [q for q in g.players if self.slot(q) == role and q.name in requests]:
                 if not g.active(p):  # killed earlier in this round, before their turn: they never woke
-                    del self.chosen[p.name]
+                    self.chosen.pop(p.name, None)
                     self.woke.discard(p.name)
                     continue
-                await self.act(p, role, self.chosen[p.name], named[p.name], n)
+                await self.act(p, role, picked[p.name], named[p.name], n)
 
     def character_named(self, name, action, request):
         character = action.get('character') if action.get('character') in request.characters else None
@@ -397,9 +431,10 @@ class Game:
     @staticmethod
     def slot(p):
         """The character whose place in the night order this player wakes in."""
-        return p.character if ROLES[p.character].own_slot else p.shown
+        return p.character if ROLES[p.character].own_slot else ROLES[p.acting].slot or p.acting
 
     async def act(self, p, role, targets, character, n):
+        role = role if ROLES[role].own_slot else p.acting
         self.sober = self.g.works(p, role)
         if p.ability == role:  # (drunk or not: the Goon turns either way)
             for t in targets:
@@ -415,22 +450,22 @@ class Game:
         self.emit('header', {'text': f'Night {n}'})
         seemed = {p.name: p.seems_alive for p in g.players}
         for p in g.players:
-            ROLES[p.shown].nightfall(self, p)
+            ROLES[p.acting].nightfall(self, p)
         for roles in script.first if first else script.other:
             if isinstance(roles, str):  # the Storyteller's own step for this character
-                for p in [q for q in g.players if q.ability == roles]:
+                for p in [q for q in g.players if roles in (q.ability, q.base, q.shown)]:
                     await ROLES[roles].stir(self, p, n)
             else:
                 await self.wake(roles, n)
         for p in list(self.killed):
-            await ROLES[p.shown].after_night(self, p, n)
+            await ROLES[p.acting].after_night(self, p, n)
         for p in g.players:  # someone brought back to life or changed tonight learns what they would on a first night
-            if g.active(p) and p.memory.get('new') == n and p.shown in script.first_info and p.shown not in script.other_info:
-                ROLES[p.shown].inform(self, p, n)
+            if g.active(p) and p.memory.get('new') == n and self.slot(p) in script.first_info and self.slot(p) not in script.other_info:
+                ROLES[p.acting].inform(self, p, n)
         for role in script.first_info if first else script.other_info:
             for p in g.players:
-                if g.active(p) and p.shown == role:
-                    ROLES[role].inform(self, p, n)
+                if g.active(p) and self.slot(p) == role:
+                    ROLES[p.acting].inform(self, p, n)
 
         deaths = [p.name for p in g.players if seemed[p.name] and not p.seems_alive]
         risen = [p.name for p in g.players if not seemed[p.name] and p.seems_alive]
@@ -446,7 +481,7 @@ class Game:
             await self.last_words(deaths)
         for p in g.players:
             if g.active(p) and not g.check_victory():
-                ROLES[p.shown].morning(self, p, n)
+                ROLES[p.acting].morning(self, p, n)
 
     async def last_words(self, names):
         """Players the town has just learned are dead may publicly claim a power that acts on death. It does
@@ -570,12 +605,12 @@ class Game:
                     return True
         return False
 
-    def speech(self, p):
-        """What the Storyteller has heard p say today: all of it in town, and now and then a whisper."""
+    def speech(self, p, all_days=False):
+        """What the Storyteller has heard p say today (or all game): all of it in town, and now and then a whisper."""
         out = []
         for e in self.events:
             d = e['data']
-            if e['day'] != self.day or e['phase'] == 'night' or not d.get('text'):
+            if (e['day'] != self.day and not all_days) or e['phase'] == 'night' or not d.get('text'):
                 continue
             if e['kind'] == 'whisper' and d['from'] == p.name:
                 heard = self.today.setdefault('overheard', {})
@@ -739,6 +774,28 @@ class Game:
         elif not await self.madness():
             self.emit('no_execution', {})
 
+    async def countdown(self, options):
+        """The Boomdandy's countdown: everybody, dead or alive, points at a player at the same moment, and whoever has
+        the most fingers pointing at them dies. A tie kills nobody."""
+        n = self.day
+        order = list(self.names)
+        self.rng.shuffle(order)
+        await self.turns(n, order, 'comment', f'Day {n}, the countdown has begun', 'Say who the town should point at, or nothing. '
+                         'After this everyone points at once.', WORDS['comment'])
+        if self.g.winner:
+            return
+        requests = {x: Request('point', f'Day {n}, the countdown ends: point at the player you want to die (`targets`). Everyone '
+                                        'points at the same moment, dead players too.', n, options=options, n_targets=1,
+                               alive=self.g[x].seems_alive) for x in self.names}
+        acts = await self.ask_many(requests)
+        fingers = {x: self.targets(x, acts[x], requests[x])[0] for x in self.names}
+        counts = sorted(((list(fingers.values()).count(x), x) for x in options), reverse=True)
+        died = counts[0][1] if len(counts) == 1 or counts[0][0] > counts[1][0] else None
+        self.emit('pointing', {'fingers': fingers, 'died': died})
+        if died:
+            self.kill(self.g[died], 'boomdandy')
+            self.g.check_victory()
+
     async def daytime(self, n):
         g = self.g
         g.executed_death, self.executed_today = None, False
@@ -750,6 +807,9 @@ class Game:
         self.probe('nominations')
         if not await self.madness():
             await self.nominations()
+        for p in g.players:
+            if not g.winner:
+                await ROLES[p.ability].aftermath(self, p)
         if g.winner:
             return
         for p in g.players:
@@ -761,7 +821,7 @@ class Game:
     # ---- the whole game ------------------------------------------------------------------------
     # ---- checkpoints -----------------------------------------------------------------------
     CHECKPOINT = 'checkpoint.pkl'
-    CHECKPOINT_VERSION = 2  # raised whenever an older engine's checkpoint could not be continued faithfully
+    CHECKPOINT_VERSION = 3  # raised whenever an older engine's checkpoint could not be continued faithfully
     STOP = 'STOP'  # touch <game>/STOP to halt that game at its next turn (it keeps its checkpoint)
 
     async def checkpoint(self, n, elapsed):

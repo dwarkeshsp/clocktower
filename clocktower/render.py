@@ -59,6 +59,15 @@ def render(ev, viewer, dead=()):
         return f"{nm(d['speaker'])} makes a Gossip statement: \"{d['text']}\""
     if k == 'juggle':
         return f"{nm(d['speaker'])} juggles: " + ', '.join(f'{x} is the {c}' for x, c in d['guesses'].items()) + '.'
+    if k == 'damsel_guess':
+        return f"{nm(d['speaker'])} publicly guesses that {d['target']} is the Damsel." + (' They are right!' if d['right'] else ' Nothing happens.')
+    if k == 'boom':
+        died = f" {' and '.join([', '.join(d['dead'][:-1])] * (len(d['dead']) > 1) + d['dead'][-1:])} {'dies' if len(d['dead']) == 1 else 'die'}." if d['dead'] else ''
+        return (f"BOOM! {d['player']} was the Boomdandy.{died} Only {', '.join(d['left'])} are still alive. When the countdown ends "
+                'everyone, dead players too, points at one of them, and whoever has the most fingers pointing at them dies.')
+    if k == 'pointing':
+        s = ', '.join(f'{nm(x)} at {t}' for x, t in d['fingers'].items())
+        return f"Everyone points: {s}. " + (f"{d['died']} dies!" if d['died'] else 'It is a tie, and nobody dies.')
     if k == 'struck':
         return f"{d['player']} drops dead! The nomination stands."
     if k == 'last_words':

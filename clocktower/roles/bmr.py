@@ -21,14 +21,14 @@ def paced(p, key):
 # ---- Storyteller choices ----------------------------------------------------------------------
 
 def bluffs(game):
-    """Three good characters not in play, for the Demon: at most one Outsider, and never the Lunatic (who
-    would be claiming to have thought they were the Demon)."""
-    script, in_play = game.g.script, {p.character for p in game.g.players}
+    """Three good characters not in play, for the Demon: at most one Outsider, and never the Lunatic or the
+    Drunk (who would be claiming to have thought they were someone else)."""
+    script, in_play = game.g.script, game.g.in_play()
     options = [c for c in script.good if c not in in_play]
 
     def style(r):
         townsfolk = [c for c in options if c in script.townsfolk]
-        outsiders = [c for c in options if c in script.outsiders and c != 'Lunatic']
+        outsiders = [c for c in options if c in script.outsiders and c not in ('Lunatic', 'Drunk')]
         picks = [r.choice(outsiders)] if outsiders and r.random() < POLICY['bluff_outsider'] else []
         return {'characters': picks + r.sample(townsfolk, 3 - len(picks)) if len(townsfolk) >= 3 - len(picks)
                 else r.sample(options, 3)}
@@ -36,9 +36,9 @@ def bluffs(game):
 
 
 def lunatic_demon_choice(g):
-    demons, real = g.script.demons, g.demon().character
+    demons, real = g.script.demons, g.demon().character if g.demon() else None
     return Choice('Lunatic:demon', [{'character': d} for d in demons], lambda r: {
-        'character': real if r.random() < POLICY['lunatic_same_demon'] else r.choice([d for d in demons if d != real])})
+        'character': real if real and r.random() < POLICY['lunatic_same_demon'] else r.choice([d for d in demons if d != real])})
 
 
 def lunatic_minions_choice(g, p):
@@ -48,14 +48,15 @@ def lunatic_minions_choice(g, p):
 
     def style(r):
         good = r.sample([q.name for q in others if not q.evil], len([q for q in others if not q.evil]))
-        minions = r.sample([q.name for q in others if q.evil and not g.is_demon(q)], count)
-        return {'players': [(good if r.random() < POLICY['lunatic_minion_good'] else minions).pop() for _ in range(count)]}
+        minions = [q.name for q in others if q.evil and not g.is_demon(q)]
+        minions = r.sample(minions, min(count, len(minions)))
+        return {'players': [(good if r.random() < POLICY['lunatic_minion_good'] or not minions else minions).pop() for _ in range(count)]}
     return Choice('Lunatic:minions', [{'players': list(c)} for c in combinations([q.name for q in others], count)], style)
 
 
 def lunatic_bluffs_choice(g):
     """The Lunatic's bluffs may be in play, but the Demon's own are kept out, or both would claim them."""
-    pool = [c for c in g.script.good if c != 'Lunatic' and c not in g.bluffs]
+    pool = [c for c in g.script.good if c not in ('Lunatic', 'Drunk') and c not in g.bluffs]
     return Choice('Lunatic:bluffs', [{'characters': list(c)} for c in combinations(g.script.good, 3)],
                   lambda r: {'characters': r.sample(pool, 3)})
 
@@ -66,20 +67,24 @@ def grandchild_choice(g, p):
     others = [q for q in g.players if q is not p]
     good = [q for q in others if not q.evil]
     impaired = g.impaired(p)
-    values = [{'players': [q.name], 'character': c} for q in others for c in g.script.good if impaired] or [
-        {'players': [q.name], 'character': q.character} for q in good]
+    spy = next((q for q in others if q.ability == 'Spy' and not g.is_poisoned(q)), None)
+    truths = [{'players': [q.name], 'character': q.character} for q in good] + [
+        {'players': [spy.name], 'character': c} for c in g.script.good if spy]
+    values = [{'players': [q.name], 'character': c} for q in others for c in g.script.good if impaired] or truths
 
     def style(r):
-        if impaired and r.random() < POLICY['poisoned_false']:
+        if g.misled(p, r):
             q = r.choice([q for q in others if q.evil] if r.random() < POLICY['false_grandchild_evil'] else good)
             if q.evil:
                 return {'players': [q.name], 'character': g.fake_good(r, avoid=(p.shown,))}
             free = [c for c in g.script.townsfolk if c != q.character and c != p.shown and c not in g.bluffs]
             return {'players': [q.name], 'character': r.choice([c for c in free if c not in g.in_play()] or free)}
+        if spy and r.random() < POLICY['spy_grandchild']:
+            return {'players': [spy.name], 'character': g.fake_good(r, avoid=(p.shown,))}
         townsfolk = [q for q in good if q.character in g.script.townsfolk]
         q = r.choice(townsfolk if townsfolk and r.random() < POLICY['grandchild_townsfolk'] else good)
         return {'players': [q.name], 'character': q.character}
-    return Choice(f'Grandmother:{p.name}', values, style)
+    return Choice(f'Grandmother:{p.name}', values, style, truths)
 
 
 def outsiders_choice(g, p):
@@ -232,7 +237,7 @@ class Gambler(Role):
                        characters=game.g.script.all)
 
     async def act(self, game, p, targets, character, n):
-        if game.g.works(p, 'Gambler') and game.g[targets[0]].character != character:
+        if game.g.works(p, 'Gambler') and not game.guessed(game.g[targets[0]], character, 'Gambler'):
             game.strike(p, 'gambler')
 
 
@@ -364,7 +369,7 @@ class Moonchild(Role):
 
     async def stir(self, game, p, n):
         day, name = p.memory.get('chose', (None, None))
-        if day == n - 1 and not p.alive and not game.g.is_poisoned(p) and not game.g[name].evil:
+        if day == n - 1 and not p.alive and not game.g.is_poisoned(p) and not game.seems_evil(game.g[name], 'Moonchild'):
             game.strike(game.g[name], 'moonchild')
 
 
@@ -391,7 +396,11 @@ class Lunatic(Role):
     own_slot = True
 
     def setup(self, game, p):
+        self.disguise(game, p)
+
+    def disguise(self, game, p):
         g = game.g
+        p.believes = 'evil'
         p.shown = game.decide(lunatic_demon_choice(g))['character']
         p.memory['minions'] = game.decide(lunatic_minions_choice(g, p))['players']
         p.memory['bluffs'] = game.decide(lunatic_bluffs_choice(g))['characters']
@@ -399,10 +408,23 @@ class Lunatic(Role):
     def intro(self, game, p, reader):
         if reader is p:
             return [game.demon_intro(p.memory['minions'], p.memory['bluffs'])]
-        if game.g.is_demon(reader):
+        return self.known_to(game, p, reader)
+
+    def begin(self, game, p):
+        """Made the Lunatic mid-game: they are told what a new Demon would be, and the Demon hears of them."""
+        if p.character != 'Lunatic':
+            return
+        game.emit('notice', {'text': game.demon_intro(p.memory['minions'], p.memory['bluffs'])}, [p.name])
+        demon = game.g.demon()
+        if demon:
+            game.emit('notice', {'text': ' '.join(self.known_to(game, p, demon))}, [demon.name])
+
+    def known_to(self, game, p, reader):
+        if p.character == 'Lunatic' and game.g.is_demon(reader):
             return [f'The Lunatic is {p.name}: they believe they are the Demon ({p.shown}), and that their '
                     f'Minion{"" if len(p.memory["minions"]) == 1 else "s"} {"is" if len(p.memory["minions"]) == 1 else "are"} '
                     f'{names(p.memory["minions"])}. Each night you learn whom they chose.']
+        return []
 
     async def act(self, game, p, targets, character, n):
         """Their choice does nothing, but the Demon hears of it."""

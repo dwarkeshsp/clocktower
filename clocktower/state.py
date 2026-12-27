@@ -22,7 +22,10 @@ class Player:
     alive: bool = True
     ghost_vote: bool = True
     team: str | None = None     # 'good' or 'evil' once it differs from the character's own
-    gained: str | None = None   # the character whose ability they have instead of their own (the Philosopher)
+    own: str | None = None      # the ability they have instead of their character's, for good (the Philosopher)
+    gained: str | None = None   # an ability lent to them on top of that (the Cannibal, Pixie and Amnesiac)
+    acts: str | None = None     # the character they are woken and told things as, when they are not told which it is
+    believes: str | None = None  # the team they think they are on, when they are wrong (the Lunatic, the Marionette)
     looks_dead: bool = False    # alive, but the town believes otherwise (the Zombuul)
     memory: dict = field(default_factory=dict)  # what this player's ability remembers (spent, last choice, ...)
 
@@ -33,12 +36,28 @@ class Player:
     @property
     def ability(self):
         """The character whose ability they really have."""
-        return self.gained or self.character
+        return self.gained or self.base
+
+    @property
+    def base(self):
+        """The ability that is their own, whatever has been lent to them."""
+        return self.own or self.character
+
+    @property
+    def acting(self):
+        """The character whose part they play at night: who they think they are, unless an ability they were never
+        told about (which may be a pretence) has them doing something else."""
+        return self.acts or self.shown
+
+    @property
+    def deluded(self):
+        """They think they are a good character they are not, and never were."""
+        return self.character in ('Drunk', 'Marionette')
 
     @property
     def thinks_evil(self):
-        """The team they believe they are on (the Lunatic thinks they are the Demon)."""
-        return is_evil_character(self.shown) if self.character == 'Lunatic' else self.evil
+        """The team they believe they are on."""
+        return self.believes == 'evil' if self.believes else self.evil
 
     @property
     def seems_alive(self):
@@ -56,6 +75,7 @@ class Effect:
     role: str | None        # the character they were when they did it
     end: int | None         # the first tick at which it is over (None: until removed)
     detail: str | None = None
+    lasting: bool = False   # goes on after its source dies (the Puzzlemaster)
 
 
 def setup_error(characters, script=TB):
@@ -71,11 +91,30 @@ def setup_error(characters, script=TB):
     if counts['Minion'] != mn: return f'need exactly {mn} Minion(s)'
     legal, why = {base}, [c for c in script.outsider_change if c in characters]
     for c in why:
-        legal = {o + d for o in legal for d in script.outsider_change[c] if 0 <= o + d <= len(script.outsiders)} or legal
+        legal = {x for o in legal for x in [o + d for d in script.outsider_change[c] if 0 <= o + d <= len(script.outsiders)] or [o]}
+    if 'Huntsman' in characters and 'Damsel' not in characters:
+        return 'the Huntsman needs the Damsel in play'
+    if 'Marionette' in characters and characters.index('Marionette') not in beside_demon(characters, script):
+        return 'the Marionette must sit beside the Demon'
     if counts['Outsider'] not in legal:
         return (f'need {n - 1 - mn - min(legal)} Townsfolk and {min(legal)} Outsiders' if len(legal) == 1 else
                 f'need {" or ".join(map(str, sorted(legal)))} Outsiders') + (f' ({", ".join(why)} in play)' if why else '')
     return None
+
+
+def beside_demon(characters, script):
+    """The two seats next to the Demon's."""
+    i = next(i for i, c in enumerate(characters) if c in script.demons)
+    return [(i - 1) % len(characters), (i + 1) % len(characters)]
+
+
+def seat_marionette(rng, characters, script):
+    """The Marionette takes a seat beside the Demon, changing places with whoever has it."""
+    if 'Marionette' in characters:
+        i, seats = characters.index('Marionette'), beside_demon(characters, script)
+        if i not in seats:
+            j = rng.choice(seats)
+            characters[i], characters[j] = characters[j], characters[i]
 
 
 def random_setup(rng, minion=None, players=9, script=TB, demon=None):
@@ -88,7 +127,13 @@ def random_setup(rng, minion=None, players=9, script=TB, demon=None):
         if change:
             os_ += change[0] if len(change) == 1 else rng.choice(change)
     tf = players - 1 - mn - os_
-    return rng.sample(script.townsfolk, tf) + rng.sample(script.outsiders, os_) + minions + [demon]
+    townsfolk, outsiders = rng.sample(script.townsfolk, tf), rng.sample(script.outsiders, os_)
+    for c in [c for c in townsfolk if c in script.outsider_change]:  # an Outsider replaces another Townsfolk
+        out = ['Damsel'] if c == 'Huntsman' else [x for x in script.outsiders if x not in outsiders]
+        if out and out[0] not in outsiders and (c == 'Huntsman' or rng.choice(script.outsider_change[c])):
+            townsfolk.remove(rng.choice([x for x in townsfolk if x not in script.outsider_change]))
+            outsiders.append(rng.choice(out))
+    return townsfolk + outsiders + minions + [demon]
 
 
 class Grimoire:
@@ -107,6 +152,8 @@ class Grimoire:
         self.truthful = {}          # Drunk -> whether their information is true this game
         self.winner = None
         self.reason = None
+        self.been = set(characters)  # every character that is or has been in play
+        self.damsel_guessed = False  # the Minions have had their one guess at the Damsel
 
     def __getitem__(self, name):
         return self.by_name[name]
@@ -160,9 +207,10 @@ class Grimoire:
         """The tick at which 'until dusk' ends: the coming night."""
         return self.tick + (2 if self.tick % 2 else 1)
 
-    def add_effect(self, kind_, target, source=None, end=None, detail=None):
+    def add_effect(self, kind_, target, source=None, end=None, detail=None, lasting=False):
         """`source` (a Player) has done this to `target` (a name) until tick `end`."""
-        self.effects.append(Effect(kind_, target, source.name if source else None, source.character if source else None, end, detail))
+        self.effects.append(Effect(kind_, target, source.name if source else None, source.character if source else None, end, detail,
+                                   lasting))
 
     def remove_effects(self, source, kind_=None):
         self.effects = [e for e in self.effects if e.source != source.name or (kind_ and e.kind != kind_)]
@@ -170,7 +218,7 @@ class Grimoire:
     def _sourced(self, e):
         """The effect has not run out and its source could still be sustaining it (drunkenness aside)."""
         s = self[e.source] if e.source else None
-        return (e.end is None or self.tick < e.end) and (s is None or (s.alive and s.character == e.role) or (
+        return (e.end is None or self.tick < e.end) and (s is None or ((s.alive or e.lasting) and s.character == e.role) or (
             e.kind != 'keeps' and s.character == e.role and self.kept(s)))
 
     def kept(self, p):
@@ -179,7 +227,7 @@ class Grimoire:
     def passives(self):
         """Drunkenness and poison that simply follow from who someone is (the No Dashii, the Philosopher)."""
         return [Effect(kind_, target, p.name, p.character, None) for p in self.players if p.alive
-                for kind_, target in ROLES[p.character].passive(self, p)]
+                for c in dict.fromkeys((p.character, p.ability)) for kind_, target in ROLES[c].passive(self, p)]
 
     def impaired_names(self):
         """Everyone drunk or poisoned now. An effect lapses while its source is itself impaired."""
@@ -203,7 +251,7 @@ class Grimoire:
 
     def impaired(self, p):
         """The player's own ability (as they understand it) is not working."""
-        return p.shown != p.ability or self.is_poisoned(p)
+        return p.acting != p.ability or self.is_poisoned(p)
 
     def protected_by(self, victim, source):
         """`source`'s ability is protecting `victim` now."""
@@ -213,22 +261,22 @@ class Grimoire:
     # ---- registration --------------------------------------------------------------
     def registers_evil(self, p):
         """Set of possible answers to 'is p evil?'"""
-        if p.character in ('Spy', 'Recluse') and not self.is_poisoned(p):
+        if p.ability in ('Spy', 'Recluse') and not self.is_poisoned(p):
             return {True, False}
         return {p.evil}
 
     def registers_as(self, p):
         """Set of characters p might register as."""
-        if p.character == 'Spy' and not self.is_poisoned(p):
+        if p.ability == 'Spy' and not self.is_poisoned(p):
             return {'Spy', *self.script.good}
-        if p.character == 'Recluse' and not self.is_poisoned(p):
-            return {'Recluse', *self.script.minions, *self.script.demons}
+        if p.ability == 'Recluse' and not self.is_poisoned(p):
+            return {p.character, *self.script.minions, *self.script.demons}
         return {p.character}
 
     def registers_demon_to_ft(self, p):
         if self.is_demon(p) or p.name == self.red_herring:
             return {True}
-        if p.character == 'Recluse' and not self.is_poisoned(p):
+        if p.ability == 'Recluse' and not self.is_poisoned(p):
             return {True, False}
         return {False}
 
@@ -252,7 +300,7 @@ class Grimoire:
         by the usual registration chance (as it would for a working ability)."""
         evil = set(self.decoy(p, r)[1])
         for q in self.players:
-            if q.character == 'Recluse' and not self.is_poisoned(q) and r.random() < POLICY['recluse_evil']:
+            if q.ability == 'Recluse' and not self.is_poisoned(q) and r.random() < POLICY['recluse_evil']:
                 evil.add(q.name)
         return evil
 
@@ -262,7 +310,7 @@ class Grimoire:
         poison makes information false. The Drunk keeps one false world all game, so their story holds."""
         v = result(r)
         for _ in range(30):
-            if p.character == 'Drunk' or v not in truths:
+            if p.deluded or v not in truths:
                 return v
             self.decoys.pop(p.name, None)
             v = result(r)
@@ -276,17 +324,23 @@ class Grimoire:
     def misinformed(self, p, r):
         """Whether the scripted Storyteller gives this impaired player false information now. The
         Drunk's is decided once per game, so their story stays consistent either way."""
-        if p.character == 'Drunk':
+        if p.deluded:
             if p.name not in self.truthful:
                 self.truthful[p.name] = r.random() < POLICY['drunk_truthful']
             return not self.truthful[p.name]
         return self.is_poisoned(p) and r.random() < POLICY['poisoned_false']
 
+    def misled(self, p, r):
+        """Whether an ability that isn't working tells p something false this time."""
+        if p.deluded:
+            return self.misinformed(p, r)
+        return self.impaired(p) and r.random() < POLICY['poisoned_false']
+
     def sample_evil(self, r):
         """Who registers as evil this time, under the scripted Storyteller's registration policy."""
         out = set()
         for q in self.players:
-            chance = {'Spy': POLICY['spy_evil'], 'Recluse': POLICY['recluse_evil']}.get(q.character)
+            chance = {'Spy': POLICY['spy_evil'], 'Recluse': POLICY['recluse_evil']}.get(q.ability)
             if chance is not None and not self.is_poisoned(q):
                 if r.random() < chance:
                     out.add(q.name)
@@ -308,7 +362,20 @@ class Grimoire:
 
     def evil_character(self, r, imp=True):
         """An evil character to show for a Recluse (the Imp only when `imp` is consistent)."""
-        return self.script.demons[0] if imp and r.random() < POLICY['recluse_as_imp'] else r.choice(self.minions_shown())
+        return self.a_demon(r) if imp and r.random() < POLICY['recluse_as_imp'] else r.choice(self.minions_shown())
+
+    def a_demon(self, r):
+        """A Demon character to show falsely."""
+        demons = self.script.demons
+        return demons[0] if len(demons) == 1 else r.choice(demons)
+
+    def sample_character(self, q, r):
+        """The character q registers as this time."""
+        if len(self.registers_as(q)) == 1:
+            return q.character
+        if q.ability == 'Spy':
+            return 'Spy' if r.random() < POLICY['spy_evil'] else self.fake_good(r, (self.script.townsfolk, self.script.outsiders))
+        return self.evil_character(r) if r.random() < POLICY['recluse_evil'] else q.character
 
     def in_play(self):
         return {q.character for q in self.players} | {q.shown for q in self.players}
