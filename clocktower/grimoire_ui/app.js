@@ -251,7 +251,7 @@ function tell(e) {
     case 'damsel_guess': return { icon: 'Damsel', head: `${d.speaker} guesses that ${d.target} is the Damsel`, say: d.right ? 'They are right.' : 'Nothing happens.' };
     case 'boom': return { icon: 'Boomdandy', head: `${d.player} was the Boomdandy`, say: `${d.dead.length ? `The blast kills ${list(d.dead)}. ` : ''}${list(d.left)} ${d.left.length > 1 ? 'are' : 'is'} left, and everyone must point at one of them.` };
     case 'pointing': return { icon: d.died ? '_skull' : '_tower', head: d.died ? `${d.died} dies` : 'A tie: nobody dies', say: FINGERS(d.fingers) };
-    case 'last_words': return { icon: d.role, head: `${d.player} points at ${d.target || 'nobody'}`, say: `Dying, as the ${d.role}.` };
+    case 'last_words': return { icon: d.role, head: `${d.player} points at ${d.target || 'nobody'}`, say: d.role ? `Dying, as the ${d.role}.` : 'Dying.' };
     case 'night_choice': return { icon: d.role, who: `${d.player}, ${d.role}`, say: `Chooses ${list(d.targets) || 'nobody'}${d.character ? ', ' + d.character : ''}.`, cls: 'note' };
     case 'info': case 'notice': return { who: `${list([].concat(e.to || 'Everyone'))} ${e.k === 'info' && !isPlayer() ? 'learns' : 'is told'}`.replace(`${S.view} is`, 'You are'), say: d.text.replace(/^(Night|Day) \d+(:| — )/, '').trim(), cls: 'note' };
     case 'intro': return { who: 'You are dealt', say: d.text, cls: 'note' };
