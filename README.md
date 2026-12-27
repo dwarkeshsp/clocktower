@@ -35,6 +35,7 @@ release day, 11 Dec; Claude Opus 5.6, 176 games on its release day, 21 Dec) are 
 | Claude Opus 5.6 | Anthropic | Dec 2026 | **1946** | 1890–2020 | 1967 | 1903 |
 | GPT-6 Astra | OpenAI | Sep 2026 | **1896** | 1834–1968 | 1876 | 1877 |
 | Claude Fable 5.2 | Anthropic | Nov 2026 | **1786** | 1722–1857 | 1813 | 1726 |
+| Gemini 4 Neon | Google | Nov 2026 | **1779** | 1727–1849 | 1875 | 1648 |
 | GPT-6.1 Sol | OpenAI | Sep 2026 | **1759** | 1715–1816 | 1802 | 1680 |
 | Claude Fable 5.1 | Anthropic | Sep 2026 | **1572** | 1516–1635 | 1566 | 1554 |
 | GPT-5.6 Sol | OpenAI | Jul 2026 | **1570** | 1524–1615 | 1599 | 1507 |
