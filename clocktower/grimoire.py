@@ -68,16 +68,19 @@ def slug(gid):
 
 
 def find(roots):
-    """{slug: (id, folder)} for every game below `roots`."""
-    games = {}
-    for root in map(Path, roots):
+    """{slug: (id, folder)} for every game below `roots`. Roots that share a name (bmr/games, sv/games) add
+    their parent's name to each id, so that the same batch name in two of them can't collide."""
+    games, roots = {}, [Path(r) for r in roots]
+    names = [r.name for r in roots]
+    for root in roots:
+        prefix = f'{root.resolve().parent.name}/' if names.count(root.name) > 1 else ''
         for f in sorted(root.rglob('events.jsonl')):
             if f.parent.name.endswith('-partial'):  # a game halted on purpose
                 continue
             gid = str(f.parent.relative_to(root))
-            gid = root.name if gid == '.' else gid
+            gid = root.name if gid == '.' else prefix + gid
             if slug(gid) in games:  # the same id below two roots
-                gid = f'{root.resolve().parent.name if root.name == "games" else root.name}/{gid}'
+                gid = f'{root.name}/{gid}'
             games[slug(gid)] = (gid, f.parent)
     return games
 

@@ -47,6 +47,13 @@ class Build(unittest.TestCase):
         ev = grimoire.event({'kind': 'omen', 'day': 1, 'phase': 'day', 'data': {'sign': 'crow'}, 'to': 'public', 'dead': []})
         self.assertIn('crow', ev['text'])
 
+    def test_the_same_batch_on_two_scripts_does_not_collide(self):
+        roots = [Path(self.tmp.name) / 'two' / s / 'games' for s in ('bmr', 'sv')]
+        for r in roots:
+            (r / 'n1' / 'game-01').mkdir(parents=True)
+            (r / 'n1' / 'game-01' / 'events.jsonl').write_text('')
+        self.assertEqual(set(grimoire.find(roots)), {'bmr-n1-game-01', 'sv-n1-game-01'})
+
     def test_credentials_are_refused(self):
         with self.assertRaises(SystemExit):
             grimoire.dumps({'text': 'sk-ant-' + 'a' * 20})
