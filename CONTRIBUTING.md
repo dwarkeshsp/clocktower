@@ -69,6 +69,27 @@ So a rule change is a proposal, not a patch:
 Harness changes that don't affect play (logging, telemetry, cost accounting, resuming) need no version bump; say so
 in the pull request and show that a seed replays identically.
 
+## Scripts and characters
+
+Trouble Brewing (`tb`) is the rated script. Bad Moon Rising (`bmr`) and Sects & Violets (`sv`) are in development, with
+their own protocol versions, and play with `run --script bmr` or, free, `sim --script bmr`.
+
+A script is data (`characters.Script`): its characters, the rounds of the night, and what changes its Outsider count. A
+character is a card in `clocktower/roles/`, which fills in only the moments that matter to it (`roles/__init__.py` lists
+them). The engine never names a character. To keep the rules coherent as characters are added:
+
+- **Follow the official rule wherever code can.** A stand-in is only for something physical at a real table, fits in one
+  sentence, is told to the players, and is the same in every game.
+- **Drunkenness, poison and protection are effects with a source and an end** (`Grimoire.add_effect`). They lapse by
+  themselves when the source dies, changes or is impaired. Nothing else tracks them.
+- **Every death goes through `Game.strike`, `attack` or `kill`,** so every protection applies to every cause.
+- **Every bit of Storyteller discretion is a `Choice`** listing all legal values, with its weight in `POLICY`. It never
+  looks at which team is winning. Information that is meant to be false is actually false.
+- **The referee answers one narrow question about words.** It never decides who dies.
+- Each character gets a rule test on a forced setup, and a few thousand random games check that nothing breaks.
+
+`tests/test_replay.py` holds fingerprints of Trouble Brewing games: a change that alters them changes the rated game.
+
 ## Running experiments that cost money
 
 Every game costs from about $2 (cheap models) to $50+ (the largest models, 12 players, long games). Set

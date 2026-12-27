@@ -207,8 +207,11 @@ alternative. See [`docs/hosting.md`](docs/hosting.md).
 
 | Path | What it holds |
 |---|---|
-| `clocktower/characters.py` | Trouble Brewing characters, setups by table size, night order |
-| `clocktower/state.py` | Grimoire, registration, deaths and victory; the Storyteller's choices and `POLICY` |
+| `clocktower/characters.py` | The scripts as data: characters, ability text, setups by table size, night order |
+| `clocktower/roles/` | One card per character: what it does and when (`tb.py`, `bmr.py`, `sv.py`) |
+| `clocktower/state.py` | Grimoire: who is who, drunk, poisoned or protected, registration, victory |
+| `clocktower/storyteller.py` | `POLICY`, the scripted Storyteller's weights, and the `Choice` it picks from |
+| `clocktower/referee.py` | The fixed model that rules on free text (Gossip, Artist, madness), and only on that |
 | `clocktower/game.py` | Setup, nights, beats, nominations, votes; one typography for all speech |
 | `clocktower/prompts.py`, `schema.py` | The player system prompt and the fixed output schema ([full prompt](docs/player-prompt.md)) |
 | `clocktower/llm.py` | Claude and OpenAI conversations, per-model settings (`MODELS`), prices, context trimming, ledger |
