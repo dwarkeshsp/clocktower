@@ -598,12 +598,19 @@ class Game:
             if not must or p.name in self.today.setdefault('judged', []):
                 continue
             speech = self.speech(p)
-            if await self.referee.broke_madness(p, *must, speech, self):
+            if await self.referee.broke_madness(p, *must, speech, self, earlier=self.speech_before(p) if must[1] else ()):
                 self.today['judged'].append(p.name)  # one decision a day: caught and spared is spared
                 if self.decide(yes_choice(f'madness:{p.name}', POLICY['mad_executed_evil' if p.evil else 'mad_executed']))['yes']:
                     self.execute(p.name, by='storyteller')
                     return True
         return False
+
+    SAID = {'say': 'speaker', 'nomination': 'nominator', 'defense': 'nominee', 'vote': 'voter'}  # who is talking, by kind of event
+
+    def speech_before(self, p):
+        """What p has said to the whole town on earlier days."""
+        return [e['data']['text'] for e in self.events if e['day'] < self.day and e['phase'] != 'night' and e['kind'] in self.SAID
+                and e['data'].get('text') and e['data'].get(self.SAID[e['kind']]) == p.name]
 
     def speech(self, p, all_days=False):
         """What the Storyteller has heard p say today (or all game): all of it in town, and now and then a whisper."""
@@ -618,8 +625,7 @@ class Game:
                     heard[e['seq']] = self.decide(yes_choice(f'overhear:{p.name}', POLICY['overhear']))['yes']
                 if heard[e['seq']]:
                     out.append(f'(whispered to {" and ".join(d["to"])}) {d["text"]}')
-            elif p.name in [d.get(k) for k in {'say': ['speaker'], 'nomination': ['nominator'], 'defense': ['nominee'],
-                                               'vote': ['voter']}.get(e['kind'], [])]:
+            elif e['kind'] in self.SAID and d.get(self.SAID[e['kind']]) == p.name:
                 out.append(d['text'])
         return out
 

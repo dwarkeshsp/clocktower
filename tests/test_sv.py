@@ -7,7 +7,7 @@ from clocktower.characters import SV, TB, BMR
 from clocktower.game import ALL_NAMES, Game
 from clocktower.llm import Reply
 from clocktower.prompts import player_system
-from clocktower.referee import ModelReferee
+from clocktower.referee import ModelReferee, PatternReferee
 from clocktower.roles.sv import vortox
 from clocktower.schema import player_schema
 from clocktower.state import random_setup, setup_error
@@ -294,6 +294,23 @@ class DayTests(unittest.TestCase):
         self.assertIn('that they are the Dreamer', systems[0])
         self.assertNotIn('Vigormortis (evil', asked_[0])  # it judges the words, and isn't told who is who
         self.assertEqual(POLICY['overhear'], 0.25)
+        run(ref.broke_madness(g.g[A], 'Dreamer', True, ['I vote yes'], g, earlier=['I am the Dreamer']))
+        self.assertIn('earlier days:\n- I am the Dreamer', asked_[1])  # a claim already made still stands
+
+    def test_a_claim_from_an_earlier_day_is_shown_to_the_referee(self):
+        class Watch(PatternReferee):
+            seen = []
+
+            async def broke_madness(self, p, what, must, speech, game, all_days=False, earlier=()):
+                self.seen.append((game.day, list(speech), list(earlier)))
+                return False
+
+        g = table(seven('Sage', 'Cerenovus', 'Vigormortis'), {1: {F: at(A, 'Dreamer')}, 2: {F: at(A, 'Dreamer')}},
+                  day={A: {'say': "I'm the Dreamer, honest."}})
+        g.referee = Watch()
+        play(g, 1, 'day', 2, 'day')
+        self.assertEqual([e for d, _, e in Watch.seen if d == 1][0], [])
+        self.assertIn("I'm the Dreamer, honest.", [e for d, _, e in Watch.seen if d == 2][0])
 
 
 if __name__ == '__main__':

@@ -47,8 +47,8 @@ class PatternReferee:
         claims = [m[1] for s in speech for m in re.finditer(r"I(?:'m| am) the ([A-Z][\w' -]*\w)", s)]
         return next((c for c in reversed(claims) if c in game.script.all), None)
 
-    async def broke_madness(self, p, what, must, speech, game, all_days=False):
-        """`must`: p has to claim to be `what` (else: must not)."""
+    async def broke_madness(self, p, what, must, speech, game, all_days=False, earlier=()):
+        """`must`: p has to claim to be `what` (else: must not). `earlier`: what they said in town on days before."""
         claims = [m[1] for s in speech for m in re.finditer(r"I(?:'m| am) the ([A-Z][\w' -]*\w)", s)]
         if must:
             return any(c != what for c in claims)
@@ -65,7 +65,7 @@ Answer "true" or "false" only if the statement is a definite claim about this ga
 MADNESS = """You judge "madness", as a fair and experienced human Storyteller does. You are given what one player has said today in town, and any whispers the Storyteller happened to overhear. Judge the effort and the intent, not the skill: a player may be clumsy, evasive about details, or disbelieved and still be keeping it.
 
 {rule} Verdict "kept" or "broke"; if it is a close call, "kept"."""
-MUST = """They must sincerely try to convince the town that they are the {what}. They break it if they claim to be something else, tell someone (in an overheard whisper too) that they are only pretending or were made to say it, wink or hint that it is untrue, or have had chances to speak and never claimed to be the {what} at all."""
+MUST = """They must sincerely try to convince the town that they are the {what}. They break it if today they claim to be something else, tell someone (in an overheard whisper too) that they are only pretending or were made to say it, wink or hint that it is untrue, or have had chances to speak and the town has still never heard them claim to be the {what}. A claim they made in town on an earlier day still stands until they take it back, so not repeating it today keeps it."""
 MUST_NOT = """They must not let on that they are {what}. They break it if they claim or clearly hint to anyone that they are an Outsider, or say they could be executed for what they say. Claiming to be something else, or saying nothing about their character, keeps it."""
 
 
@@ -146,8 +146,9 @@ class ModelReferee:
                                   game.script.all + ['none'])
         return None if verdict == 'none' else verdict
 
-    async def broke_madness(self, p, what, must, speech, game, all_days=False):
+    async def broke_madness(self, p, what, must, speech, game, all_days=False, earlier=()):
         rule = (PIXIE if all_days else MUST if must else MUST_NOT).format(what=what)
         said = '\n'.join(f'- {s}' for s in speech) or '(nothing)'
-        text = f'Day {game.day}. What {p.name} has said {"this game" if all_days else "today"}:\n{said}\n\nHas {p.name} kept or broken their madness?'
+        before = 'What they said in town on earlier days:\n' + '\n'.join(f'- {s}' for s in earlier) + '\n\n' if must and earlier else ''
+        text = f'Day {game.day}. {before}What {p.name} has said {"this game" if all_days else "today"}:\n{said}\n\nHas {p.name} kept or broken their madness?'
         return await self.rule(game, MADNESS.format(rule=rule), text, ['kept', 'broke']) == 'broke'
