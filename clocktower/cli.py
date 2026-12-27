@@ -32,6 +32,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import seating
 from .agents import ModelSeat, RandomSeat
 from .characters import SCRIPTS
 from .game import ALL_NAMES, Game
@@ -96,6 +97,12 @@ def seat_models(g, args, seed):
         rng.shuffle(seats)
         for i, name in enumerate(seats):
             out[name] = models[i % len(models)]
+    rule = getattr(args, 'seating', 'teams')
+    if rule != 'teams':  # one model a side, seated by a named rule (seating.py)
+        teams = {t: [p.name for p in g.players if p.evil == (t == 'evil')] for t in ('good', 'evil')}
+        one = {t: out[teams[t][0]] for t in teams}
+        assert all(out[x] == one[t] for t in teams for x in teams[t]), '--seating needs one model a side'
+        out = seating.seat(rule, teams['good'], teams['evil'], one['good'], one['evil'], seed)
     for override in getattr(args, 'seat_model', None) or []:
         who, _, rest = override.partition(':')
         if who in ('good', 'evil'):
@@ -165,7 +172,7 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
               'seat_models': getattr(args, 'seat_model', None) or [],
               'good_memory': spec(_model((args.good_model or args.model).split(',')[0], '')[0])['memory'],
               'evil_memory': spec(_model((args.evil_model or args.model).split(',')[0], '')[0])['memory'],
-              'storyteller': 'scripted',
+              'storyteller': 'scripted', 'seating': getattr(args, 'seating', 'teams'),
               'seed': seed,
               'private_beats': args.private_beats, 'public_beats': args.public_beats,
               'whispers': 'private', 'waves': args.waves, 'minion': minion,
@@ -273,7 +280,7 @@ def parse_only(spec):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] in ('allocate', 'mixed', 'memory-check'):  # commands with their own argument parsers
+    if argv and argv[0] in ('allocate', 'mixed', 'memory-check', 'seat-ratings'):  # commands with their own argument parsers
         from importlib import import_module
         return import_module(f'.{argv[0].replace("-", "_")}', __package__).main(argv[1:])
     ap = argparse.ArgumentParser(prog='clocktower', description='Blood on the Clocktower (Trouble Brewing) played by '
@@ -315,6 +322,7 @@ def main(argv=None):
     ra.add_argument('--lab-trends', action='store_true', help='also per-lab gains (docs/charts/lab-trends.json)')
     for name, text in (('allocate', 'where extra games go, by a fixed rule (see clocktower/allocate.py)'),
                        ('mixed', 'mixed-team analysis (clocktower/mixed.py)'),
+                       ('seat-ratings', 'one fit for any script and seating (clocktower/seat_ratings.py)'),
                        ('memory-check', 'does a model see its own earlier reasoning next turn? (for llm.MODELS)')):
         sub.add_parser(name, help=text)  # dispatched above, before parsing
     sub.add_parser('gemini-models', help='list the Gemini models your GEMINI_API_KEY can call')
@@ -356,6 +364,8 @@ def main(argv=None):
             p.add_argument('--seat-model', action='append', metavar='SPEC',
                            help='per-seat override, repeatable: good:MODEL[:N], evil:MODEL[:N] (N seats of that '
                                 'team, picked by seed) or CHARACTER:MODEL (e.g. Imp:gpt-6-astra); MODEL@effort ok')
+            p.add_argument('--seating', choices=seating.RULES, default='teams',
+                           help='teams: one model a side; decoy: some good players also run on the evil model; random (seating.py)')
             p.add_argument('--max-output', type=int, default=8000,
                            help='per-turn output ceiling, thinking included, identical for every model')
             p.add_argument('--budget', type=float, default=1000.0, help='cap on total spend in games/ledger.jsonl')
