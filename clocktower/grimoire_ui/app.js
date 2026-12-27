@@ -79,10 +79,10 @@ function renderLibrary() {
 // A step is an event the chosen eyes can see. Private reasoning is not a step: it travels with the move it led to.
 const S = { g: null, steps: [], pos: 0, view: 'all', tab: 'log', who: null, playing: false, timer: null, poll: null };
 const ACTOR = { say: 'speaker', whisper: 'from', vote: 'voter', nomination: 'nominator', defense: 'nominee', night_choice: 'player',
-  slayer: 'shooter', gossip: 'speaker', juggle: 'speaker', last_words: 'player' };
-const PUBLIC_TALK = new Set(['say', 'gossip', 'juggle', 'nomination', 'defense', 'vote', 'vote_result', 'slayer', 'last_words']);
-const big = (e) => ['execution', 'virgin', 'struck', 'becomes', 'turns', 'revived', 'game_over'].includes(e.k) || (e.k === 'dawn' && (e.d.deaths.length || e.d.risen)) ||
-  (e.k === 'slayer' && e.d.died) || (e.k === 'vote_result' && e.d.outcome === 'block');
+  slayer: 'shooter', gossip: 'speaker', juggle: 'speaker', last_words: 'player', damsel_guess: 'speaker', boom: 'player' };
+const PUBLIC_TALK = new Set(['say', 'gossip', 'juggle', 'nomination', 'defense', 'vote', 'vote_result', 'slayer', 'last_words', 'damsel_guess', 'boom', 'pointing']);
+const big = (e) => ['boom', 'pointing', 'execution', 'virgin', 'struck', 'becomes', 'turns', 'revived', 'game_over'].includes(e.k) || (e.k === 'dawn' && (e.d.deaths.length || e.d.risen)) ||
+  (e.k === 'slayer' && e.d.died) || (e.k === 'damsel_guess' && e.d.right) || (e.k === 'vote_result' && e.d.outcome === 'block');
 const isPlayer = () => S.view !== 'all' && S.view !== 'town';
 const sees = (e) => S.view === 'all' || !e.to || (Array.isArray(e.to) && e.to.includes(S.view));
 
@@ -105,7 +105,7 @@ function readSteps() {
 }
 
 // What a night choice leaves on the table until the next night: [words, is it a kindness?].
-const MARK = { Poisoner: ['poisoned'], Pukka: ['poisoned'], Witch: ['cursed'], Cerenovus: ['mad'], Monk: ['guarded', 1], Innkeeper: ['guarded', 1],
+const MARK = { Poisoner: ['poisoned'], Widow: ['poisoned'], Pukka: ['poisoned'], Witch: ['cursed'], Cerenovus: ['mad'], Monk: ['guarded', 1], Innkeeper: ['guarded', 1],
   "Devil's Advocate": ['spared', 1], Butler: ['master', 1], Exorcist: ['exorcised', 1] };
 
 function stateAt(pos) {
@@ -138,6 +138,9 @@ function stateAt(pos) {
       case 'vote_result': if (st.nom) st.nom.result = d; break;
       case 'execution': case 'no_execution': st.nom = null; st.links = []; st.section = 'Dusk'; break;
       case 'slayer': st.links = [{ a: d.shooter, b: d.target, fresh: now, cls: 'aim' }]; break;
+      case 'damsel_guess': st.links = [{ a: d.speaker, b: d.target, fresh: now, cls: 'aim' }]; break;
+      case 'boom': st.nom = null; st.links = []; st.section = 'Countdown'; break;
+      case 'pointing': st.links = Object.entries(d.fingers).map(([a, b]) => ({ a, b, fresh: now, cls: 'aim' })); break;
       case 'last_words': if (d.target) st.links = [{ a: d.player, b: d.target, fresh: now, cls: 'aim' }]; break;
       case 'becomes':
         st.chars[d.player] = d.character;
@@ -224,6 +227,8 @@ function drawSquare(st) {
 // ---- words: what each event says, once for the centre of the square and once for the chronicle
 const FAIL = { short: 'Not enough votes', tie: 'A tie: nobody is about to die', block: 'About to be executed' };
 const RULING = (d) => { const v = d.value || {}, x = Object.values(v).flat(); return typeof v.yes === 'boolean' ? (v.yes ? 'yes' : 'no') : x.map((y) => typeof y === 'object' ? JSON.stringify(y) : y).join(', '); };
+const FINGERS = (fingers) => Object.entries(Object.entries(fingers).reduce((by, [a, b]) => ({ ...by, [b]: [...(by[b] || []), a] }), {}))
+  .sort((a, b) => b[1].length - a[1].length).map(([target, from]) => `${plural(from.length, 'finger')} at ${target} (${list(from)})`).join('; ');
 function tell(e) {
   const d = e.d;
   switch (e.k) {
@@ -243,6 +248,9 @@ function tell(e) {
     case 'virgin': return { icon: 'Virgin', head: `${d.nominator} is executed`, say: `For nominating the Virgin${d.nominee ? ', ' + d.nominee : ''}.` };
     case 'struck': return { icon: 'Witch', head: `${d.player} drops dead`, say: 'Struck down as they made their nomination.' };
     case 'slayer': return { icon: 'Slayer', head: d.died ? `${d.shooter} slays ${d.target}` : `${d.shooter} shoots at ${d.target}`, say: d.died ? '' : 'Nothing happens.' };
+    case 'damsel_guess': return { icon: 'Damsel', head: `${d.speaker} guesses that ${d.target} is the Damsel`, say: d.right ? 'They are right.' : 'Nothing happens.' };
+    case 'boom': return { icon: 'Boomdandy', head: `${d.player} was the Boomdandy`, say: `${d.dead.length ? `The blast kills ${list(d.dead)}. ` : ''}${list(d.left)} ${d.left.length > 1 ? 'are' : 'is'} left, and everyone must point at one of them.` };
+    case 'pointing': return { icon: d.died ? '_skull' : '_tower', head: d.died ? `${d.died} dies` : 'A tie: nobody dies', say: FINGERS(d.fingers) };
     case 'last_words': return { icon: d.role, head: `${d.player} points at ${d.target || 'nobody'}`, say: `Dying, as the ${d.role}.` };
     case 'night_choice': return { icon: d.role, who: `${d.player}, ${d.role}`, say: `Chooses ${list(d.targets) || 'nobody'}${d.character ? ', ' + d.character : ''}.`, cls: 'note' };
     case 'info': case 'notice': return { who: `${list([].concat(e.to || 'Everyone'))} ${e.k === 'info' && !isPlayer() ? 'learns' : 'is told'}`.replace(`${S.view} is`, 'You are'), say: d.text.replace(/^(Night|Day) \d+(:| — )/, '').trim(), cls: 'note' };

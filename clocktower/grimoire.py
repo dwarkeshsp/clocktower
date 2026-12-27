@@ -33,7 +33,7 @@ LIVE_SECONDS = 900  # a game with no result is live if it wrote an event this re
 DRAWN = {'header', 'dawn', 'say', 'whisper', 'nominations_open', 'nomination', 'defense', 'vote', 'vote_result',
          'execution', 'no_execution', 'virgin', 'slayer', 'gossip', 'juggle', 'struck', 'last_words', 'night_choice',
          'info', 'notice', 'intro', 'death', 'becomes', 'turns', 'revived', 'st_note', 'st_choice', 'thinking',
-         'game_over'}
+         'damsel_guess', 'boom', 'pointing', 'game_over'}
 # Anything that looks like a credential must never reach a page that may be shared.
 SECRET = re.compile(r'sk-ant-[\w-]{8,}|sk-(?:proj-)?[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|AIza[\w-]{30,}|AKIA[0-9A-Z]{16}')
 
@@ -77,7 +77,7 @@ def find(roots):
             gid = str(f.parent.relative_to(root))
             gid = root.name if gid == '.' else gid
             if slug(gid) in games:  # the same id below two roots
-                gid = f'{root.name}/{gid}'
+                gid = f'{root.resolve().parent.name if root.name == "games" else root.name}/{gid}'
             games[slug(gid)] = (gid, f.parent)
     return games
 
