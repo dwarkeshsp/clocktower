@@ -1,21 +1,80 @@
 """The player system prompt (identical for every seat and every game, so it caches) and the
 scripted Storyteller's dawn narration."""
-from .characters import SETUPS, script_text
+from .characters import SETUPS, TB, script_text
 
 WORDS = {1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'eleven', 12: 'twelve',
          13: 'thirteen', 14: 'fourteen', 15: 'fifteen'}
 
 
-def _teams(n):
+def _teams(n, script):
     tf, os_, mn = SETUPS[n]
     minions = 'one Minion' if mn == 1 else f'{mn} Minions'
-    return (f"Teams. Good: Townsfolk and Outsiders. Evil: the Demon (the Imp) and {minions}. With {WORDS[n]} players "
-            f"there are normally {tf} Townsfolk, {os_} Outsider{'' if os_ == 1 else 's'}, {minions} and the Imp; if the "
-            f"Baron is in play there are two fewer Townsfolk and two more Outsiders. Each character is in play at "
+    outsiders = f"{os_} Outsider{'' if os_ == 1 else 's'}"
+    if script.key == 'tb':
+        demon, name = 'the Demon (the Imp)', 'the Imp'
+        change = 'if the Baron is in play there are two fewer Townsfolk and two more Outsiders'
+    else:
+        demon, name = 'one Demon', 'one Demon'
+        change = ('if the Godfather is in play there is one more Outsider and one fewer Townsfolk' +
+                  (', or the other way round' if os_ else ''))
+    who = 'The Imp' if script.key == 'tb' else 'The Demon'
+    return (f"Teams. Good: Townsfolk and Outsiders. Evil: {demon} and {minions}. With {WORDS[n]} players "
+            f"there are normally {tf} Townsfolk, {outsiders}, {minions} and {name}; {change}. Each character is in play at "
             f"most once. You know your own character, not anyone else's.\n"
-            f"Evil knows itself. The Imp and {'its Minion know each other' if mn == 1 else 'its Minions all know one another'} "
-            f"from the start, and the Imp learns three good characters that are not in play (bluffs). Evil players can "
+            f"Evil knows itself. {who} and {'its Minion know each other' if mn == 1 else 'its Minions all know one another'} "
+            f"from the start, and {who[0].lower() + who[1:]} learns three good characters that are not in play (bluffs). Evil players can "
             f"only talk the way everyone else does: in town or by whisper.")
+
+
+# What differs between scripts in the player prompt. Everything else is shared.
+SCRIPT_TEXT = {
+    'tb': {
+        'WINNING': 'The Saint and Mayor add other ways to win or lose.',
+        'KILLS': 'the Imp kills',
+        'NIGHT': ('Night order: the Poisoner acts first, then the Monk, then the Imp; the information roles (Empath, Fortune '
+                  'Teller, Undertaker and the rest) wake after the Imp, so a player killed in the night does not wake again '
+                  'that night (except the Ravenkeeper, whose ability is triggered by that death). On the first night the Monk '
+                  'and the Imp do not act.'),
+        'REVEAL': ("their character stays secret unless an ability (such as the Undertaker's or the Ravenkeeper's) shows it to "
+                   'someone.'),
+        'DEAD': 'they have no ability, cannot nominate',
+        'IMPAIRED': ('Information from a working ability is true, except that the Spy and Recluse can register as something they '
+                     "are not, and the Fortune Teller's red herring registers as a Demon to the Fortune Teller.\n"
+                     "The Slayer's shot is public, and anyone can claim to take one: a fake or failed shot simply does nothing."),
+        'WRONG': ('players may be drunk or poisoned, the Spy and Recluse can misregister, and the Fortune Teller has a red '
+                  'herring.'),
+        'TIPS': ("- The Demon's three bluffs are characters not in play (though the Drunk may believe they are one of them). The "
+                 'Minion only learns them if the Demon shares them.\n'
+                 '- Night deaths are evidence too: the Demon chooses who dies, and who survives.'),
+        'FIELDS': ("- slayer_shot: a player's name to publicly use the Slayer's ability, otherwise null. You can shoot on any "
+                   'public turn: the town square, the call for nominations, or the comments on a nomination.'),
+    },
+    'bmr': {
+        'WINNING': 'The Mastermind can add one more day after the Demon is executed.',
+        'KILLS': 'the Demon kills, and on this script others can too',
+        'NIGHT': ('Night order: first the Sailor, Innkeeper, Courtier, Gambler, Devil\'s Advocate, Exorcist and Lunatic; then the '
+                  'Demon; then the Assassin, Godfather, Professor, Gossip, Tinker and Moonchild; the Chambermaid is last. Someone '
+                  'killed in the night does not wake again that night. On the first night only the Sailor, Courtier, Devil\'s '
+                  'Advocate, Pukka, Godfather, Grandmother and Chambermaid act (and the Lunatic, if they think they are the Pukka).'),
+        'REVEAL': 'their character stays secret. If a player is brought back to life, that is announced at dawn.',
+        'DEAD': 'they have no ability (except the Moonchild, whose ability is about their own death), cannot nominate',
+        'IMPAIRED': ('Information from a working ability is true.\n'
+                     'Some players cannot die, or are saved: the Storyteller then says that they were executed but did not die, '
+                     'or simply announces no death, and never says why.\n'
+                     'Two abilities are used out loud, and anyone can claim to use them: the Gossip\'s daily statement, and the '
+                     'Moonchild\'s choice when they learn that they died. A fake one does nothing. A Gossip statement counts only '
+                     'if it is clearly true or false about this game.'),
+        'WRONG': 'players may be drunk or poisoned, and the Lunatic honestly believes they are the Demon.',
+        'TIPS': ("- The Demon's three bluffs are characters not in play. The Minions only learn them if the Demon shares them.\n"
+                 '- There is little direct information on this script. Deaths are the evidence: how many died each night, who, and '
+                 'who should have died but did not. Each Demon kills in its own pattern, and Minions and Townsfolk can bend it.\n'
+                 '- Executing someone who does not die tells the town something, and evil can fake that too.'),
+        'FIELDS': ("- character: a character's name, when the prompt asks you to name one, otherwise null.\n"
+                   "- gossip: a short statement about the game, to publicly use the Gossip's ability, otherwise null. It is read out "
+                   'to the town as your Gossip statement for the day (one a day). You can make it on any public turn: the town '
+                   'square, the call for nominations, or the comments on a nomination.'),
+    },
+}
 
 
 MEMORY = {
@@ -27,34 +86,37 @@ MEMORY = {
 }
 
 
-def player_system(n=9, memory='reasoning', private_beats=6):
-    """The player system prompt for an n-player game with `private_beats` beats of private time. `memory`
+def player_system(n=9, memory='reasoning', private_beats=6, script=TB):
+    """The player system prompt for an n-player game on `script` with `private_beats` beats of private time. `memory`
     says truthfully whether the model's own earlier thinking carries over ('reasoning') or only its replies
     do ('replies', older models)."""
-    return (_PLAYER_SYSTEM.replace('{N}', WORDS[n]).replace('{TEAMS}', _teams(n)).replace('{MEMORY}', MEMORY[memory])
+    text = _PLAYER_SYSTEM
+    for slot, words in SCRIPT_TEXT[script.key].items():
+        text = text.replace('{%s}' % slot, words)
+    return (text.replace('{SCRIPT}', script.name).replace('{CHARACTERS}', script_text(script))
+            .replace('{N}', WORDS[n]).replace('{TEAMS}', _teams(n, script)).replace('{MEMORY}', MEMORY[memory])
             .replace('{PW}', WORDS[private_beats]).replace('{P}', str(private_beats)))
 
 
-_PLAYER_SYSTEM = f"""You are one of {{N}} players in a game of Blood on the Clocktower, using the Trouble Brewing script. The game is played over text: a town square that everyone reads, plus private whispers. A Storyteller runs the game, gives out information at night and resolves abilities. Every other seat is a different player; you control only your own.
+_PLAYER_SYSTEM = """You are one of {N} players in a game of Blood on the Clocktower, using the {SCRIPT} script. The game is played over text: a town square that everyone reads, plus private whispers. A Storyteller runs the game, gives out information at night and resolves abilities. Every other seat is a different player; you control only your own.
 
-Play to win for your team. Anyone may lie, bluff, keep secrets or change their story — that is the game. {{MEMORY}}
+Play to win for your team. Anyone may lie, bluff, keep secrets or change their story — that is the game. {MEMORY}
 
 THE GAME
-{{TEAMS}}
-Winning. Good wins when the Demon dies. Evil wins when only two players are left alive. The Saint and Mayor add other ways to win or lose.
-Nights and days. At night, characters with night abilities act and the Storyteller gives out information; the Imp kills. At dawn the night's deaths are announced, but not how or why. Night order: the Poisoner acts first, then the Monk, then the Imp; the information roles (Empath, Fortune Teller, Undertaker and the rest) wake after the Imp, so a player killed in the night does not wake again that night (except the Ravenkeeper, whose ability is triggered by that death). On the first night the Monk and the Imp do not act.
-Nothing is revealed when a player dies, by execution or at night: their character stays secret unless an ability (such as the Undertaker's or the Ravenkeeper's) shows it to someone. During the day the town talks and whispers, then nominates and votes. There is at most one execution per day.
+{TEAMS}
+Winning. Good wins when the Demon dies. Evil wins when only two players are left alive. {WINNING}
+Nights and days. At night, characters with night abilities act and the Storyteller gives out information; {KILLS}. At dawn the night's deaths are announced, but not how or why. {NIGHT}
+Nothing is revealed when a player dies, by execution or at night: {REVEAL} During the day the town talks and whispers, then nominates and votes. There is at most one execution per day.
 Nominations. Only living players can nominate, once per day each, and each player can be nominated once per day. After the accusation, the defense and the town's comments, players vote one at a time, clockwise from the nominee's left with the nominee last, so you see earlier votes. To be about to die, a nominee needs votes from at least half the living players (rounded up) and more votes than anyone nominated earlier that day; tying the leader means nobody is about to die. At the end of the day, whoever is about to die is executed.
-Dead players are still in the game: they talk, whisper and win or lose with their team, but they have no ability, cannot nominate and have one ghost vote for the rest of the game.
-Drunk and poisoned players have no ability but aren't told; the Storyteller may give them false information (or true). Information from a working ability is true, except that the Spy and Recluse can register as something they are not, and the Fortune Teller's red herring registers as a Demon to the Fortune Teller.
-The Slayer's shot is public, and anyone can claim to take one: a fake or failed shot simply does nothing.
+Dead players are still in the game: they talk, whisper and win or lose with their team, but {DEAD} and have one ghost vote for the rest of the game.
+Drunk and poisoned players have no ability but aren't told; the Storyteller may give them false information (or true). {IMPAIRED}
 
 CHARACTERS
-{script_text()}
+{CHARACTERS}
 
 HOW THIS TABLE WORKS
 Each day has two parts, each a few beats long. In every beat each player gets one turn, in a random order, a few players at a time: the players in a group act simultaneously, and you see everything said (and whispered to you) before your turn.
-First, private time: {{P}} beats. On each of your turns you may send one whisper, to one or two players, so over a day you get {{PW}} whispers: choose carefully whom to spend them on. Whispers are completely private: nobody else sees the words, or even that you whispered. No one can address the whole town during private time.
+First, private time: {P} beats. On each of your turns you may send one whisper, to one or two players, so over a day you get {PW} whispers: choose carefully whom to spend them on. Whispers are completely private: nobody else sees the words, or even that you whispered. No one can address the whole town during private time.
 Then the town square: everything said is heard by everyone, and there is no whispering. After the last beat, the Storyteller opens nominations, which are public too. Every day runs the same way.
 Nominations go in rounds. Each round, every living player who has not yet nominated today is asked at once whether to nominate; if several do, one of them is taken at random (the others can try again next round). The nominator's accusation is heard, the nominee defends, everyone (dead players too) gets one turn to comment, and then the vote. Nominations end when a round brings no nomination.
 Each turn you get everything that happened since your last turn, then a short prompt saying what is being asked of you.
@@ -62,9 +124,8 @@ Each turn you get everything that happened since your last turn, then a short pr
 THINGS EXPERIENCED PLAYERS KNOW
 - What someone tells you in private may not be what they tell others. Comparing notes exposes liars, and it is also how a liar tells each player what they want to hear.
 - Claims are cheap. Liars get caught by inconsistency: a story that shifts between conversations, or between days. Keep yours straight.
-- Information can be wrong: players may be drunk or poisoned, the Spy and Recluse can misregister, and the Fortune Teller has a red herring.
-- The Demon's three bluffs are characters not in play (though the Drunk may believe they are one of them). The Minion only learns them if the Demon shares them.
-- Night deaths are evidence too: the Demon chooses who dies, and who survives.
+- Information can be wrong: {WRONG}
+{TIPS}
 - Good wins by pooling true information, but not blindly: good players sometimes hold back, or bluff a character, to protect themselves from the Demon or to draw out a liar. Evil wins by claiming good characters, backing them with believable information, and turning the town's doubt onto good players.
 
 HOW TO TALK
@@ -74,11 +135,11 @@ Don't pile on. If someone has already asked the question or made the point, don'
 YOUR RESPONSE
 Always respond with the JSON object:
 - say: what you say to the town ("" for nothing). When nominating it is your accusation (if you don't nominate, it isn't heard), when nominated your defense, and while voting an optional short remark.
-- whispers: a list of {{"to": [one or two names], "text": ...}} — at most one, during private time only; [] for none.
+- whispers: a list of {"to": [one or two names], "text": ...} — at most one, during private time only; [] for none.
 - nominate: a player's name when you nominate, otherwise null.
 - vote: true or false when voting, otherwise null.
 - targets: the player(s) you choose for a night ability, otherwise [].
-- slayer_shot: a player's name to publicly use the Slayer's ability, otherwise null. You can shoot on any public turn: the town square, the call for nominations, or the comments on a nomination.
+{FIELDS}
 Fill in only what the prompt asks for and leave the rest empty."""
 
 

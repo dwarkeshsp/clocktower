@@ -15,7 +15,7 @@ from .llm import Reply
 
 @dataclass
 class Request:
-    kind: str                   # night | ravenkeeper | beat | nominate | defense | comment | vote
+    kind: str                   # night | ravenkeeper | last_words | beat | nominate | defense | comment | vote
     prompt: str
     day: int
     beat: int | None = None
@@ -44,17 +44,22 @@ LINES = ['I have info, will share soon.', 'Who wants to claim first?', 'I trust 
 
 
 class RandomSeat:
-    """Plays legal random moves. For tests only."""
+    """Plays legal random moves. For tests only. `gossip` is how often it makes a Gossip statement on a public
+    turn (about someone's team or character)."""
 
-    def __init__(self, name, rng: random.Random, names):
-        self.name, self.rng, self.names = name, rng, names
+    def __init__(self, name, rng: random.Random, names, gossip=0, characters=()):
+        self.name, self.rng, self.names, self.gossip, self.characters = name, rng, names, gossip, characters
 
     async def act(self, text, request: Request) -> Reply:
         r, others = self.rng, [n for n in self.names if n != self.name]
         a = {'say': '', 'whispers': [], 'nominate': None, 'vote': None, 'targets': [],
-             'slayer_shot': None}
+             'slayer_shot': None, 'character': None, 'gossip': None}
         if request.kind in ('night', 'ravenkeeper'):
-            a['targets'] = r.sample(request.options, min(request.n_targets, len(request.options)))
+            if not (request.optional and r.random() < 0.6):
+                a['targets'] = r.sample(request.options, min(request.n_targets, len(request.options)))
+                a['character'] = r.choice(request.characters) if request.characters else None
+        elif request.kind == 'last_words':
+            if r.random() < 0.5: a['targets'] = [r.choice(request.options)]
         elif request.kind == 'beat':
             if r.random() < 0.5: a['say'] = r.choice(LINES)
             if r.random() < 0.3: a['whispers'] = [{'to': [r.choice(others)], 'text': 'psst, what are you?'}]
@@ -69,6 +74,8 @@ class RandomSeat:
             a['say'] = 'I am good, I promise.'
         elif request.kind == 'vote':
             a['vote'] = r.random() < 0.5
+        if self.gossip and request.mode == 'public' and r.random() < self.gossip:
+            a['gossip'] = f"{r.choice(others)} is {r.choice(['evil', 'good', *self.characters])}"
         return Reply(a)
 
 

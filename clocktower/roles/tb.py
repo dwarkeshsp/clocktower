@@ -357,7 +357,7 @@ class Monk(Role):
             game.g.add_effect('safe', targets[0], p, game.g.tick + 1)
 
     def saves(self, game, p, victim, cause, spend):
-        return cause == 'demon' and game.g.safe(victim)
+        return cause == 'demon' and game.g.protected_by(victim, p)
 
 
 class Ravenkeeper(Info):
@@ -392,7 +392,7 @@ class Slayer(Role):
     """Anyone may publicly claim a shot; only the real Slayer's first one can do anything."""
     name = 'Slayer'
 
-    def claim(self, game, speaker, act):
+    async def claim(self, game, speaker, act):
         g, target = game.g, act.get('slayer_shot')
         if target not in game.names or target == speaker.name:
             return
@@ -503,7 +503,7 @@ class Imp(Role):
         g, target = game.g, game.g[targets[0]]
         if not g.works(p, 'Imp'):
             return
-        if target is not p or g.safe(p):  # a Monk-protected Imp cannot die, so no starpass
+        if target is not p or game.saved(p, 'demon'):  # a Monk-protected Imp cannot die, so no starpass
             if target is not p:
                 game.attack(p, target)
             return

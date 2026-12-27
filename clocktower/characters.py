@@ -50,7 +50,8 @@ class Script:
     """`first` and `other` are the night's rounds of questions: the players in a round are asked at once and
     resolved in the order listed, and a later round is only asked of players it still applies to (someone
     killed earlier tonight is not woken). `first_info` and `other_info` are the order in which abilities
-    that only learn something are told it, after all the choices. `setup` is the order of setup decisions."""
+    that only learn something are told it, after all the choices. A round that is a single name is a step the
+    Storyteller takes for that character without waking anyone. `setup` is the order of setup decisions."""
     key: str
     name: str
     townsfolk: list
@@ -63,6 +64,7 @@ class Script:
     other_info: list
     setup: list
     outsider_change: dict = field(default_factory=dict)  # character -> possible changes to the Outsider count
+    fields: tuple = ()          # extra parts of a player's output the script needs (schema.py)
 
     @property
     def good(self):
@@ -91,8 +93,61 @@ TB = Script('tb', 'Trouble Brewing', TOWNSFOLK, OUTSIDERS, MINIONS, DEMONS,
             first=[('Poisoner', 'Fortune Teller', 'Butler')],
             other=[('Poisoner', 'Monk', 'Imp'), ('Fortune Teller', 'Butler')],
             first_info=FIRST_NIGHT, other_info=OTHER_NIGHTS,
-            setup=['Drunk', 'Fortune Teller', 'bluffs'], outsider_change={'Baron': (2,)})
-SCRIPTS = {'tb': TB}
+            setup=['Drunk', 'Fortune Teller', 'bluffs'], outsider_change={'Baron': (2,)},
+            fields=('slayer_shot',))
+
+BMR = Script('bmr', 'Bad Moon Rising',
+             ['Grandmother', 'Sailor', 'Chambermaid', 'Exorcist', 'Innkeeper', 'Gambler', 'Gossip', 'Courtier',
+              'Professor', 'Minstrel', 'Tea Lady', 'Pacifist', 'Fool'],
+             ['Tinker', 'Moonchild', 'Goon', 'Lunatic'],
+             ['Godfather', "Devil's Advocate", 'Assassin', 'Mastermind'],
+             ['Zombuul', 'Pukka', 'Shabaloth', 'Po'],
+             first=[('Sailor', 'Courtier', "Devil's Advocate", 'Lunatic'), ('Pukka',), ('Chambermaid',)],
+             other=[('Sailor', 'Innkeeper', 'Courtier', 'Gambler', "Devil's Advocate", 'Exorcist', 'Lunatic'),
+                    ('Zombuul', 'Pukka', 'Shabaloth', 'Po'), ('Assassin', 'Godfather', 'Professor'),
+                    'Gossip', 'Tinker', 'Moonchild', ('Chambermaid',)],
+             first_info=['Godfather', 'Grandmother', 'Chambermaid'], other_info=['Chambermaid'],
+             setup=['bluffs', 'Lunatic'], outsider_change={'Godfather': (-1, 1)},
+             fields=('character', 'gossip'))
+ABILITY.update({
+    'Grandmother': 'You start knowing a good player & their character. If the Demon kills them, you die too.',
+    'Sailor': "Each night, choose an alive player: either you or they are drunk until dusk. You can't die.",
+    'Chambermaid': 'Each night, choose 2 alive players (not yourself): you learn how many woke tonight due to '
+                   'their ability.',
+    'Exorcist': "Each night*, choose a player (different to last night): the Demon, if chosen, learns who you "
+                "are then doesn't wake tonight.",
+    'Innkeeper': "Each night*, choose 2 players: they can't die tonight, but 1 is drunk until dusk.",
+    'Gambler': 'Each night*, choose a player & guess their character: if you guess wrong, you die.',
+    'Gossip': 'Each day, you may make a public statement. Tonight, if it was true, a player dies.',
+    'Courtier': 'Once per game, at night, choose a character: they are drunk for 3 nights & 3 days.',
+    'Professor': 'Once per game, at night*, choose a dead player: if they are a Townsfolk, they are resurrected.',
+    'Minstrel': 'When a Minion dies by execution, all other players are drunk until dusk tomorrow.',
+    'Tea Lady': "If both your alive neighbours are good, they can't die.",
+    'Pacifist': 'Executed good players might not die.',
+    'Fool': "The 1st time you die, you don't.",
+    'Tinker': 'You might die at any time.',
+    'Moonchild': 'When you learn that you died, publicly choose 1 alive player. Tonight, if it was a good '
+                 'player, they die.',
+    'Goon': 'Each night, the 1st player to choose you with their ability is drunk until dusk. You become their '
+            'alignment.',
+    'Lunatic': 'You think you are a Demon, but you are not. The Demon knows who you are & who you choose at night.',
+    'Godfather': 'You start knowing which Outsiders are in play. If 1 died today, choose a player tonight: they '
+                 'die. [-1 or +1 Outsider]',
+    "Devil's Advocate": "Each night, choose a living player (different to last night): if executed tomorrow, "
+                        "they don't die.",
+    'Assassin': 'Once per game, at night*, choose a player: they die, even if for some reason they could not.',
+    'Mastermind': 'If the Demon dies by execution (ending the game), play for 1 more day. If a player is then '
+                  'executed, their team loses.',
+    'Zombuul': 'Each night*, if no-one died today, choose a player: they die. The 1st time you die, you live '
+               'but register as dead.',
+    'Pukka': 'Each night, choose a player: they are poisoned. The previously poisoned player dies then becomes '
+             'healthy.',
+    'Shabaloth': 'Each night*, choose 2 players: they die. A dead player you chose last night might be '
+                 'regurgitated (brought back to life).',
+    'Po': 'Each night*, you may choose a player: they die. If your last choice was no-one, choose 3 players '
+          'tonight.',
+})
+SCRIPTS = {'tb': TB, 'bmr': BMR}
 
 
 def kind(character):

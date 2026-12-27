@@ -39,6 +39,8 @@ def render(ev, viewer, dead=()):
         deaths = d['deaths']
         s = d.get('narration') or ''
         tail = (f"Died in the night: {', '.join(deaths)}." if deaths else 'Nobody died in the night.')
+        if d.get('risen'):
+            tail += f" {', '.join(d['risen'])} {'is' if len(d['risen']) == 1 else 'are'} alive again!"
         return (s + ' ' if s else '') + tail
     if k == 'say':
         return f"{nm(d['speaker'])}: {d['text']}"
@@ -53,6 +55,10 @@ def render(ev, viewer, dead=()):
     if k == 'slayer':
         head = f"{nm(d['shooter'])} claims the Slayer's power and shoots at {d['target']}."
         return head + (f" {d['target']} dies!" if d['died'] else ' Nothing happens.')
+    if k == 'gossip':
+        return f"{nm(d['speaker'])} makes a Gossip statement: \"{d['text']}\""
+    if k == 'last_words':
+        return f"{nm(d['player'])} claims the Moonchild's power and chooses {d['target']}."
     if k == 'nominations_open':
         return 'The Storyteller opens nominations.'
     if k == 'nomination':
@@ -71,6 +77,8 @@ def render(ev, viewer, dead=()):
                     'tie': ' That ties the leader, so nobody is about to be executed.',
                     'short': ''}[d['outcome']]
     if k == 'execution':
+        if d.get('survived'):
+            return f"{d['player']} is executed, but does not die."
         return f"{d['player']} is executed." + ('' if d['died'] else ' (They were already dead.)')
     if k == 'no_execution':
         return 'Nobody is executed today.'
@@ -91,6 +99,12 @@ def render(ev, viewer, dead=()):
         return f"[{d['player']} dies: {d.get('cause', '')}]"
     if k == 'becomes':
         return f"[{d['player']} is now the {d['character']}]"
+    if k == 'turns':
+        return f"[{d['player']} is now {d['team']} ({d['cause']})]"
+    if k == 'revived':
+        return f"[{d['player']} is alive again ({d['cause']})]"
+    if k == 'st_note':
+        return f"[storyteller] {d['text']}"
     if k == 'thinking':
         return '\n'.join('    > ' + line for line in f"💭 {d['player']}: {d['text']}".split('\n'))
     return f"[{k}] {d}"

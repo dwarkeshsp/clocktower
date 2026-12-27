@@ -27,6 +27,7 @@ class Halted(RuntimeError):
     """An operator asked this one game to stop (a STOP file in its folder); it resumes from its checkpoint."""
 from . import probe
 from .prompts import dawn_narration
+from .referee import PatternReferee
 from .render import render
 from .roles import BLUFFS
 from .state import ROLES, Grimoire, random_setup, setup_error
@@ -65,7 +66,8 @@ def fmt(value):
 
 class Game:
     def __init__(self, seats, storyteller=None, *, names=NAMES, seed=None, private_beats=6, public_beats=3, max_days=10,
-                 waves=3, characters=None, minion=None, out=None, seat_factory=None, probes=True, script='tb', demon=None):
+                 waves=3, characters=None, minion=None, out=None, seat_factory=None, probes=True, script='tb', demon=None,
+                 referee=None):
         """`seats` maps names to seats; alternatively `seat_factory(name, team)` creates them once the
         characters are dealt (so, for example, the evil team can use a different model). `probes` asks
         seats that support it for their beliefs at dawn of day 1 and before each day's nominations,
@@ -73,12 +75,13 @@ class Game:
         `private_beats` of private time and `public_beats` of town square. `minion` forces the Minion
         character of a random setup (batches rotate it so every Minion is covered), `demon` its Demon.
         `script` is a key of characters.SCRIPTS. The Storyteller defaults to the scripted one
-        (storyteller.POLICY)."""
+        (storyteller.POLICY). `referee` judges free text where a rule turns on it (referee.py)."""
         self.seats, self.names, self.seat_factory = seats, list(names), seat_factory
         self.meta = {}
         self.seed = seed if seed is not None else random.randrange(2 ** 32)
         self.rng = random.Random(self.seed)
         self.st = storyteller or ScriptedStoryteller(random.Random(self.seed ^ 0x5eed))
+        self.referee = referee or PatternReferee()
         self.private_beats, self.public_beats, self.minion = private_beats, public_beats, minion
         self.max_days, self.waves, self.forced = max_days, waves, characters
         self.script, self.demon = SCRIPTS[script], demon
@@ -93,6 +96,9 @@ class Game:
         self.starting = None
         self.chosen = {}            # player -> who they chose tonight
         self.killed = []            # who has died tonight, in order
+        self.died_today = []        # who has died (or seemed to) since dawn
+        self.woke = set()           # who woke tonight because of their own ability
+        self.sober = True           # the player acting now had a working ability when they chose
         self.changes = []           # every change of character or team, for the record
         self.probes, self.probe_tasks, self.probe_log = probes, [], []
 
@@ -129,7 +135,7 @@ class Game:
             if not hasattr(seat, 'probe'):
                 continue
             pending = '\n'.join(self.buf[p.name]).strip()
-            text = (pending + '\n\n' if pending else '') + '>>> ' + probe.prompt(p.evil)
+            text = (pending + '\n\n' if pending else '') + '>>> ' + probe.prompt(p.thinks_evil)
             meta = {'day': self.day, 'point': point}
             record = {**meta, 'player': p.name, 'character': p.character, 'shown': p.shown,
                       'team': 'evil' if p.evil else 'good', 'alive': p.alive,
@@ -204,7 +210,8 @@ class Game:
         if self.seat_factory:
             self.seats = {p.name: self.seat_factory(p.name, 'evil' if p.evil else 'good') for p in g.players}
         self.emit('setup', {'seats': [{'name': p.name, 'character': p.character, 'shown': p.shown} for p in g.players],
-                            'red_herring': g.red_herring, 'bluffs': g.bluffs}, 'audit')
+                            'red_herring': g.red_herring, 'bluffs': g.bluffs,
+                            **({'script': script.key} if script.key != 'tb' else {})}, 'audit')
 
         minions = [q.name for q in g.players if q.character in script.minions]
         for p in g.players:
@@ -247,11 +254,16 @@ class Game:
         request = Request(kind, prompt, self.day, n_targets=n, options=options or self.names)
         return self.targets(p.name, await self.ask(p.name, request), request)
 
-    def learn(self, p, choice, target=None):
-        """The Storyteller decides `choice` and p is told the result, as their (apparent) character's information."""
-        text = ROLES[p.shown].tell(self.decide(choice), target)
+    clip = staticmethod(clip)
+
+    def learn(self, p, choice, target=None, value=False):
+        """The Storyteller decides `choice` and p is told the result, as their (apparent) character's information.
+        Returns the words, or with `value` what was decided."""
+        self.woke.add(p.name)
+        decided = self.decide(choice)
+        text = ROLES[p.shown].tell(decided, target)
         self.emit('info', {'text': f'Night {self.day} — {p.shown}: {text}'}, [p.name])
-        return text
+        return decided if value else text
 
     def note(self, text):
         self.emit('st_note', {'text': text}, 'audit')
@@ -264,6 +276,18 @@ class Game:
         self.emit('becomes', {'player': p.name, 'character': character}, 'audit')
         self.changed(p, cause)
 
+    def turn(self, p, team, cause):
+        """p changes team but not character."""
+        p.team = team
+        self.emit('turns', {'player': p.name, 'team': team, 'cause': cause}, 'audit')
+        self.changed(p, cause)
+
+    def revive(self, p, cause):
+        p.alive = True
+        self.g.remove_effects(p)
+        p.memory = {'revived': self.day}  # they have their ability again, once-per-game ones too
+        self.emit('revived', {'player': p.name, 'cause': cause}, 'audit')
+
     def changed(self, p, cause):
         self.changes.append({'day': self.day, 'phase': self.phase, 'player': p.name, 'character': p.character,
                              'team': 'evil' if p.evil else 'good', 'cause': cause})
@@ -271,10 +295,22 @@ class Game:
     # ---- death: the only way anyone dies --------------------------------------------------------
     def saved(self, victim, cause, spend=False):
         """The character whose ability stops this death, or None. `spend` uses up what can only be used once."""
-        for q in self.g.players:
+        if cause == 'assassin':
+            return None
+        for q in sorted(self.g.players, key=lambda q: ROLES[q.character].save_order):
             if ROLES[q.character].saves(self, q, victim, cause, spend):
+                if spend and self.script.key != 'tb':  # (Trouble Brewing's logs stay as v17 wrote them)
+                    self.note(f'{victim.name} does not die ({cause}): {q.character}.')
                 return q.character
         return None
+
+    def strike(self, victim, cause):
+        """An ability other than a Demon's attack would kill `victim`. Returns whether it did."""
+        return victim.alive and not self.saved(victim, cause, spend=True) and self.kill(victim, cause)
+
+    def would_end(self, victim):
+        """The game would end if `victim` died now, so the Storyteller should not be the one to choose it."""
+        return self.g.is_demon(victim) or self.g.alive_count() <= 3
 
     def attack(self, demon, target):
         """A Demon attacks a player, who dies unless something prevents it. Returns whether they did."""
@@ -285,6 +321,8 @@ class Game:
     def kill(self, p, cause):
         """p dies (every protection has been considered). Returns True if the town will see them dead."""
         g = self.g
+        if self.phase != 'night':
+            self.died_today.append(p.name)
         if ROLES[p.character].survives(self, p, cause):
             return True
         before, seen = g.alive_count(), p.seems_alive
@@ -299,8 +337,8 @@ class Game:
     # ---- night -------------------------------------------------------------------------------
     def request(self, p, n):
         """The question p is woken with tonight, or None."""
-        ask = ROLES[p.shown].question(self, p, n)
-        if ask is None:
+        ask = ROLES[p.shown].question(self, p, n) if p.memory.get('exorcised') != n else None
+        if ask is None or not (ask.n or ask.characters):
             return None
         names = [' Put your choice in `targets`.'] if ask.n else []
         return Request('night', f'Night {n} — {p.shown}: {ask.text}{"".join(names)}', n, n_targets=ask.n,
@@ -313,9 +351,13 @@ class Game:
         g = self.g
         requests = {}
         for p in g.living():
-            req = self.request(p, n) if p.shown in roles else None
+            if self.slot(p) not in roles:
+                continue
+            await ROLES[p.shown].before(self, p, n)
+            req = self.request(p, n)
             if req:
                 requests[p.name] = req
+                self.woke.add(p.name)
         acts = await self.ask_many(requests)
         named = {}
         for name, req in requests.items():
@@ -324,9 +366,10 @@ class Game:
             self.emit('night_choice', {'player': name, 'role': g[name].shown,
                                        'targets': self.chosen[name] + ([named[name]] if named[name] else [])}, 'audit')
         for role in roles:
-            for p in [q for q in g.players if q.shown == role and q.name in requests]:
+            for p in [q for q in g.players if self.slot(q) == role and q.name in requests]:
                 if not p.alive:  # killed earlier in this round, before their turn: they never woke
                     del self.chosen[p.name]
+                    self.woke.discard(p.name)
                     continue
                 await self.act(p, role, self.chosen[p.name], named[p.name], n)
 
@@ -338,9 +381,16 @@ class Game:
                       [name])
         return character
 
+    @staticmethod
+    def slot(p):
+        """The character whose place in the night order this player wakes in."""
+        return p.character if ROLES[p.character].own_slot else p.shown
+
     async def act(self, p, role, targets, character, n):
-        for t in targets:
-            ROLES[self.g[t].character].chosen(self, self.g[t], p)
+        self.sober = self.g.works(p, role)
+        if p.character == role:  # (drunk or not: the Goon turns either way)
+            for t in targets:
+                ROLES[self.g[t].character].chosen(self, self.g[t], p)
         await ROLES[role].act(self, p, targets, character, n)
 
     async def night(self, n):
@@ -348,15 +398,22 @@ class Game:
         self.day, self.phase = n, 'night'
         g.tick = 2 * n - 1
         g.effects = [e for e in g.effects if e.end is None or g.tick < e.end]
-        self.chosen, self.killed = {}, []
+        self.chosen, self.killed, self.woke = {}, [], set()
         self.emit('header', {'text': f'Night {n}'})
         seemed = {p.name: p.seems_alive for p in g.players}
         for p in g.players:
             ROLES[p.shown].nightfall(self, p)
         for roles in script.first if first else script.other:
-            await self.wake(roles, n)
+            if isinstance(roles, str):  # the Storyteller's own step for this character
+                for p in [q for q in g.players if q.character == roles]:
+                    await ROLES[roles].stir(self, p, n)
+            else:
+                await self.wake(roles, n)
         for p in list(self.killed):
             await ROLES[p.shown].after_night(self, p, n)
+        for p in g.players:  # someone brought back to life tonight learns what they would on a first night
+            if p.alive and p.memory.get('revived') == n and p.shown in script.first_info and p.shown not in script.other_info:
+                ROLES[p.shown].inform(self, p, n)
         for role in script.first_info if first else script.other_info:
             for p in g.players:
                 if p.alive and p.shown == role:
@@ -366,11 +423,32 @@ class Game:
         risen = [p.name for p in g.players if not seemed[p.name] and p.seems_alive]
         self.phase = 'day'
         g.tick = 2 * n
+        self.died_today = []
         self.emit('header', {'text': f'Day {n}'})
         self.emit('dawn', {'day': n, 'deaths': deaths, **({'risen': risen} if risen else {}),
                            'narration': dawn_narration(self.rng, deaths)})
         if first:
             self.probe('dawn')
+        if deaths and not g.check_victory():
+            await self.last_words(deaths)
+
+    async def last_words(self, names):
+        """Players the town has just learned are dead may publicly claim a power that acts on death. It does
+        something only for someone who really has it, so anyone can bluff it."""
+        g = self.g
+        prompts = [ROLES[c].last_words for c in self.script.all if ROLES[c].last_words]
+        options = [p.name for p in g.seeming_alive()]
+        names = [x for x in names if not g[x].seems_alive]
+        if not prompts or not names or not options:
+            return
+        requests = {x: Request('last_words', 'The town has just learned of your death. ' + ' '.join(prompts), self.day,
+                               n_targets=1, options=options, alive=False, optional=True) for x in names}
+        acts = await self.ask_many(requests)
+        for x in names:
+            chosen = self.targets(x, acts[x], requests[x])
+            if chosen and not g.winner:
+                self.emit('last_words', {'player': x, 'target': chosen[0]})
+                ROLES[g[x].character].on_last_words(self, g[x], g[chosen[0]])
 
     # ---- day ---------------------------------------------------------------------------------
     def whispers(self, name, action):
@@ -424,7 +502,7 @@ class Game:
                 say = clip(acts[name].get('say'), words)
                 if say:
                     self.emit('say', {'speaker': name, 'text': say})
-            self.claims(wave, acts)
+            await self.claims(wave, acts)
             if g.winner:
                 return
 
@@ -447,28 +525,30 @@ class Game:
         await self.turns(n, order, 'beat', f'Day {n}, {"private time" if private else "town square"} {k} of {total}',
                          tail, WORDS['beat'], beat=k, private=private, note=note)
 
-    def claims(self, names, acts):
+    async def claims(self, names, acts):
         """Abilities claimed out loud on these public turns, in order. Anyone may claim one."""
         for name in names:
             for role in self.script.all:
                 if not self.g.winner:
-                    ROLES[role].claim(self, self.g[name], acts[name])
+                    await ROLES[role].claim(self, self.g[name], acts[name])
 
     def execute(self, name):
         g, p = self.g, self.g[name]
         self.executed_today = True
         saved = self.saved(p, 'execution', spend=True) if p.alive else None
-        died = p.alive and not saved
-        self.emit('execution', {'player': name, 'died': died, **({'survived': True} if saved else {})})
-        if saved:
-            self.note(f'{name} does not die: {saved}.')
-        if died:
+        dies = p.alive and not saved
+        self.emit('execution', {'player': name, 'died': dies and p.seems_alive,
+                                **({'survived': True} if saved and p.seems_alive else {})})
+        if dies:
             g.alive_at_execution = g.alive_count()
             ending = ROLES[p.character].on_execution(self, p)
             self.kill(p, 'execution')
             g.executed_death = name
             if ending:
                 g.winner, g.reason = ending
+        for q in g.players:
+            if not g.winner:
+                ROLES[q.character].after_execution(self, q, p)
         g.check_victory()
 
     def nominated(self, nominator, nominee):
@@ -565,7 +645,7 @@ class Game:
                       'You may nominate someone (set `nominate`; your `say` is the accusation), or pass. Only '
                       'nominations are heard now: everyone can comment after the defense. No whispering now.')
             acts = await self.ask_many({name: Request('nominate', prompt, n, options=options) for name in eligible})
-            self.claims(eligible, acts)
+            await self.claims(eligible, acts)
             if g.winner:
                 return
             noms = [(name, acts[name]['nominate'], clip(acts[name].get('say'), WORDS['nominate']))
@@ -615,6 +695,8 @@ class Game:
         for p in g.players:
             if not g.winner:
                 ROLES[p.character].day_end(self, p)
+        if not g.check_victory():
+            await self.last_words(self.died_today)
 
     # ---- the whole game ------------------------------------------------------------------------
     # ---- checkpoints -----------------------------------------------------------------------
@@ -637,6 +719,7 @@ class Game:
                  'rng': self.rng.getstate(), 'st_rng': getattr(getattr(self.st, 'rng', None), 'getstate', lambda: None)(),
                  'events': self.events, 'calls': self.calls, 'errors': self.errors, 'buf': self.buf,
                  'executed_today': self.executed_today, 'starting': self.starting, 'meta': self.meta, 'changes': self.changes,
+                 'died_today': self.died_today,
                  'probe_lines': len(probes.read_text().splitlines()) if probes.exists() else 0, 'convs': convs}
         tmp = self.out / (self.CHECKPOINT + '.tmp')
         tmp.write_bytes(pickle.dumps(state))
@@ -649,7 +732,7 @@ class Game:
         if not path or not path.exists():
             return None
         s = pickle.loads(path.read_bytes())
-        for k in ('day', 'phase', 'g', 'events', 'calls', 'errors', 'buf', 'executed_today', 'starting', 'meta', 'changes'):
+        for k in ('day', 'phase', 'g', 'events', 'calls', 'errors', 'buf', 'executed_today', 'starting', 'meta', 'changes', 'died_today'):
             setattr(self, k, s[k])
         self.rng.setstate(s['rng'])
         if s['st_rng'] is not None:
@@ -719,7 +802,7 @@ class Game:
             usage['cache_read'] += u.get('cache_read_input_tokens', 0)
             usage['cache_write'] += u.get('cache_creation_input_tokens', 0)
             usage['output'] += u.get('output_tokens', 0)
-        return {'winner': g.winner if g else None, 'reason': (g.reason if g else None) or stopped,
+        return {'script': self.script.key, 'winner': g.winner if g else None, 'reason': (g.reason if g else None) or stopped,
                 'stopped': stopped, 'days': self.day, 'seed': self.seed, 'starting': self.starting,
                 'final': {p.name: p.character for p in g.players} if g else None,
                 'bluffs': g.bluffs if g else None, 'red_herring': g.red_herring if g else None,

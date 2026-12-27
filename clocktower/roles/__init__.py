@@ -6,6 +6,8 @@ them in a fixed order and never asks which script is being played, so any script
     setup       before the game: decisions about the bag and what players are shown
     question    is this player woken tonight, and what are they asked?
     act         what their answer does
+    before      just before this character's turn in the night, whether or not it will be asked anything
+    stir        a step the Storyteller takes for this character at night (dead or alive)
     inform      what their ability tells them tonight
     chosen      another player picked this one with an ability
     saves       would this ability stop a death?
@@ -37,6 +39,9 @@ class Ask:
 
 class Role:
     name = ''
+    own_slot = False            # wakes in its own place in the night, not its apparent character's (the Lunatic)
+    save_order = 0              # when several abilities could stop a death, the lowest goes first
+    last_words = None           # what a newly dead player may publicly claim to do, for characters with such a power
 
     def __init_subclass__(cls, **kw):
         super().__init_subclass__(**kw)
@@ -55,6 +60,8 @@ class Role:
     async def act(self, game, p, targets, character, n): pass
     def inform(self, game, p, n): pass
     def tell(self, value, target): raise NotImplementedError(self.name)  # the words for what `inform` learned
+    async def before(self, game, p, n): pass
+    async def stir(self, game, p, n): pass
     async def after_night(self, game, p, n): pass
 
     # things that happen to anyone
@@ -68,12 +75,14 @@ class Role:
     def on_nomination(self, game, p, nominator, nominee): return False
     def votes_with(self, game, p): return None
     def on_execution(self, game, p): return None
+    def after_execution(self, game, p, executed): pass
     def day_end(self, game, p): pass
-    def claim(self, game, speaker, act): pass
+    def on_last_words(self, game, p, target): pass
+    async def claim(self, game, speaker, act): pass
 
     def holds_victory(self, g, p): return False
 
 
-from . import tb  # noqa: E402,F401  (registers its cards)
+from . import bmr, tb  # noqa: E402,F401  (registers its cards)
 
-BLUFFS = {'tb': tb.tb_bluffs}  # how each script picks the Demon's three bluffs
+BLUFFS = {'tb': tb.tb_bluffs, 'bmr': bmr.bluffs}  # how each script picks the Demon's three bluffs

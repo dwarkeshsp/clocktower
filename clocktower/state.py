@@ -30,6 +30,11 @@ class Player:
         return self.team == 'evil' if self.team else is_evil_character(self.character)
 
     @property
+    def thinks_evil(self):
+        """The team they believe they are on (the Lunatic thinks they are the Demon)."""
+        return self.evil if self.shown == self.character else is_evil_character(self.shown)
+
+    @property
     def seems_alive(self):
         """Alive as far as the town can tell: who may nominate, counts toward the vote and has neighbours."""
         return self.alive and not self.looks_dead
@@ -59,7 +64,7 @@ def setup_error(characters, script=TB):
     if counts['Minion'] != mn: return f'need exactly {mn} Minion(s)'
     legal, why = {base}, [c for c in script.outsider_change if c in characters]
     for c in why:
-        legal = {min(max(o + d, 0), len(script.outsiders)) for o in legal for d in script.outsider_change[c]}
+        legal = {o + d for o in legal for d in script.outsider_change[c] if 0 <= o + d <= len(script.outsiders)} or legal
     if counts['Outsider'] not in legal:
         return (f'need {n - 1 - mn - min(legal)} Townsfolk and {min(legal)} Outsiders' if len(legal) == 1 else
                 f'need {" or ".join(map(str, sorted(legal)))} Outsiders') + (f' ({", ".join(why)} in play)' if why else '')
@@ -179,14 +184,12 @@ class Grimoire:
         """The player's own ability (as they understand it) is not working."""
         return p.shown != p.character or self.is_poisoned(p)
 
-    def safe(self, p):
-        """An ability is keeping p from dying tonight."""
-        if not any(e.kind == 'safe' and e.target == p.name for e in self.effects):
-            return False
-        down = self.impaired_names()
-        return any(e.kind == 'safe' and e.target == p.name and self._sourced(e) and e.source not in down
-                   for e in self.effects)
+    def protected_by(self, victim, source):
+        """`source`'s ability is protecting `victim` now."""
+        return (any(e.kind == 'safe' and e.target == victim.name and e.source == source.name and self._sourced(e)
+                    for e in self.effects) and source.name not in self.impaired_names())
 
+    # ---- registration --------------------------------------------------------------
     def registers_evil(self, p):
         """Set of possible answers to 'is p evil?'"""
         if p.character in ('Spy', 'Recluse') and not self.is_poisoned(p):

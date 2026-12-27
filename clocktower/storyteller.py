@@ -34,6 +34,20 @@ POLICY = {
     'pair_partner_good': 0.9, # an Investigator's second player is a good player (else anyone)
     'mayor_bounce': 0.5,      # an attack on the Mayor kills someone else
     'bounce_evil': 0.05,      # a Mayor bounce may land on the Minion (else a good player)
+
+    # Bad Moon Rising. A pair (first, again) is for something that should happen about once a game: the
+    # chance until it has happened, then the chance after that.
+    'bluff_outsider': 0.5,       # one of the Demon's bluffs is an Outsider (the Godfather blurs their number)
+    'lunatic_same_demon': 0.7,   # the Lunatic believes they are the Demon that is in play (else another)
+    'lunatic_minion_good': 0.8,  # each of the Lunatic's false Minions is a good player (else a real Minion)
+    'grandchild_townsfolk': 0.8, # the Grandmother's grandchild is a Townsfolk (else any good player)
+    'false_grandchild_evil': 0.7,  # a misinformed Grandmother is shown an evil player (else a good one, wrongly)
+    'sailor_drunk_good': 0.5,    # the Sailor chose a good player: the Sailor is the drunk one (else their choice)
+    'sailor_drunk_evil': 0.25,   # the Sailor chose an evil player: the Sailor is the drunk one
+    'innkeeper_drunk_evil': 0.5, # how likely the Innkeeper's evil choice is to be the drunk one, against 1 for a good one
+    'pacifist': (0.5, 0.15),     # an executed good player is saved
+    'regurgitate': (0.3, 0.1),   # the Shabaloth brings back a player it chose last night
+    'tinker_dies': 0.12,         # per night from the second: the Tinker dies
 }
 
 
