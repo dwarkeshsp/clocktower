@@ -35,7 +35,7 @@ from pathlib import Path
 from .agents import ModelSeat, RandomSeat
 from .characters import MINIONS
 from .game import ALL_NAMES, Game
-from .llm import MODEL, Ledger, conversation, limiter, make_client, spec
+from .llm import CLAUDE_CODE_PREFIX, MODEL, Ledger, conversation, limiter, make_client, spec
 from .prompts import player_system
 from .schema import player_schema
 
@@ -51,6 +51,29 @@ class Shared:
     client: object
     ledger: Ledger
     semaphore: object  # an asyncio.Semaphore, or llm.NoLimit
+
+
+def uses_claude_code(args):
+    """Whether a seat of this run may play a cc: model (llm_claude_code.py): a team's model or a per-seat override."""
+    teams = [args.good_model or args.model, args.evil_model or args.model]
+    return (any(m.strip().startswith(CLAUDE_CODE_PREFIX) for t in teams for m in t.split(','))
+            or any(f':{CLAUDE_CODE_PREFIX}' in s for s in getattr(args, 'seat_model', None) or []))
+
+
+def check_claude_code_login(args):
+    """Before anything is spent or written: cc: seats run under Claude Code's saved login, so the run starts only if
+    that login bills as asked (a subscription; the API with --claude-code-api-billing). Each start checks again with
+    the option as given then. Without cc: seats the option means nothing and is ignored."""
+    api = getattr(args, 'claude_code_api_billing', False)
+    if not uses_claude_code(args):
+        if api:
+            print('--claude-code-api-billing ignored: no seat of this run plays a cc: model', file=sys.stderr)
+        return
+    from .llm_claude_code import LoginError, login
+    try:
+        login(api)
+    except LoginError as e:
+        raise SystemExit(str(e)) from None
 
 
 def shared(args):
@@ -140,9 +163,11 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None):
         if model == 'random':
             return RandomSeat(name, random.Random(bots.random()), names)
         system = player_system(len(names), spec(model)['memory'], args.private_beats)
+        billing = {'api_billing': getattr(args, 'claude_code_api_billing', False)} if model.startswith(
+            CLAUDE_CODE_PREFIX) else {}
         c = conversation(env.client, system, player_schema(names), label=name, ledger=env.ledger,
                          semaphore=env.semaphore, on_call=game.record_call, model=model, effort=effort,
-                         max_tokens=args.max_output, ttl=ttl, flex=args.flex)
+                         max_tokens=args.max_output, ttl=ttl, flex=args.flex, **billing)
         convs.append((name, c))
         return ModelSeat(c)
 
@@ -161,6 +186,10 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None):
               'openai_tier': 'flex' if args.flex else 'default',
               'players': len(names), 'players_arg': str(args.players),
               'player_prompt_sha': hashlib.sha256(player_system(len(names), private_beats=args.private_beats).encode()).hexdigest()[:12]}
+    if uses_claude_code(args):  # what `cost` means in this game's logs: this start's billing (run_batch checked it)
+        from .llm_claude_code import login
+        checked = login(getattr(args, 'claude_code_api_billing', False))
+        config.update(claude_code_billing=checked['billing'], claude_code_login=checked['login'])
     (out / 'config.json').write_text(json.dumps(config, indent=2))
     return game, convs
 
@@ -196,6 +225,7 @@ async def play_one(args, seed, out, env, humans=None, serve=None, minion=None):
 
 
 async def run_batch(args):
+    check_claude_code_login(args)
     env = shared(args)
     base = args.seed if args.seed is not None else random.randrange(2 ** 32)
     stamp = time.strftime('%Y%m%d-%H%M%S')
@@ -285,6 +315,8 @@ def main(argv=None):
     tp.add_argument('--only', help='comma-separated matchup names: run just these (same seeds as in the full plan)')
     tp.add_argument('--resume-stopped', action='store_true',
                     help='relaunch, one process each, every game that stopped (seat failed, budget, halted) and is not running')
+    tp.add_argument('--claude-code-api-billing', action='store_true',
+                    help='pass --claude-code-api-billing to every run the plan launches')
     ra = sub.add_parser('ratings', help='the 2026 Bradley-Terry fit (docs/plans/f2-ratings.json) and its pages')
     ra.add_argument('--games', default=str(GAMES), help='folder holding v16/ and v17/ game logs (events.jsonl needed)')
     ra.add_argument('--models', default=str(ROOT / 'experiments/models-2026.json'))
@@ -346,6 +378,10 @@ def main(argv=None):
                            help='Anthropic workspace id sent with every request (default: $ANTHROPIC_WORKSPACE_ID; '
                                 'only needed if your organisation requires one)')
         if name == 'run':
+            p.add_argument('--claude-code-api-billing', action='store_true',
+                           help='cc: models: play through Claude Code on API billing (ANTHROPIC_API_KEY, or a Console '
+                                'login) instead of a Claude subscription; the run starts only if Claude Code reports '
+                                'that billing')
             p.add_argument('--parallel', type=int, default=0, help='games at once in a batch (0 = all)')
             p.add_argument('--only', help='run just these game numbers of the batch, e.g. 13,14,16-20')
             p.add_argument('--side', choices=('both', 'normal', 'swap'), default='both',
@@ -392,7 +428,8 @@ def main(argv=None):
             if not names:
                 return
             only = set(names)
-        raise SystemExit(tournament(args.plan, args.dry_run, only))
+        extra = ['--claude-code-api-billing'] if args.claude_code_api_billing else []
+        raise SystemExit(tournament(args.plan, args.dry_run, only, extra))
     elif args.command == 'ratings':
         from .ratings import main as ratings
         ratings(args.games, args.out, args.models, args.boot, args.page, args.lab_trends)

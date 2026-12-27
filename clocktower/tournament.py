@@ -139,9 +139,10 @@ def stopped(path):
     return names
 
 
-def run(path, dry=False, only=None):
+def run(path, dry=False, only=None, extra=()):
     """Launch the plan's matchups (or just those named in `only`, with the seeds and output folders
-    they have in the full plan, so a pilot's games count toward the full run)."""
+    they have in the full plan, so a pilot's games count toward the full run); `extra`: flags added to every
+    `run` (cli: --claude-code-api-billing)."""
     plan = json.loads(Path(path).read_text())
     logs = Path(plan['out'] + '-logs')
     if not dry:
@@ -151,6 +152,7 @@ def run(path, dry=False, only=None):
     for name, cmd in commands(plan, per_game=bool(single)):
         if only and name not in only and name.split('/')[0] not in only:
             continue
+        cmd = cmd + list(extra)
         if dry:
             print(' '.join(cmd))
             continue
