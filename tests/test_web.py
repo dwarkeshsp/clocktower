@@ -6,6 +6,8 @@ import json
 import os
 import random
 import re
+import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -710,6 +712,29 @@ class HTTPTest(unittest.TestCase):
             self.assertIn(429, codes)
         finally:
             self.hub.posts = old
+
+
+@unittest.skipUnless(shutil.which('node'), 'needs node')
+class TablePollTest(unittest.TestCase):
+    def test_overlapping_polls_paint_each_event_once(self):
+        """submit() polls while the timer's poll is in flight: both ask for the same events, one may paint them."""
+        js = (web.PAGE / 'table.js').read_text()
+        poll = js[js.index('let tableTimer = null;'):js.index('// ---------------------------------------------------------------- derived')]
+        script = """
+const painted = [], replies = [], el = { scrollHeight: 0, scrollTop: 0, clientHeight: 0 };
+const T = { game: 1, run: 1, since: 5 }, $ = () => el, document = {}, setTimeout = () => 0, clearTimeout = () => {};
+const api = () => new Promise((done) => replies.push(done)), addEvent = (ev) => painted.push(ev);
+const waitSig = () => '', nop = () => {};
+const [renderDock, tickDock, paintTally, renderBar, renderPhase, renderTown, renderBanner] = Array(7).fill(nop);
+""" + poll + """
+const reply = { seated: true, game: 1, run: 1, next: 6, events: ['whisper'], pending: null };
+const polls = [pollState(), pollState()];
+replies.forEach((done) => done(reply));
+Promise.all(polls).then(() => console.log(JSON.stringify(painted)));
+"""
+        out = subprocess.run(['node', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout), ['whisper'])
 
 
 if __name__ == '__main__':

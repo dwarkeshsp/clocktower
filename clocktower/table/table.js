@@ -290,6 +290,7 @@ function resetTable(game) {
 }
 
 let tableTimer = null;
+let pollSeq = 0;             // only the newest poll may paint: submit() polls while the timer's poll is in flight
 function enterTable() {
   clearTimeout(lobbyTimer);
   show('table');
@@ -298,11 +299,14 @@ function enterTable() {
 
 async function pollState() {
   clearTimeout(tableTimer);
+  const seq = ++pollSeq;
   let S;
   const asked = T.since || 0;
   try {
     S = await api('state?since=' + asked);
+    if (seq !== pollSeq) return;
   } catch (e) {
+    if (seq !== pollSeq) return;
     if (/Unknown player/.test(e.message) || e.status === 404) { if (e.status !== 404) setToken(null); return pollLobby(); }
     tableTimer = setTimeout(pollState, 2000);
     return;
