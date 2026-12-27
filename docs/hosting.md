@@ -2,7 +2,7 @@
 
 `python -m clocktower play` is one Python process (stdlib HTTP server, no other dependencies beyond the
 package) that hosts many tables at once. People open the home page, open a table, share its link, and play
-10–12-player games (Trouble Brewing, Bad Moon Rising or Sects & Violets) with friends and AI seats. Code: `clocktower/web.py` (API, limits, storage),
+10–12-player games (on any script in `characters.SCRIPTS`) with friends and AI seats. Code: `clocktower/web.py` (API, limits, storage),
 `clocktower/table/` (the page). Tests: `tests/test_web.py`.
 
 ## What it keeps, and where
