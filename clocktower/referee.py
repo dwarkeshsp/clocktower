@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 
 from .characters import kind, script_text
+from .llm import BudgetExceeded, SeatFailed
 from .schema import _obj
 
 
@@ -97,7 +98,12 @@ class ModelReferee:
         system = HEAD.format(name=game.script.name, task=task, characters=script_text(game.script))
         schema = _obj({'say': {'type': 'string', 'description': 'one sentence of reasoning'},
                        'verdict': {'type': 'string', 'enum': verdicts}})
-        reply = await self.ask(system, schema).send(text, {'kind': 'referee', 'day': game.day, 'beat': None})
+        try:
+            reply = await self.ask(system, schema).send(text, {'kind': 'referee', 'day': game.day, 'beat': None})
+        except BudgetExceeded:
+            raise
+        except Exception as e:  # as for a seat: stop the game, which resumes from its last dusk
+            raise SeatFailed(f'referee: {e!r}') from e
         action = reply.action or {}
         game.note(f'Referee: {action.get("verdict")}. {action.get("say") or ""} ({text.splitlines()[-1]})')
         return action.get('verdict')

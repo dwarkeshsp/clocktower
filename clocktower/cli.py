@@ -133,9 +133,10 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
     ttl = '1h' if humans else '5m'  # a human can take longer than five minutes between turns
     convs = []
     game.meta['models'] = {}
-    game.referee = ModelReferee(lambda system, schema: conversation(
-        env.client, system, schema, label='referee', ledger=env.ledger, semaphore=env.semaphore,
-        on_call=game.record_call, model=REFEREE, effort='medium', max_tokens=4000))
+    if any(m != 'random' for m in (args.good_model or args.model, args.evil_model or args.model)):  # (a free game stays free)
+        game.referee = ModelReferee(lambda system, schema: conversation(
+            env.client, system, schema, label='referee', ledger=env.ledger, semaphore=env.semaphore,
+            on_call=game.record_call, model=REFEREE, effort='medium', max_tokens=4000))
     assigned, people = {}, {}  # seat -> (model, effort) and seat -> HumanSeat, fixed once the characters are dealt
     bots = random.Random(seed + 1)
 
