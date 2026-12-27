@@ -411,7 +411,7 @@ class GossipTests(unittest.TestCase):
             g = play(table(self.CHARS), 1)
             self.assertIs(run(ModelReferee(lambda system, schema: Conversation()).truth('Gray is lying', g)), want)
         self.assertIn('7. Gray: Zombuul (evil; alive)', asked[0])
-        self.assertIn('The statement: "Gray is lying"', asked[0])
+        self.assertIn('The statement or question: "Gray is lying"', asked[0])
 
 
 class EngineTests(unittest.TestCase):
@@ -420,7 +420,7 @@ class EngineTests(unittest.TestCase):
         for seed in range(66):
             names = ALL_NAMES[:5 + seed % 11]
             rng = random.Random(seed)
-            g = Game({n: RandomSeat(n, random.Random(rng.random()), names, 0.1, BMR.all) for n in names},
+            g = Game({n: RandomSeat(n, random.Random(rng.random()), names, BMR) for n in names},
                      ScriptedStoryteller(random.Random(seed)), names=names, seed=seed, max_days=15, probes=False,
                      script='bmr', demon=BMR.demons[seed % 4])
             result = run(g.run())

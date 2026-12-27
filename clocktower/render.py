@@ -57,8 +57,12 @@ def render(ev, viewer, dead=()):
         return head + (f" {d['target']} dies!" if d['died'] else ' Nothing happens.')
     if k == 'gossip':
         return f"{nm(d['speaker'])} makes a Gossip statement: \"{d['text']}\""
+    if k == 'juggle':
+        return f"{nm(d['speaker'])} juggles: " + ', '.join(f'{x} is the {c}' for x, c in d['guesses'].items()) + '.'
+    if k == 'struck':
+        return f"{d['player']} drops dead! The nomination stands."
     if k == 'last_words':
-        return f"{nm(d['player'])} claims the Moonchild's power and chooses {d['target']}."
+        return f"{nm(d['player'])} claims the {d['role']}'s power and chooses {d['target']}."
     if k == 'nominations_open':
         return 'The Storyteller opens nominations.'
     if k == 'nomination':
@@ -77,6 +81,8 @@ def render(ev, viewer, dead=()):
                     'tie': ' That ties the leader, so nobody is about to be executed.',
                     'short': ''}[d['outcome']]
     if k == 'execution':
+        if d.get('by') == 'storyteller':
+            return f"The Storyteller executes {d['player']}. The day ends."
         if d.get('survived'):
             return f"{d['player']} is executed, but does not die."
         return f"{d['player']} is executed." + ('' if d['died'] else ' (They were already dead.)')

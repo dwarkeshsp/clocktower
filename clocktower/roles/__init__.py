@@ -15,8 +15,13 @@ them in a fixed order and never asks which script is being played, so any script
     redirect    a Demon's attack on this player lands on someone else
     on_death    someone has just died
     after_night a player killed tonight still has something to do
-    on_nomination, voting, on_execution, day_end, claim    the day
-    holds_victory   the game can't end yet
+    morning     what they learn at the start of each day
+    mad         what they must not (or must) claim to be today, or the Storyteller might execute them
+    claim, confide  what a player says or does in public, or tells the Storyteller, on any turn
+    on_nomination, votes_with, on_execution, after_execution, day_end    the rest of the day
+    passive     who is drunk or poisoned simply because this player is alive
+    begin       they have just got this ability, mid-game
+    holds_victory   this team can't win yet
 
 `p` is always the player whose card it is. Moments that belong to an ability check that it works; `question`,
 `act` and `inform` are also called for players who only believe they have it, so that they are asked too.
@@ -42,6 +47,7 @@ class Role:
     own_slot = False            # wakes in its own place in the night, not its apparent character's (the Lunatic)
     save_order = 0              # when several abilities could stop a death, the lowest goes first
     last_words = None           # what a newly dead player may publicly claim to do, for characters with such a power
+    must_choose = False         # and whether the real one has to
 
     def __init_subclass__(cls, **kw):
         super().__init_subclass__(**kw)
@@ -54,6 +60,8 @@ class Role:
     def setup(self, game, p): pass
     def intro(self, game, p, reader): return None  # lines added to `reader`'s introduction
 
+    def begin(self, game, p): pass  # p has just got this ability, mid-game
+
     # night
     def nightfall(self, game, p): pass
     def question(self, game, p, n): return None
@@ -65,6 +73,7 @@ class Role:
     async def after_night(self, game, p, n): pass
 
     # things that happen to anyone
+    def passive(self, g, p): return ()  # [('drunk' or 'poisoned', name)] for as long as p is alive and sober
     def chosen(self, game, p, by): pass
     def saves(self, game, p, victim, cause, spend): return False
     def survives(self, game, p, cause): return False
@@ -72,6 +81,9 @@ class Role:
     def on_death(self, game, p, victim, cause, before): pass
 
     # day
+    def morning(self, game, p, n): pass
+    def mad(self, game, p): return None
+    async def confide(self, game, speaker, act): pass
     def on_nomination(self, game, p, nominator, nominee): return False
     def votes_with(self, game, p): return None
     def on_execution(self, game, p): return None
@@ -80,9 +92,9 @@ class Role:
     def on_last_words(self, game, p, target): pass
     async def claim(self, game, speaker, act): pass
 
-    def holds_victory(self, g, p): return False
+    def holds_victory(self, g, p, winner): return False
 
 
-from . import bmr, tb  # noqa: E402,F401  (registers its cards)
+from . import bmr, sv, tb  # noqa: E402,F401  (registers its cards)
 
-BLUFFS = {'tb': tb.tb_bluffs, 'bmr': bmr.bluffs}  # how each script picks the Demon's three bluffs
+BLUFFS = {'tb': tb.tb_bluffs, 'bmr': bmr.bluffs, 'sv': bmr.bluffs}  # how each script picks the Demon's three bluffs

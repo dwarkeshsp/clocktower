@@ -44,11 +44,11 @@ LINES = ['I have info, will share soon.', 'Who wants to claim first?', 'I trust 
 
 
 class RandomSeat:
-    """Plays legal random moves. For tests only. `gossip` is how often it makes a Gossip statement on a public
-    turn (about someone's team or character)."""
+    """Plays legal random moves. For tests only. Given a `script` with abilities used out
+    loud (schema.py), it claims one on a tenth of its turns."""
 
-    def __init__(self, name, rng: random.Random, names, gossip=0, characters=()):
-        self.name, self.rng, self.names, self.gossip, self.characters = name, rng, names, gossip, characters
+    def __init__(self, name, rng: random.Random, names, script=None):
+        self.name, self.rng, self.names, self.script = name, rng, names, script
 
     async def act(self, text, request: Request) -> Reply:
         r, others = self.rng, [n for n in self.names if n != self.name]
@@ -74,8 +74,12 @@ class RandomSeat:
             a['say'] = 'I am good, I promise.'
         elif request.kind == 'vote':
             a['vote'] = r.random() < 0.5
-        if self.gossip and request.mode == 'public' and r.random() < self.gossip:
-            a['gossip'] = f"{r.choice(others)} is {r.choice(['evil', 'good', *self.characters])}"
+        spoken = {'gossip', 'juggle', 'ask_storyteller'} & set(self.script.fields if self.script else ())
+        if spoken and request.mode and r.random() < 0.1:
+            guess = {'player': r.choice(others), 'character': r.choice(self.script.all)}
+            text = f"{guess['player']} is {r.choice(['evil', 'good', guess['character']])}"
+            field = r.choice(sorted(spoken))
+            a[field] = [guess] if field == 'juggle' else text
         return Reply(a)
 
 

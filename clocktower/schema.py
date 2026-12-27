@@ -18,7 +18,9 @@ def player_schema(names, script=TB):
     name = {'type': 'string', 'enum': list(names)}
     extra = {'slayer_shot': _nullable(name),
              'character': _nullable({'type': 'string', 'enum': script.all}),
-             'gossip': _nullable({'type': 'string'})}
+             'gossip': _nullable({'type': 'string'}),
+             'juggle': {'type': 'array', 'items': _obj({'player': name, 'character': {'type': 'string', 'enum': script.all}})},
+             'ask_storyteller': _nullable({'type': 'string'})}
     return _obj({
         'say': {'type': 'string'},
         'whispers': {'type': 'array', 'items': _obj({'to': {'type': 'array', 'items': name}, 'text': {'type': 'string'}})},

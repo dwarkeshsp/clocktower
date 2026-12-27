@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GAMES = ROOT / 'games'
 PROTOCOL = 'v17'  # frozen (docs/PROTOCOL.md); a change that affects play bumps it and adds to docs/protocol-history.md
 RUNS = GAMES / PROTOCOL  # new games go here by default
-PROTOCOLS = {'tb': PROTOCOL, 'bmr': 'bmr-1'}  # each script's own protocol; only Trouble Brewing's is frozen and rated
+PROTOCOLS = {'tb': PROTOCOL, 'bmr': 'bmr-1', 'sv': 'sv-1'}  # each script's own protocol; only Trouble Brewing's is frozen and rated
 REFEREE = 'claude-sonnet-5-5'  # rules on free text (referee.py): the same model in every game
 
 
@@ -114,7 +114,7 @@ def seat_models(g, args, seed):
 
 
 def random_seat(name, rng, names, script):
-    return RandomSeat(name, random.Random(rng.random()), names, 0.05 if 'gossip' in script.fields else 0, script.all)
+    return RandomSeat(name, random.Random(rng.random()), names, script)
 
 
 def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, demon=None):
@@ -331,7 +331,7 @@ def main(argv=None):
         p.add_argument('--seed', type=int)
         p.add_argument('--private-beats', type=int, default=6, help='whisper-only beats each day')
         p.add_argument('--script', choices=tuple(SCRIPTS) if name != 'play' else ('tb',), default='tb',
-                       help='tb: Trouble Brewing (rated); bmr: Bad Moon Rising')
+                       help='tb: Trouble Brewing (rated); bmr: Bad Moon Rising; sv: Sects & Violets')
         p.add_argument('--demons', help='comma-separated Demon for game 1, 2, ... (scripts with several; default: in rotation)')
         p.add_argument('--minions', help='comma-separated guaranteed Minion for game 1, 2, ... (tournament passes a balanced choice; '
                                             'default for a bare run: by seed)')

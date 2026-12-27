@@ -15,7 +15,9 @@ def _teams(n, script):
         change = 'if the Baron is in play there are two fewer Townsfolk and two more Outsiders'
     else:
         demon, name = 'one Demon', 'one Demon'
-        change = ('if the Godfather is in play there is one more Outsider and one fewer Townsfolk' +
+        change = ('if the Fang Gu is in play there is one more Outsider and one fewer Townsfolk' + (
+            ', and if the Vigormortis is, one fewer Outsider and one more Townsfolk' if os_ else '')) if script.key == 'sv' else (
+                  'if the Godfather is in play there is one more Outsider and one fewer Townsfolk' +
                   (', or the other way round' if os_ else ''))
     who = 'The Imp' if script.key == 'tb' else 'The Demon'
     return (f"Teams. Good: Townsfolk and Outsiders. Evil: {demon} and {minions}. With {WORDS[n]} players "
@@ -73,6 +75,38 @@ SCRIPT_TEXT = {
                    "- gossip: a short statement about the game, to publicly use the Gossip's ability, otherwise null. It is read out "
                    'to the town as your Gossip statement for the day (one a day). You can make it on any public turn: the town '
                    'square, the call for nominations, or the comments on a nomination.'),
+    },
+    'sv': {
+        'WINNING': 'The Evil Twin, Vortox and Klutz add other ways to win or lose.',
+        'KILLS': 'the Demon kills',
+        'NIGHT': ('Night order: first the Philosopher, Snake Charmer, Witch, Cerenovus and Pit-Hag; then the Demon; then the '
+                  'Barber\'s swap and the Sage; then the Dreamer, Flowergirl, Town Crier, Oracle, Seamstress, Juggler and '
+                  'Mathematician, so a player killed in the night does not wake again that night (except the Sage). On the first '
+                  'night the Pit-Hag and the Demon do not act.'),
+        'REVEAL': 'their character stays secret unless an ability shows it to someone.',
+        'DEAD': ('they have no ability (except the Barber, Klutz and Sweetheart, whose abilities are about their own death, and '
+                 'Minions killed by the Vigormortis), cannot nominate'),
+        'IMPAIRED': ('Information from a working ability is true, unless the Vortox makes it false.\n'
+                     'Characters and teams can change during the game. Whoever changes is told their new character and team at once; '
+                     'nobody else is. You win or lose with the team you are on at the end.\n'
+                     'Madness. A player who is "mad" that they are a character must sincerely try to convince the town of it, and the '
+                     'Mutant must not let on that they are an Outsider. The Storyteller judges whether they really try, hears '
+                     'everything said in town and sometimes overhears a whisper, and might execute a player who breaks their '
+                     'madness. That is the day\'s execution, and the day ends.\n'
+                     'Abilities used out loud can be claimed by anyone, and a fake does nothing: the Juggler\'s guesses, and the '
+                     'Klutz\'s choice when they learn that they died.'),
+        'WRONG': ('players may be drunk or poisoned, a Vortox makes everything Townsfolk learn false, and what was true of a player '
+                  'yesterday may have changed in the night.'),
+        'TIPS': ("- The Demon's three bluffs are characters not in play. The Minions only learn them if the Demon shares them.\n"
+                 '- There is a lot of information on this script, and the Demon in play decides how much of it to believe. '
+                 'Working out which Demon it is comes from whose information conflicts, and how.\n'
+                 '- Night deaths are evidence too: the Demon chooses who dies, and who survives.'),
+        'FIELDS': ("- character: a character's name, when the prompt asks you to name one, otherwise null.\n"
+                   "- juggle: up to five guesses {\"player\": ..., \"character\": ...} to publicly use the Juggler's ability, otherwise "
+                   '[]. They are read out to the town. You can do this once, on any public turn; the real Juggler\'s must be on '
+                   'their first day.\n'
+                   "- ask_storyteller: a yes/no question to privately use the Artist's ability, otherwise null. You can ask on any "
+                   'turn during the day, and only the Artist gets an answer.'),
     },
 }
 

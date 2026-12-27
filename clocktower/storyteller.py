@@ -48,20 +48,30 @@ POLICY = {
     'pacifist': (0.5, 0.15),     # an executed good player is saved
     'regurgitate': (0.3, 0.1),   # the Shabaloth brings back a player it chose last night
     'tinker_dies': 0.12,         # per night from the second: the Tinker dies
+
+    # Sects & Violets
+    'sweetheart_townsfolk': 0.85,  # a dead Sweetheart makes a living Townsfolk drunk (else anyone)
+    'twin_townsfolk': 0.8,       # the Evil Twin's twin is a Townsfolk (else any good player)
+    'overhear': 0.25,            # the Storyteller overhears a given whisper from a "mad" player
+    'mad_executed': 0.6,         # a good player caught breaking madness is executed
+    'mad_executed_evil': 0.2,    # an evil one (rarely, so that evil can't use it as a shield)
+    'new_kind_quiet': 0.6,       # the Pit-Hag turned a Demon into another Demon: no one dies that night
+    'old_demon_dies': 0.7,       # the Pit-Hag made a second Demon, on the evil team: the old one dies
+    'old_demon_dies_good': 0.25, # the same, but the new Demon is on the good team
 }
 
 
 def norm(value):
-    """A Storyteller value: any of players, character, number, yes, characters."""
+    """A Storyteller value: any of players, character, number, yes, characters, statements."""
     value = value or {}
     return {'players': list(value.get('players') or []), 'character': value.get('character'),
             'number': value.get('number'), 'yes': value.get('yes'),
-            'characters': list(value.get('characters') or [])}
+            'characters': list(value.get('characters') or []), 'statements': list(value.get('statements') or [])}
 
 
 def _key(v):
     v = norm(v)
-    return tuple(sorted(v['players'])), v['character'], v['number'], v['yes'], tuple(sorted(v['characters']))
+    return tuple(sorted(v['players'])), v['character'], v['number'], v['yes'], tuple(sorted(v['characters'])), tuple(v['statements'])
 
 
 class Choice:

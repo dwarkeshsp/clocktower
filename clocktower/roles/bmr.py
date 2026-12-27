@@ -471,7 +471,7 @@ class Mastermind(Role):
             p.memory['last_day'] = game.day + 1
             game.note(f'The Demon was executed, but the Mastermind ({p.name}) lives: one more day.')
 
-    def holds_victory(self, g, p):
+    def holds_victory(self, g, p, winner):
         return bool(p.memory.get('last_day')) and g.works(p, 'Mastermind')
 
     def after_execution(self, game, p, executed):

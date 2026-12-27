@@ -147,7 +147,58 @@ ABILITY.update({
     'Po': 'Each night*, you may choose a player: they die. If your last choice was no-one, choose 3 players '
           'tonight.',
 })
-SCRIPTS = {'tb': TB, 'bmr': BMR}
+
+SV = Script('sv', 'Sects & Violets',
+            ['Clockmaker', 'Dreamer', 'Snake Charmer', 'Mathematician', 'Flowergirl', 'Town Crier', 'Oracle', 'Savant',
+             'Seamstress', 'Philosopher', 'Artist', 'Juggler', 'Sage'],
+            ['Mutant', 'Sweetheart', 'Barber', 'Klutz'],
+            ['Evil Twin', 'Witch', 'Cerenovus', 'Pit-Hag'],
+            ['Fang Gu', 'Vigormortis', 'No Dashii', 'Vortox'],
+            first=[('Philosopher',), ('Snake Charmer', 'Witch', 'Cerenovus', 'Dreamer', 'Seamstress')],
+            other=[('Philosopher',), ('Snake Charmer', 'Witch', 'Cerenovus', 'Pit-Hag'),
+                   ('Fang Gu', 'Vigormortis', 'No Dashii', 'Vortox'), 'Pit-Hag', 'Barber', ('Dreamer', 'Seamstress')],
+            first_info=['Clockmaker', 'Dreamer', 'Seamstress', 'Mathematician'],
+            other_info=['Dreamer', 'Flowergirl', 'Town Crier', 'Oracle', 'Seamstress', 'Juggler', 'Mathematician'],
+            setup=['bluffs', 'Evil Twin'], outsider_change={'Fang Gu': (1,), 'Vigormortis': (-1,)},
+            fields=('character', 'juggle', 'ask_storyteller'))
+ABILITY.update({
+    'Clockmaker': 'You start knowing how many steps from the Demon to its nearest Minion.',
+    'Dreamer': 'Each night, choose a player (not yourself): you learn 1 good & 1 evil character, 1 of which is correct.',
+    'Snake Charmer': 'Each night, choose an alive player: a chosen Demon swaps characters & alignments with you & is '
+                     'then poisoned.',
+    'Mathematician': "Each night, you learn how many players' abilities worked abnormally (since dawn) due to another "
+                     "character's ability.",
+    'Flowergirl': 'Each night*, you learn if a Demon voted today.',
+    'Town Crier': 'Each night*, you learn if a Minion nominated today.',
+    'Oracle': 'Each night*, you learn how many dead players are evil.',
+    'Savant': 'Each day, you may visit the Storyteller to learn 2 things in private: 1 is true & 1 is false.',
+    'Seamstress': 'Once per game, at night, choose 2 players (not yourself): you learn if they are the same alignment.',
+    'Philosopher': 'Once per game, at night, choose a good character: gain that ability. If this character is in play, '
+                   'they are drunk.',
+    'Artist': 'Once per game, during the day, privately ask the Storyteller any yes/no question.',
+    'Juggler': "On your 1st day, publicly guess up to 5 players' characters. That night, you learn how many you got correct.",
+    'Sage': 'If the Demon kills you, you learn that it is 1 of 2 players.',
+    'Mutant': 'If you are "mad" about being an Outsider, you might be executed.',
+    'Sweetheart': 'When you die, 1 player is drunk from now on.',
+    'Barber': 'If you died today or tonight, the Demon may choose 2 players (not another Demon) to swap characters.',
+    'Klutz': 'When you learn that you died, publicly choose 1 alive player: if they are evil, your team loses.',
+    'Evil Twin': "You & an opposing player know each other. If the good player is executed, evil wins. Good can't win if "
+                 'you both live.',
+    'Witch': 'Each night, choose a player: if they nominate tomorrow, they die. If just 3 players live, you lose this '
+             'ability.',
+    'Cerenovus': 'Each night, choose a player & a good character: they are "mad" they are this character tomorrow, or '
+                 'might be executed.',
+    'Pit-Hag': 'Each night*, choose a player & a character they become (if not in play). If a Demon is made, deaths '
+               'tonight are arbitrary.',
+    'Fang Gu': 'Each night*, choose a player: they die. The 1st Outsider this kills becomes an evil Fang Gu & you die '
+               'instead. [+1 Outsider]',
+    'Vigormortis': 'Each night*, choose a player: they die. Minions you kill keep their ability & poison 1 Townsfolk '
+                   'neighbour. [-1 Outsider]',
+    'No Dashii': 'Each night*, choose a player: they die. Your 2 Townsfolk neighbours are poisoned.',
+    'Vortox': 'Each night*, choose a player: they die. Townsfolk abilities yield false info. Each day, if no-one is '
+              'executed, evil wins.',
+})
+SCRIPTS = {'tb': TB, 'bmr': BMR, 'sv': SV}
 EVERY_DEMON = {c for s in SCRIPTS.values() for c in s.demons}
 EVERY_EVIL = {c for s in SCRIPTS.values() for c in s.evil}
 

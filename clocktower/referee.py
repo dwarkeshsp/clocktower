@@ -30,15 +30,28 @@ class PatternReferee:
             return g.demon().character.lower() == m[1].lower()
         return None
 
+    answer = truth
 
-RULES = """You are the referee for a game of Blood on the Clocktower ({name} script). A player has made the Gossip's public statement. Decide whether it was true at the moment it was said. You are shown everything that is really going on; the players are not.
+    async def broke_madness(self, p, what, must, speech, game):
+        """`must`: p has to claim to be `what` (else: must not)."""
+        claims = [m[1] for s in speech for m in re.finditer(r"I(?:'m| am) the ([A-Z][\w' -]*\w)", s)]
+        if must:
+            return any(c != what for c in claims)
+        return any(c in game.script.outsiders for c in claims)
 
-Answer "true" or "false" only if the statement is a definite claim about this game that the facts settle, reading the words the way the table would. Answer "unclear" if it is vague, an opinion, a question, about the future, about what someone privately thinks, or if it depends on something the facts do not show. If a statement joins several claims, it is true only if all of them are ("or" needs one). A player's team is the team they are on now. A player who is alive but registers as dead is alive.
+
+HEAD = """You are the referee for a game of Blood on the Clocktower ({name} script). {task}
 
 CHARACTERS
 {characters}"""
-SCHEMA = _obj({'say': {'type': 'string', 'description': 'one sentence of reasoning'},
-               'verdict': {'type': 'string', 'enum': ['true', 'false', 'unclear']}})
+STATEMENT = """A player has made a statement, or asked the Storyteller a yes/no question. Decide whether the statement is true (or the answer to the question is yes: verdict "true") at this moment. You are shown everything that is really going on; the players are not.
+
+Answer "true" or "false" only if the statement is a definite claim about this game that the facts settle, reading the words the way the table would. Answer "unclear" if it is vague, an opinion, not a yes/no matter, about the future, about what someone privately thinks, or if it depends on something the facts do not show. If a statement joins several claims, it is true only if all of them are ("or" needs one). A player's team is the team they are on now. A player who is alive but registers as dead is alive."""
+MADNESS = """You judge "madness", as a fair and experienced human Storyteller does. You are given what one player has said today in town, and any whispers the Storyteller happened to overhear. Judge the effort and the intent, not the skill: a player may be clumsy, evasive about details, or disbelieved and still be keeping it.
+
+{rule} Verdict "kept" or "broke"; if it is a close call, "kept"."""
+MUST = """They must sincerely try to convince the town that they are the {what}. They break it if they claim to be something else, tell someone (in an overheard whisper too) that they are only pretending or were made to say it, wink or hint that it is untrue, or have had chances to speak and never claimed to be the {what} at all."""
+MUST_NOT = """They must not let on that they are {what}. They break it if they claim or clearly hint to anyone that they are an Outsider, or say they could be executed for what they say. Claiming to be something else, or saying nothing about their character, keeps it."""
 
 
 def facts(game):
@@ -59,6 +72,10 @@ def facts(game):
             lines.append(f'{when}: {d["player"]} died ({d["cause"]}).')
         elif e['kind'] == 'revived':
             lines.append(f'{when}: {d["player"]} came back to life ({d["cause"]}).')
+        elif e['kind'] == 'becomes':
+            lines.append(f'{when}: {d["player"]} became the {d["character"]}.')
+        elif e['kind'] == 'vote' and d['yes']:
+            lines.append(f'{when}: {d["voter"]} voted for {d["nominee"]}.')
         elif e['kind'] == 'turns':
             lines.append(f'{when}: {d["player"]} became {d["team"]}.')
         elif e['kind'] == 'st_note':
@@ -76,10 +93,24 @@ class ModelReferee:
     def __init__(self, ask):
         self.ask = ask
 
-    async def truth(self, statement, game):
-        system = RULES.format(name=game.script.name, characters=script_text(game.script))
-        reply = await self.ask(system, SCHEMA).send(f'{facts(game)}\n\nThe statement: "{statement}"',
-                                                    {'kind': 'referee', 'day': game.day, 'beat': None})
+    async def rule(self, game, task, text, verdicts):
+        system = HEAD.format(name=game.script.name, task=task, characters=script_text(game.script))
+        schema = _obj({'say': {'type': 'string', 'description': 'one sentence of reasoning'},
+                       'verdict': {'type': 'string', 'enum': verdicts}})
+        reply = await self.ask(system, schema).send(text, {'kind': 'referee', 'day': game.day, 'beat': None})
         action = reply.action or {}
-        game.note(f'Referee on "{statement}": {action.get("verdict")}. {action.get("say") or ""}')
-        return {'true': True, 'false': False}.get(action.get('verdict'))
+        game.note(f'Referee: {action.get("verdict")}. {action.get("say") or ""} ({text.splitlines()[-1]})')
+        return action.get('verdict')
+
+    async def truth(self, statement, game):
+        verdict = await self.rule(game, STATEMENT, f'{facts(game)}\n\nThe statement or question: "{statement}"',
+                                  ['true', 'false', 'unclear'])
+        return {'true': True, 'false': False}.get(verdict)
+
+    answer = truth
+
+    async def broke_madness(self, p, what, must, speech, game):
+        rule = (MUST if must else MUST_NOT).format(what=what)
+        said = '\n'.join(f'- {s}' for s in speech) or '(nothing)'
+        text = f'Day {game.day}. What {p.name} has said today:\n{said}\n\nHas {p.name} kept or broken their madness?'
+        return await self.rule(game, MADNESS.format(rule=rule), text, ['kept', 'broke']) == 'broke'

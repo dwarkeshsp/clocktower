@@ -22,6 +22,7 @@ class Player:
     alive: bool = True
     ghost_vote: bool = True
     team: str | None = None     # 'good' or 'evil' once it differs from the character's own
+    gained: str | None = None   # the character whose ability they have instead of their own (the Philosopher)
     looks_dead: bool = False    # alive, but the town believes otherwise (the Zombuul)
     memory: dict = field(default_factory=dict)  # what this player's ability remembers (spent, last choice, ...)
 
@@ -30,9 +31,14 @@ class Player:
         return self.team == 'evil' if self.team else is_evil_character(self.character)
 
     @property
+    def ability(self):
+        """The character whose ability they really have."""
+        return self.gained or self.character
+
+    @property
     def thinks_evil(self):
         """The team they believe they are on (the Lunatic thinks they are the Demon)."""
-        return self.evil if self.shown == self.character else is_evil_character(self.shown)
+        return is_evil_character(self.shown) if self.character == 'Lunatic' else self.evil
 
     @property
     def seems_alive(self):
@@ -44,11 +50,12 @@ class Player:
 class Effect:
     """Something an ability does to a player for a while. It lapses when its source dies, changes character
     or is itself drunk or poisoned (though a player who impairs themself does not undo it that way)."""
-    kind: str               # 'drunk', 'poisoned' or 'safe'
+    kind: str               # 'drunk', 'poisoned', 'safe', 'mad' (that they are `detail`) or 'keeps' (their ability, dead)
     target: str
     source: str | None      # the player whose ability it is (None: nothing can end it early)
     role: str | None        # the character they were when they did it
     end: int | None         # the first tick at which it is over (None: until removed)
+    detail: str | None = None
 
 
 def setup_error(characters, script=TB):
@@ -124,8 +131,13 @@ class Grimoire:
         return next((p for p in self.players if p.alive and self.is_demon(p)), None)
 
     def works(self, p, character):
-        """p is alive, really is `character`, and is neither drunk nor poisoned."""
-        return p.alive and p.character == character and not self.is_poisoned(p)
+        """p really has `character`'s ability and still can use it, and is neither drunk nor poisoned."""
+        return p.ability == character and self.active(p) and not self.is_poisoned(p)
+
+    def active(self, p):
+        """p still has an ability: they are alive, or a dead Minion whom the Vigormortis lets keep theirs."""
+        return p.alive or any(e.kind == 'keeps' and e.target == p.name and self._sourced(e)
+                              and e.source not in self.impaired_names() for e in self.effects)
 
     def neighbours(self, p):
         """Nearest living players clockwise and anticlockwise (excluding p)."""
@@ -148,9 +160,9 @@ class Grimoire:
         """The tick at which 'until dusk' ends: the coming night."""
         return self.tick + (2 if self.tick % 2 else 1)
 
-    def add_effect(self, kind_, target, source=None, end=None):
+    def add_effect(self, kind_, target, source=None, end=None, detail=None):
         """`source` (a Player) has done this to `target` (a name) until tick `end`."""
-        self.effects.append(Effect(kind_, target, source.name if source else None, source.character if source else None, end))
+        self.effects.append(Effect(kind_, target, source.name if source else None, source.character if source else None, end, detail))
 
     def remove_effects(self, source, kind_=None):
         self.effects = [e for e in self.effects if e.source != source.name or (kind_ and e.kind != kind_)]
@@ -158,11 +170,20 @@ class Grimoire:
     def _sourced(self, e):
         """The effect has not run out and its source could still be sustaining it (drunkenness aside)."""
         s = self[e.source] if e.source else None
-        return (e.end is None or self.tick < e.end) and (s is None or (s.alive and s.character == e.role))
+        return (e.end is None or self.tick < e.end) and (s is None or (s.alive and s.character == e.role) or (
+            e.kind != 'keeps' and s.character == e.role and self.kept(s)))
+
+    def kept(self, p):
+        return any(e.kind == 'keeps' and e.target == p.name and self._sourced(e) for e in self.effects)
+
+    def passives(self):
+        """Drunkenness and poison that simply follow from who someone is (the No Dashii, the Philosopher)."""
+        return [Effect(kind_, target, p.name, p.character, None) for p in self.players if p.alive
+                for kind_, target in ROLES[p.character].passive(self, p)]
 
     def impaired_names(self):
         """Everyone drunk or poisoned now. An effect lapses while its source is itself impaired."""
-        live = [e for e in self.effects if e.kind != 'safe' and self._sourced(e)]
+        live = [e for e in self.effects if e.kind in ('drunk', 'poisoned') and self._sourced(e)] + self.passives()
         active = live
         for _ in range(len(live) + 1):
             down = {e.target for e in active}
@@ -178,11 +199,11 @@ class Grimoire:
 
     def is_poisoned(self, p):
         """Drunk or poisoned by an ability: either way the player has no ability and is not told."""
-        return bool(self.effects) and p.name in self.impaired_names()
+        return p.name in self.impaired_names()
 
     def impaired(self, p):
         """The player's own ability (as they understand it) is not working."""
-        return p.shown != p.character or self.is_poisoned(p)
+        return p.shown != p.ability or self.is_poisoned(p)
 
     def protected_by(self, victim, source):
         """`source`'s ability is protecting `victim` now."""
@@ -295,12 +316,16 @@ class Grimoire:
     def die(self, p):
         p.alive = False
 
+    def held(self, winner):
+        """Something stops this team from winning for now (the Mastermind, the Evil Twin)."""
+        return any(ROLES[p.ability].holds_victory(self, p, winner) for p in self.players)
+
     def check_victory(self):
         if self.winner: return self.winner
-        if any(ROLES[p.character].holds_victory(self, p) for p in self.players):
-            return None
         if not self.demon():
-            self.winner, self.reason = 'good', 'The Demon is dead.'
-        elif self.alive_count() <= 2:
+            winner, reason = 'good', 'The Demon is dead.'
+            if not self.held(winner):
+                self.winner, self.reason = winner, reason
+        if not self.winner and self.alive_count() <= 2 and not self.held('evil'):
             self.winner, self.reason = 'evil', 'Only two players remain alive.'
         return self.winner
