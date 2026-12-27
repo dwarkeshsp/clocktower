@@ -122,9 +122,10 @@ variables are not passed on. `--claude-code-api-billing` plays the `cc:` seats o
 prompts, the reply schema, effort and the per-turn output limit are the benchmark's, but Claude Code adds context of
 its own (about 500 tokens on a seat's first turn, the account's email address among them, and about 35 on each later
 turn), so these games are not comparable with the API games behind the ratings; their logs name each model with its
-`cc:` prefix. `cost` in the logs is the calls' price at API list prices, and it counts toward `--budget`: on a
-subscription an API-equivalent figure, on API billing roughly the bill; `config.json` (`claude_code_billing`) and
-every call record (`billing`) say which. Every call in flight is one `claude` process (about 150 MB). Claude Code
+`cc:` prefix, and the ratings leave them out. `cost` in the logs is the calls' price at API list prices: on API billing
+roughly the bill, and it counts toward `--budget`; on a subscription an API-equivalent figure that does not count (the
+ledger keeps it as `list_price`). `config.json` (`claude_code_billing`) and every call record (`billing`) say which.
+This route is for running your own games on your own login. Every call in flight is one `claude` process (about 150 MB). Claude Code
 keeps each seat's conversation in its own folder (`~/.claude/projects/`); those files hold the account's email
 address, so the game folder gets no copy, and a stopped game resumes from Claude Code's files (same machine, account
 and `CLOCKTOWER_CLAUDE_CWD`). Details and limits: [`clocktower/llm_claude_code.py`](clocktower/llm_claude_code.py).
