@@ -33,16 +33,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .agents import ModelSeat, RandomSeat
-from .characters import MINIONS
+from .characters import SCRIPTS
 from .game import ALL_NAMES, Game
 from .llm import MODEL, Ledger, conversation, limiter, make_client, spec
 from .prompts import player_system
+from .referee import ModelReferee
 from .schema import player_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 GAMES = ROOT / 'games'
 PROTOCOL = 'v17'  # frozen (docs/PROTOCOL.md); a change that affects play bumps it and adds to docs/protocol-history.md
 RUNS = GAMES / PROTOCOL  # new games go here by default
+PROTOCOLS = {'tb': PROTOCOL, 'bmr': 'bmr-1'}  # each script's own protocol; only Trouble Brewing's is frozen and rated
+REFEREE = 'claude-sonnet-5-5'  # rules on free text (referee.py): the same model in every game
 
 
 @dataclass
@@ -110,21 +113,29 @@ def seat_models(g, args, seed):
     return out
 
 
-def build(args, seed, out, env: Shared | None = None, humans=None, minion=None):
+def random_seat(name, rng, names, script):
+    return RandomSeat(name, random.Random(rng.random()), names, 0.05 if 'gossip' in script.fields else 0, script.all)
+
+
+def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, demon=None):
     """`humans(g)`, if given, is called once the characters are dealt and returns {seat name: HumanSeat}
     for the seats people play (web.py); the model 'random' is a free practice bot (RandomSeat)."""
     characters = args.characters.split(',') if args.characters else None
+    script = SCRIPTS[getattr(args, 'script', 'tb')]
     names = ALL_NAMES[:len(characters) if characters else table_size(args.players, seed)]
     game = Game({}, None, names=names, seed=seed, private_beats=args.private_beats,
                 public_beats=args.public_beats, max_days=args.days, waves=args.waves, characters=characters,
-                minion=minion, out=out, probes=getattr(args, 'probes', False))
+                minion=minion, out=out, probes=getattr(args, 'probes', False), script=script.key, demon=demon)
     if env is None:  # sim: random players, no API
         rng = random.Random(seed + 1)
-        game.seats = {n: RandomSeat(n, random.Random(rng.random()), names) for n in names}
+        game.seats = {n: random_seat(n, rng, names, script) for n in names}
         return game, []
     ttl = '1h' if humans else '5m'  # a human can take longer than five minutes between turns
     convs = []
     game.meta['models'] = {}
+    game.referee = ModelReferee(lambda system, schema: conversation(
+        env.client, system, schema, label='referee', ledger=env.ledger, semaphore=env.semaphore,
+        on_call=game.record_call, model=REFEREE, effort='medium', max_tokens=4000))
     assigned, people = {}, {}  # seat -> (model, effort) and seat -> HumanSeat, fixed once the characters are dealt
     bots = random.Random(seed + 1)
 
@@ -138,16 +149,16 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None):
         model, effort = assigned[name]
         game.meta['models'][name] = model if effort == args.effort else f'{model}@{effort}'
         if model == 'random':
-            return RandomSeat(name, random.Random(bots.random()), names)
-        system = player_system(len(names), spec(model)['memory'], args.private_beats)
-        c = conversation(env.client, system, player_schema(names), label=name, ledger=env.ledger,
+            return random_seat(name, bots, names, script)
+        system = player_system(len(names), spec(model)['memory'], args.private_beats, script)
+        c = conversation(env.client, system, player_schema(names, script), label=name, ledger=env.ledger,
                          semaphore=env.semaphore, on_call=game.record_call, model=model, effort=effort,
                          max_tokens=args.max_output, ttl=ttl, flex=args.flex)
         convs.append((name, c))
         return ModelSeat(c)
 
     game.seat_factory = seat
-    config = {'protocol': PROTOCOL, 'model': args.model, 'good_model': args.good_model, 'evil_model': args.evil_model,
+    config = {'protocol': PROTOCOLS[script.key], 'script': script.key, 'demon': demon, 'model': args.model, 'good_model': args.good_model, 'evil_model': args.evil_model,
               'player_effort': args.effort, 'good_effort': args.good_effort or args.effort,
               'evil_effort': args.evil_effort or args.effort, 'max_output_tokens': args.max_output,
               'seat_models': getattr(args, 'seat_model', None) or [],
@@ -160,7 +171,7 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None):
               'max_days': args.days, 'human': bool(humans), 'characters': characters, 'probes': args.probes,
               'openai_tier': 'flex' if args.flex else 'default',
               'players': len(names), 'players_arg': str(args.players),
-              'player_prompt_sha': hashlib.sha256(player_system(len(names), private_beats=args.private_beats).encode()).hexdigest()[:12]}
+              'player_prompt_sha': hashlib.sha256(player_system(len(names), private_beats=args.private_beats, script=script).encode()).hexdigest()[:12]}
     (out / 'config.json').write_text(json.dumps(config, indent=2))
     return game, convs
 
@@ -183,8 +194,8 @@ def summary(result, out):
     print(f'logs: {out}')
 
 
-async def play_one(args, seed, out, env, humans=None, serve=None, minion=None):
-    game, convs = build(args, seed, out, env, humans, minion)
+async def play_one(args, seed, out, env, humans=None, serve=None, minion=None, demon=None):
+    game, convs = build(args, seed, out, env, humans, minion, demon)
     if serve:
         serve(game)
     try:
@@ -199,11 +210,19 @@ async def run_batch(args):
     env = shared(args)
     base = args.seed if args.seed is not None else random.randrange(2 ** 32)
     stamp = time.strftime('%Y%m%d-%H%M%S')
+    script, protocol = SCRIPTS[args.script], PROTOCOLS[args.script]
+    runs, minions = GAMES / protocol, script.minions
+
+    def listed(text, allowed, option):
+        picks = [x.strip() for x in text.split(',')] if text else None
+        assert not picks or all(x in allowed for x in picks), f'{option} must name: {allowed}'
+        return picks
+    forced = listed(getattr(args, 'minions', None), minions, '--minions')
+    demons = listed(getattr(args, 'demons', None), script.demons, '--demons')
     if args.games == 1 and not args.swap:
-        out = Path(args.out) if args.out else RUNS / f'{stamp}-{base}'
-        minion = args.minions.split(',')[0].strip() if getattr(args, 'minions', None) else None
-        return [await play_one(args, base, out, env, minion=minion)]
-    root = Path(args.out) if args.out else RUNS / f'batch-{stamp}'
+        out = Path(args.out) if args.out else runs / f'{stamp}-{base}'
+        return [await play_one(args, base, out, env, minion=forced and forced[0], demon=demons and demons[0])]
+    root = Path(args.out) if args.out else runs / f'batch-{stamp}'
     limit = asyncio.Semaphore(args.parallel or 10 ** 6)  # 0 = every game of the batch at once (swaps included)
     numbers = parse_only(args.only) if args.only else range(1, args.games + 1)
 
@@ -211,26 +230,27 @@ async def run_batch(args):
                                     'evil_model': args.good_model or args.model,
                                     'good_effort': args.evil_effort, 'evil_effort': args.good_effort})
 
-    forced = [m.strip() for m in args.minions.split(',')] if getattr(args, 'minions', None) else None
-    assert not forced or all(m in MINIONS for m in forced), f'--minions must name Minions: {MINIONS}'
-
     async def one(k, a=args, suffix=''):  # game k gets seed base + k - 1, and a guaranteed Minion: the plan's
         # choice (--minions, one per game, so a batch can balance them) or else picked by the seed
         minion = None if args.characters else (forced[(k - 1) % len(forced)] if forced
-                                               else MINIONS[(base + k - 1) % len(MINIONS)])
+                                               else minions[(base + k - 1) % len(minions)])
+        # with several Demons on the script, each comes up equally often too, with every Minion in turn
+        demon = None if args.characters or len(script.demons) == 1 else (
+            demons[(k - 1) % len(demons)] if demons else
+            script.demons[((base + k - 1) + (base + k - 1) // len(minions)) % len(script.demons)])
         out = root / f'game-{k:02d}{suffix}'
         done = out / 'result.json'
         cfg = out / 'config.json'
-        if cfg.exists() and json.loads(cfg.read_text()).get('protocol') != PROTOCOL:
-            raise SystemExit(f'{out} holds {json.loads(cfg.read_text()).get("protocol")} games; write {PROTOCOL} games '
-                             f'to a new folder (games/{PROTOCOL}/...)')
+        if cfg.exists() and json.loads(cfg.read_text()).get('protocol') != protocol:
+            raise SystemExit(f'{out} holds {json.loads(cfg.read_text()).get("protocol")} games; write {protocol} games '
+                             f'to a new folder (games/{protocol}/...)')
         if done.exists() and json.loads(done.read_text()).get('winner'):
             return json.loads(done.read_text())  # finished earlier: keep it (so a batch can be resumed)
         if out.exists() and not (out / 'checkpoint.pkl').exists():
             shutil.rmtree(out)  # an unfinished game with no checkpoint restarts from scratch
         # otherwise it continues from its last dusk (Game.restore)
         async with limit:
-            return await play_one(a, base + k - 1, out, env, minion=minion)
+            return await play_one(a, base + k - 1, out, env, minion=minion, demon=demon)
 
     side = getattr(args, 'side', 'both')
     jobs = [one(k) for k in numbers] if side != 'swap' else []
@@ -310,6 +330,9 @@ def main(argv=None):
         p = sub.add_parser(name, help=helps[name])
         p.add_argument('--seed', type=int)
         p.add_argument('--private-beats', type=int, default=6, help='whisper-only beats each day')
+        p.add_argument('--script', choices=tuple(SCRIPTS) if name != 'play' else ('tb',), default='tb',
+                       help='tb: Trouble Brewing (rated); bmr: Bad Moon Rising')
+        p.add_argument('--demons', help='comma-separated Demon for game 1, 2, ... (scripts with several; default: in rotation)')
         p.add_argument('--minions', help='comma-separated guaranteed Minion for game 1, 2, ... (tournament passes a balanced choice; '
                                             'default for a bare run: by seed)')
         p.add_argument('--public-beats', type=int, default=3, help='town-square beats before nominations')

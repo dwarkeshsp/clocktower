@@ -11,6 +11,7 @@ from clocktower.state import random_setup
 from clocktower.state import setup_error as script_setup_error
 from clocktower.llm import Reply
 from clocktower.prompts import player_system
+from clocktower.referee import ModelReferee
 from clocktower.schema import player_schema
 from clocktower.storyteller import norm
 
@@ -396,6 +397,21 @@ class GossipTests(unittest.TestCase):
             run(go())
             self.assertEqual(len(alive(g)), 6)
             self.assertIn(G, alive(g))
+
+
+    def test_the_model_referee_sees_the_facts_and_only_a_clear_true_counts(self):
+        asked = []
+
+        class Conversation:
+            async def send(self, text, meta):
+                asked.append(text)
+                return Reply({'say': 'reason', 'verdict': verdict})
+
+        for verdict, want in (('true', True), ('false', False), ('unclear', None)):
+            g = play(table(self.CHARS), 1)
+            self.assertIs(run(ModelReferee(lambda system, schema: Conversation()).truth('Gray is lying', g)), want)
+        self.assertIn('7. Gray: Zombuul (evil; alive)', asked[0])
+        self.assertIn('The statement: "Gray is lying"', asked[0])
 
 
 class EngineTests(unittest.TestCase):

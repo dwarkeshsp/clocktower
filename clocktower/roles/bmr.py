@@ -248,7 +248,7 @@ class Gossip(Role):
         speaker.memory['gossiped'] = game.day
         game.emit('gossip', {'speaker': speaker.name, 'text': text})
         if speaker.character == 'Gossip':
-            truth = await game.referee.truth(text, game.g)
+            truth = await game.referee.truth(text, game)
             speaker.memory['truth'] = (game.day, truth)
             game.note(f'The Gossip\'s statement is {"true" if truth else "false" if truth is False else "impossible to judge"}.')
 

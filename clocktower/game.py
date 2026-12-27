@@ -701,6 +701,7 @@ class Game:
     # ---- the whole game ------------------------------------------------------------------------
     # ---- checkpoints -----------------------------------------------------------------------
     CHECKPOINT = 'checkpoint.pkl'
+    CHECKPOINT_VERSION = 2  # raised whenever an older engine's checkpoint could not be continued faithfully
     STOP = 'STOP'  # touch <game>/STOP to halt that game at its next turn (it keeps its checkpoint)
 
     async def checkpoint(self, n, elapsed):
@@ -715,7 +716,7 @@ class Game:
         convs = {name: {k: getattr(seat.conversation, k) for k in ('messages', 'trimmed', 'last_input')}
                  for name, seat in self.seats.items() if hasattr(seat, 'conversation')}
         probes = self.out / 'probes.jsonl'
-        state = {'night': n, 'elapsed': elapsed, 'day': self.day, 'phase': self.phase, 'g': self.g,
+        state = {'version': self.CHECKPOINT_VERSION, 'night': n, 'elapsed': elapsed, 'day': self.day, 'phase': self.phase, 'g': self.g,
                  'rng': self.rng.getstate(), 'st_rng': getattr(getattr(self.st, 'rng', None), 'getstate', lambda: None)(),
                  'events': self.events, 'calls': self.calls, 'errors': self.errors, 'buf': self.buf,
                  'executed_today': self.executed_today, 'starting': self.starting, 'meta': self.meta, 'changes': self.changes,
@@ -732,6 +733,8 @@ class Game:
         if not path or not path.exists():
             return None
         s = pickle.loads(path.read_bytes())
+        if s.get('version') != self.CHECKPOINT_VERSION:
+            raise RuntimeError(f'{path} was written by a different version of the engine, so this game cannot be resumed')
         for k in ('day', 'phase', 'g', 'events', 'calls', 'errors', 'buf', 'executed_today', 'starting', 'meta', 'changes', 'died_today'):
             setattr(self, k, s[k])
         self.rng.setstate(s['rng'])

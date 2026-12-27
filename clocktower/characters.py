@@ -148,6 +148,8 @@ ABILITY.update({
           'tonight.',
 })
 SCRIPTS = {'tb': TB, 'bmr': BMR}
+EVERY_DEMON = {c for s in SCRIPTS.values() for c in s.demons}
+EVERY_EVIL = {c for s in SCRIPTS.values() for c in s.evil}
 
 
 def kind(character):
