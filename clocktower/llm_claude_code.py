@@ -35,8 +35,9 @@ Per-turn rules, as in the API classes:
   the last committed reply on a fork too, so nothing from a failed attempt stays in the seat's history.
 
 Usage is recorded from Claude Code's per-call report and priced at the API list price of the model
-(llm.cost), so calls.jsonl, the ledger and the result totals read as for an API game. On a subscription that is an
-API-equivalent figure, not money spent; on API billing it is roughly the bill.
+(llm.cost), so calls.jsonl and the result totals read as for an API game. On a subscription that is an API-equivalent
+figure, not money spent, so the ledger (which `--budget` caps) counts 0 and keeps the figure as `list_price`; on API
+billing it is roughly the bill, and counts.
 
 What the game folder gets: the same files as an API game. Claude Code's own transcripts stay in Claude Code's
 folder (~/.claude/projects/<working directory as a slug>/) and are not copied, because they hold the account's
@@ -432,8 +433,9 @@ class ClaudeCodeConversation(_Base):
                 run = await self.call(argv, prompt)
             usage, estimated = run.usage(self.max_tokens)
             spent = cost(self.cli_model, usage)
-            # on a subscription an API-equivalent figure, not money spent; on API billing roughly the bill
-            self.ledger.add(spent, label=self.label, route='claude-code', billing=self.billing)
+            # --budget caps money: a subscription call costs none, so the ledger gets 0 and keeps the list price beside it
+            paid = 0.0 if self.billing == 'subscription' else spent
+            self.ledger.add(paid, label=self.label, route='claude-code', billing=self.billing, list_price=spent)
             stop, action, r = run.outcome(), run.action(), run.result or {}
             extra = {'route': 'claude-code', 'billing': self.billing, 'claude_code': run.version,
                      'session': run.session, 'forked': '--fork-session' in argv, 'text': run.text(),

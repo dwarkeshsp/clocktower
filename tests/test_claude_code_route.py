@@ -532,7 +532,11 @@ class RouteTest(unittest.TestCase):
                                                   'nominate': None, 'vote': None, 'targets': [],
                                                   'slayer_shot': None}))
         line = json.loads((Path(self.tmp.name) / 'ledger.jsonl').read_text())
-        self.assertEqual((line['cost'], line['label'], line['route']), (r['cost'], 'Alex', 'claude-code'))
+        # the plan pays for it: --budget counts nothing, and the list price is kept beside it
+        self.assertEqual((line['cost'], line['list_price']), (0, r['cost']))
+        self.assertGreater(r['cost'], 0)
+        self.assertEqual(Ledger(Path(self.tmp.name) / 'ledger.jsonl').spent, 0)
+        self.assertEqual((line['label'], line['route']), ('Alex', 'claude-code'))
         self.assertEqual((r['billing'], line['billing']), ('subscription', 'subscription'))
         self.assertEqual(llm.spec(MODEL), llm.spec('claude-haiku-4-5'))
         self.assertEqual(llm.spec('cc:claude-sonnet-4-5-20250929')['thinking'], 'budget')
@@ -790,6 +794,7 @@ class GameTest(unittest.TestCase):
         ledger = Path(self.tmp.name) / 'games' / 'ledger.jsonl'
         ledger = [json.loads(line) for line in ledger.read_text().splitlines()]
         self.assertTrue(all(e['billing'] == 'api' for e in ledger))
+        self.assertTrue(all(e['cost'] == e['list_price'] > 0 for e in ledger))  # real money: --budget counts it
         self.assertTrue(all(c['env']['ANTHROPIC_API_KEY'] == 'sk-test-key' for c in self.fake.calls()))
         for path in out.rglob('*'):  # the key is passed on, never written down
             if path.is_file():
