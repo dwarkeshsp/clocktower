@@ -100,6 +100,7 @@ class HumanSeat:
         self.turn += 1
         self.deadline = time.time() + self.timeout if self.timeout else None
         self.pending = request
+        passed = {'vote': False} if request.kind == 'vote' else {}  # no answer is no hand up: don't wait for them twice
         try:
             while not (self.away and self.away()):  # someone already gone passes at once
                 wait = 2 if self.deadline is None else max(0, min(2, self.deadline - time.time()))
@@ -107,8 +108,9 @@ class HumanSeat:
                     return Reply(await asyncio.wait_for(asyncio.shield(self.future), wait))
                 except asyncio.TimeoutError:
                     if self.deadline and time.time() >= self.deadline:
-                        return Reply({})
-            return Reply({})
+                        # a move accepted at the last moment still counts: the page was told it was sent
+                        return Reply(self.future.result() if self.future.done() else passed)
+            return Reply(passed)
         finally:
             self.pending, self.future, self.deadline = None, None, None
 
