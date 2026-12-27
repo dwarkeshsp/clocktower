@@ -29,7 +29,8 @@ const matchup = (g) => {
 // ================================================================ library
 const F = { script: '', veil: store('veil') === '1' };
 const demonOf = (g) => g.seats.find((s) => KIND[s.character] === 'Demon');
-const TAGLINE = { tb: 'An Imp, a poisoned well and a town that drinks too much.', bmr: 'Too many deaths, and too many reasons for them.', sv: 'Madness, false visions and characters that change overnight.' };
+const TAGLINE = { tb: 'An Imp, a poisoned well and a town that drinks too much.', bmr: 'Too many deaths, and too many reasons for them.', sv: 'Madness, false visions and characters that change overnight.',
+  ecp: 'Old favourites from three scripts, dealt from one bag.', cat: 'A balloon, a cleaver and a spider who has read every secret.', ext: 'Puppets, puzzles and one very short fuse.' };
 
 function gameTitle(g, veil) {
   if (g.title) return g.title;

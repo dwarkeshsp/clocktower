@@ -1,4 +1,4 @@
-// Everything drawn: the three scripts' dials, tokens, the skyline and the motes in the air.
+// Everything drawn: each script's dial, tokens, the skyline and the motes in the air.
 'use strict';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,11 +13,13 @@ document.getElementById('defs').innerHTML = `
   <radialGradient id="g-moon" cx="40%" cy="36%" r="72%"><stop offset="0" stop-color="#ffb27a"/><stop offset=".45" stop-color="#e0572f"/><stop offset=".82" stop-color="#96231c"/><stop offset="1" stop-color="#4a0f14"/></radialGradient>
   <radialGradient id="g-crater" cx="60%" cy="65%" r="70%"><stop offset="0" stop-color="#c8492c"/><stop offset="1" stop-color="#8b2119"/></radialGradient>
   <radialGradient id="g-glass"><stop offset="0" stop-color="#f7d4ff"/><stop offset="1" stop-color="#a24be0"/></radialGradient>
+  <radialGradient id="g-pool"><stop offset="0" stop-color="#3f9db0"/><stop offset=".6" stop-color="#17567d"/><stop offset="1" stop-color="#0a2547"/></radialGradient>
+  <radialGradient id="g-socket"><stop offset="0" stop-color="#fffbe0"/><stop offset=".55" stop-color="#ffe35a"/><stop offset="1" stop-color="#c98a1c"/></radialGradient>
   <linearGradient id="g-shroud" x1="0" x2="1"><stop offset="0" stop-color="#17131c"/><stop offset=".5" stop-color="#3a3342"/><stop offset="1" stop-color="#120f16"/></linearGradient>
   <clipPath id="c-moon"><circle r="478"/></clipPath>
   <path id="p-arc" d="M 9.5 50 A 40.5 40.5 0 0 0 90.5 50"/>`;
 
-// ---- dials: a lit clock face, a blood moon, a rose window. Drawn around (0,0), radius 480.
+// ---- dials: a lit clock face, a blood moon, a rose window, a carousel, a pool of catfish, a coil of cable. Drawn around (0,0), radius 480.
 const ROMAN = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
 const DIALS = {
   tb: () => `<circle r="480" fill="#2a1210"/><circle r="462" fill="url(#g-clock)"/>
@@ -43,6 +45,22 @@ const DIALS = {
       <circle cy="-420" r="17" fill="#a9d25a" stroke="#150a22" stroke-width="6" transform="rotate(15)"/></g>`)}
     <circle r="90" fill="url(#g-glass)" stroke="#150a22" stroke-width="12"/>
     ${times(6, (i) => `<path d="M0-82C26-56 26-30 0-6C-26-30-26-56 0-82Z" fill="#7a2fb0" transform="rotate(${i * 60})"/>`)}`,
+  ecp: () => `<circle r="480" fill="#0c1d14"/>
+    ${times(24, (i) => `<circle cy="-438" r="${i % 2 ? 46 : 50}" fill="${i % 2 ? '#f3e3b8' : '#2f8a55'}" stroke="#0c1d14" stroke-width="8" transform="rotate(${i * 15})"/>`)}
+    ${times(12, (i) => `<path d="M0 0L-113.9-425A440 440 0 0 1 113.9-425Z" fill="${['#f3e3b8', '#2f8a55', '#f3e3b8', '#d9503f'][i % 4]}" stroke="#0c1d14" stroke-width="8" transform="rotate(${i * 30})"/>`)}
+    <circle r="300" fill="none" stroke="#0c1d14" stroke-width="34"/>
+    ${times(24, (i) => `<circle cy="-300" r="10" fill="${i % 2 ? '#ffd968' : '#fff6d6'}" transform="rotate(${i * 15})"/>`)}
+    <path d="${times(16, (i) => `${i ? 'L' : 'M'}${polar(i % 2 ? 74 : 158, i * 22.5).map((v) => v.toFixed(0)).join(' ')}`)}Z" fill="#ffd968" stroke="#0c1d14" stroke-width="10"/>`,
+  cat: () => `<circle r="480" fill="#04101f"/><circle r="462" fill="url(#g-pool)"/>
+    ${times(5, (i) => `<circle r="${120 + 78 * i}" fill="none" stroke="#9fe9e4" stroke-width="${7 - i}" stroke-dasharray="${260 + 90 * i} ${60 + 22 * i}" opacity="${(.6 - .09 * i).toFixed(2)}" transform="rotate(${i * 47})"/>`)}
+    ${times(8, (i) => `<g transform="rotate(${i * 45}) translate(0 -326) scale(.36) translate(-256 -256)" fill="${i % 2 ? '#0a2a4a' : '#e9f6e4'}">${ICONS._fish}</g>`)}
+    <circle r="92" fill="#eef8ea"/><circle cx="26" cy="-18" r="74" fill="#c4e6dc" opacity=".6"/>`,
+  ext: () => `<circle r="480" fill="#0b0d16"/><circle r="462" fill="#242a44"/>
+    ${times(4, (i) => `<circle r="${424 - 50 * i}" fill="none" stroke="#0b0d16" stroke-width="42"/><circle r="${424 - 50 * i}" fill="none" stroke="${i % 2 ? '#f2d43c' : '#e98a2b'}" stroke-width="30"/>
+      <circle r="${431 - 50 * i}" fill="none" stroke="#fff3b0" stroke-width="5" opacity=".55" stroke-dasharray="170 120" transform="rotate(${i * 33})"/>`)}
+    <circle r="236" fill="#0b0d16"/><circle r="220" fill="url(#g-socket)"/>
+    ${times(12, (i) => `<path d="M0-206V-182" stroke="#0b0d16" stroke-width="9" transform="rotate(${i * 30})"/>`)}
+    <g transform="scale(.56) translate(-256 -256)" fill="#1a1d2c">${ICONS._bolt}</g>`,
 };
 const HANDS = `<g id="hand-long" class="hand"><path d="M-9 60L-6-292L0-326L6-292L9 60Z"/></g>
   <g id="hand-short" class="hand"><path d="M-13 50L-9-168C-34-190-22-222 0-246C22-222 34-190 9-168L13 50Z"/></g><circle r="22" class="hub"/>`;
@@ -103,8 +121,8 @@ const Motes = {
       if (document.hidden || t - last < 33) return;
       const dt = Math.min(.1, (t - last) / 1000); last = t;
       g.clearRect(0, 0, c.width, c.height);
-      const petals = this.kind === 'sv', up = this.kind === 'tb';
-      g.fillStyle = petals ? '#cf7be0' : up ? '#ffb159' : '#d9c4bd';
+      const petals = this.kind === 'sv', up = this.kind !== 'bmr' && !petals;
+      g.fillStyle = { sv: '#cf7be0', bmr: '#d9c4bd', ecp: '#ffe08a', cat: '#a5e8ea', ext: '#ffe95c' }[this.kind] || '#ffb159';
       for (const m of this.list) {
         m.a += dt * m.z;
         m.y += (up ? -1 : 1) * dt * m.z * (petals ? .045 : .03);

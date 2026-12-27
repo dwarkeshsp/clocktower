@@ -1,8 +1,11 @@
-/* One dark world, three moods: each script sets its own sky, accent and glow. */
+/* One dark world, many moods: each script sets its own sky, accent and glow. */
 :root { color-scheme: dark; --ink: #f1e6d2; --dim: #b9a995; --good: #7db8f2; --evil: #ff6b67; --panel: rgba(14, 9, 14, .78); --rule: rgba(241, 230, 210, .17); }
 body[data-script=all], body[data-script=tb] { --deep: #140a10; --high: #3a1a26; --acc: #f0a24e; --far: #4a2430; --mid: #1d0d14; --near: #10070b; --dawn: #a4573f; --noon: #7a5548; --dusk: #7c2320; }
 body[data-script=bmr] { --deep: #060f16; --high: #12303b; --acc: #ff7a4d; --far: #1b404b; --mid: #0b1c24; --near: #050c11; --dawn: #7d4a48; --noon: #3f6570; --dusk: #6b1f1e; }
 body[data-script=sv] { --deep: #120919; --high: #3a1b56; --acc: #dd8cf5; --far: #4b2870; --mid: #1d0d2c; --near: #0d0614; --dawn: #93487f; --noon: #6a5592; --dusk: #6a1a55; }
+body[data-script=ecp] { --deep: #08130d; --high: #1c4430; --acc: #ffd15c; --far: #255a3f; --mid: #0f2a1c; --near: #06120b; --dawn: #a8763f; --noon: #4f8264; --dusk: #7a3a24; }
+body[data-script=cat] { --deep: #050d1a; --high: #123a63; --acc: #72e0d6; --far: #1c4a78; --mid: #0b2140; --near: #040b17; --dawn: #6f7fa6; --noon: #3f7fa0; --dusk: #35407f; }
+body[data-script=ext] { --deep: #0b0c14; --high: #2b3152; --acc: #ffe14d; --far: #3a4168; --mid: #161a2c; --near: #080911; --dawn: #a07a3c; --noon: #69719a; --dusk: #6a3f2c; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--deep); color: var(--ink); font: 17px/1.45 'EB Garamond', Georgia, serif; overflow-x: clip; }
@@ -42,6 +45,7 @@ body[data-sky=night] .night, body[data-sky=dawn] .dawn, body[data-sky=day] .day,
 #posters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: -34px; position: relative; }
 .poster { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; text-align: left; min-height: clamp(170px, 24vw, 270px); padding: 16px 18px; overflow: hidden; border: 1px solid rgba(241, 230, 210, .25); border-radius: 10px; }
 .poster[data-s=tb] { background: linear-gradient(200deg, #6d2a20, #1c0c0e 80%); } .poster[data-s=bmr] { background: linear-gradient(200deg, #1c4a56, #071218 80%); } .poster[data-s=sv] { background: linear-gradient(200deg, #5b2c86, #160a21 80%); }
+.poster[data-s=ecp] { background: linear-gradient(200deg, #2f7a50, #08150d 80%); } .poster[data-s=cat] { background: linear-gradient(200deg, #1d5f94, #050f20 80%); } .poster[data-s=ext] { background: linear-gradient(200deg, #4a5282, #0b0d18 80%); }
 .poster svg { position: absolute; width: 78%; right: -14%; top: -22%; transition: transform .8s; }
 .poster:hover svg { transform: rotate(6deg); }
 .poster::after { content: ''; position: absolute; inset: 35% 0 0; background: linear-gradient(transparent, rgba(8, 4, 8, .88)); }
