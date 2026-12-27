@@ -103,7 +103,8 @@ python -m clocktower watch                       # spectator app at http://127.0
 ```
 
 A game directory holds `transcript.md` (an omniscient replay with every seat's thinking), `events.jsonl` (every
-event, with who could see it), `calls.jsonl` (every API call with tokens and cost), `probes.jsonl` (belief probes),
+event, with who could see it), `calls.jsonl` (every API call with tokens and cost), `probes.jsonl` (belief probes, only with
+`--probes`; in a tournament plan, `"args": ["--probes"]`),
 `conversations/` (each seat's full API conversation), `config.json` and `result.json`. `replay DIR --view Casey`
 shows the game as one seat saw it (`--thinking` adds its reasoning). Spend is appended to `games/ledger.jsonl`, and
 `--budget` (default $1,000) caps it.

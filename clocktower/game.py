@@ -66,7 +66,7 @@ def fmt(value):
 
 class Game:
     def __init__(self, seats, storyteller=None, *, names=NAMES, seed=None, private_beats=6, public_beats=3, max_days=10,
-                 waves=3, characters=None, minion=None, out=None, seat_factory=None, probes=True, script='tb', demon=None,
+                 waves=3, characters=None, minion=None, out=None, seat_factory=None, probes=False, script='tb', demon=None,
                  referee=None):
         """`seats` maps names to seats; alternatively `seat_factory(name, team)` creates them once the
         characters are dealt (so, for example, the evil team can use a different model). `probes` asks

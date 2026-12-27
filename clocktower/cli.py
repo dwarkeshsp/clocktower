@@ -375,8 +375,9 @@ def main(argv=None):
                                 'rate limits are handled by retries)')
             p.add_argument('--flex', action='store_true',
                            help='OpenAI Flex tier (half price, but throttled under load: calls can take minutes)')
-            p.add_argument('--no-probes', dest='probes', action='store_false',
-                           help='skip the out-of-game belief probes (probes.jsonl)')
+            p.add_argument('--probes', action=argparse.BooleanOptionalAction, default=False,
+                           help='also ask the out-of-game belief probes (probes.jsonl): who each seat suspects. They leave '
+                                'the game unchanged and add about 12%% to its cost, so they are off unless asked for')
             p.add_argument('--workspace', default=os.environ.get('ANTHROPIC_WORKSPACE_ID', ''),
                            help='Anthropic workspace id sent with every request (default: $ANTHROPIC_WORKSPACE_ID; '
                                 'only needed if your organisation requires one)')

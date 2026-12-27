@@ -67,7 +67,8 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
 
 ## Measurement
 - Winner, day and reason for every game; every call's tokens and cost; every seat's thinking.
-- Belief probes (out-of-game forks that leave the game untouched): at dawn of day 1 and before each
+- Belief probes, only with `--probes` (out-of-game forks that leave the game untouched; off by default since
+  Dec 27, 2026, to save about 12% of a game's cost; every rated v17 game before that has them): at dawn of day 1 and before each
   day's nominations, good seats give P(evil), P(Demon) and a guess for every player; evil seats
   predict what the town believes.
 - Ratings: one Bradley–Terry fit with a detection rating (as good) and a deception rating (as evil)
