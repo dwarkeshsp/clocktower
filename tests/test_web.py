@@ -59,6 +59,12 @@ def wait(cond, timeout=60, step=0.02):
     return False
 
 
+def settled(t):
+    """Whether the table's game thread has ended. A game is 'over' a moment before its thread saves the table;
+    closing the database under that save can crash the interpreter."""
+    return wait(lambda: not any(th.name == f'game-{t.id}' and th.is_alive() for th in threading.enumerate()), 30)
+
+
 def play(t, tokens, rng, until=lambda: False, timeout=90):
     """Answer every pending turn for these people until the game ends or `until()`; returns turns taken."""
     seen, turns, end = {tok: 0 for tok in tokens}, 0, time.time() + timeout
@@ -353,7 +359,7 @@ class PersistenceTest(unittest.TestCase):
             (out / 'STOP').touch()
             for seat in list(t.seats.values()):
                 seat.submit({})
-            self.assertTrue(wait(lambda: not any(th.name == f'game-{t.id}' and th.is_alive() for th in threading.enumerate()), 30))
+            self.assertTrue(settled(t))
             (out / 'STOP').unlink()
             h1.store.db.close()
 
@@ -370,6 +376,7 @@ class PersistenceTest(unittest.TestCase):
             play(t2, [a, b], rng)
             self.assertEqual(t2.status, 'over', t2.error)
             self.assertIn(t2.state(b, 0)['reveal']['winner'], ('good', 'evil'))
+            self.assertTrue(settled(t2))
             h2.store.db.close()
 
             # a finished game still shows after another restart (from the saved reveal and the logs)
@@ -517,6 +524,7 @@ class KeyTest(unittest.TestCase):
             ev = Path(t.out) / 'events.jsonl'
             ev.write_text(ev.read_text() + json.dumps({'error': f'Incorrect API key provided: {KEY[:8]}***{KEY[-4:]}'}) + '\n')
             t.scrub()
+            self.assertTrue(settled(t))
             h.shutdown()
             h.store.db.close()
             leaks = []
