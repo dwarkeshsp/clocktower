@@ -20,7 +20,9 @@ from unittest import mock
 
 import clocktower.web as web
 from clocktower.agents import HumanSeat, Request
+from clocktower.characters import SCRIPTS
 from clocktower.check_play import PlayCheck
+from clocktower.game import Game
 from clocktower.llm import BudgetExceeded
 from clocktower.state import Grimoire
 from clocktower.web import Hub, PlayLedger, RateLimited, Settings, Table, assign, clean, evil_seats, redact, run_game
@@ -179,6 +181,43 @@ class GameTest(unittest.TestCase):
             self.assertGreater(turns, 10)
             self.assertIn('Night 1', t.transcript(a))
             self.assertEqual(len(final['players']), 10)
+
+    def test_people_play_the_other_scripts(self):
+        for script in ('bmr', 'sv'):
+            with self.subTest(script), tempfile.TemporaryDirectory() as d:
+                t = Table(args(d))
+                a = t.join('Ann', 'good', t.host_key)
+                b = t.join('Bo', 'evil')
+                t.set_config(a, {'script': script})
+                t.start(a)
+                play(t, [a, b], random.Random(3))
+                self.assertEqual(t.status, 'over', t.error)
+                final = t.state(a, 0)
+                self.assertIn(final['reveal']['winner'], ('good', 'evil'))
+                self.assertTrue({s['character'] for s in final['reveal']['seats']} <= set(SCRIPTS[script].all))
+                self.assertEqual(final['script'], script)
+                self.assertEqual(t.rules()['script'], SCRIPTS[script].name)
+                self.assertIn(SCRIPTS[script].demons[0], t.rules()['text'])
+
+    def test_a_lunatic_sees_what_a_demon_would(self):
+        for seed in range(400):
+            g = Game({}, seed=seed, script='bmr')
+            asyncio.run(g.setup())
+            fool = next((p for p in g.g.players if p.character == 'Lunatic'), None)
+            if fool:
+                break
+        view = lambda name: Table.seat_view(g.g, g.starting, name, set(), set())[0]
+        mine, demon = view(fool.name), view(g.g.demon().name)
+        self.assertEqual((mine['kind'], mine['evil']), ('Demon', True))
+        self.assertEqual(mine['known'], dict.fromkeys(fool.memory['minions'], 'Minion'))
+        self.assertEqual({k: len(v) for k, v in mine.items() if k in ('known', 'bluffs')},
+                         {k: len(v) for k, v in demon.items() if k in ('known', 'bluffs')})
+        # nobody who asked for good is made the Lunatic: they would know at once
+        for k in range(50):
+            self.assertNotEqual(assign([('a', 'good')], g.g.players, random.Random(k))['a'], fool.name)
+        good = {p.name for p in g.g.players if not p.evil}  # (unless every good seat is asked for)
+        everyone = assign([(i, 'good' if i < len(good) else 'evil') for i in range(len(g.g.players))], g.g.players, random.Random(0))
+        self.assertEqual({everyone[i] for i in range(len(good))}, good)
 
 
 class PaceTest(unittest.TestCase):

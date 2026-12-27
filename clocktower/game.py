@@ -297,7 +297,8 @@ class Game:
     def revive(self, p, cause):
         p.alive = True
         self.g.remove_effects(p)
-        p.memory = {'new': self.day}  # they have their ability again, once-per-game ones too
+        told = {k: p.memory[k] for k in ('minions', 'bluffs') if k in p.memory}  # (a Lunatic goes on believing it)
+        p.memory = {'new': self.day, **told}  # they have their ability again, once-per-game ones too
         self.emit('revived', {'player': p.name, 'cause': cause}, 'audit')
 
     def changed(self, p, cause):

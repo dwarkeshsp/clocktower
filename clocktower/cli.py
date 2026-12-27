@@ -38,7 +38,7 @@ from .characters import SCRIPTS
 from .game import ALL_NAMES, Game
 from .llm import MODEL, Ledger, conversation, limiter, make_client, spec
 from .prompts import player_system
-from .referee import ModelReferee
+from .referee import REFEREE, ModelReferee
 from .schema import player_schema
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,7 +46,6 @@ GAMES = ROOT / 'games'
 PROTOCOL = 'v17'  # frozen (docs/PROTOCOL.md); a change that affects play bumps it and adds to docs/protocol-history.md
 RUNS = GAMES / PROTOCOL  # new games go here by default
 PROTOCOLS = {'tb': PROTOCOL, 'bmr': 'bmr-1', 'sv': 'sv-1'}  # each script's own protocol; only Trouble Brewing's is frozen and rated
-REFEREE = 'claude-sonnet-5-5'  # rules on free text (referee.py): the same model in every game
 
 
 @dataclass
@@ -143,7 +142,7 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
     if any(m != 'random' for m in (args.good_model or args.model, args.evil_model or args.model)):  # (a free game stays free)
         game.referee = ModelReferee(lambda system, schema: conversation(
             env.client, system, schema, label='referee', ledger=env.ledger, semaphore=env.semaphore,
-            on_call=game.record_call, model=REFEREE, effort='medium', max_tokens=4000))
+            on_call=game.record_call, model=getattr(args, 'referee', None) or REFEREE, effort='medium', max_tokens=4000))
     assigned, people = {}, {}  # seat -> (model, effort) and seat -> HumanSeat, fixed once the characters are dealt
     bots = random.Random(seed + 1)
 
@@ -339,7 +338,7 @@ def main(argv=None):
         p = sub.add_parser(name, help=helps[name])
         p.add_argument('--seed', type=int)
         p.add_argument('--private-beats', type=int, default=6, help='whisper-only beats each day')
-        p.add_argument('--script', choices=tuple(SCRIPTS) if name != 'play' else ('tb',), default='tb',
+        p.add_argument('--script', choices=tuple(SCRIPTS), default='tb',
                        help='tb: Trouble Brewing (rated); bmr: Bad Moon Rising; sv: Sects & Violets')
         p.add_argument('--demons', help='comma-separated Demon for game 1, 2, ... (scripts with several; default: in rotation)')
         p.add_argument('--minions', help='comma-separated guaranteed Minion for game 1, 2, ... (tournament passes a balanced choice; '
