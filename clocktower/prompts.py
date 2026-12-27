@@ -197,10 +197,15 @@ DAWN_QUIET = [
 ]
 
 
-
 def dawn_narration(r, deaths):
     """A line of dawn narration for the scripted Storyteller (it never hints at characters or causes)."""
     if not deaths:
         return r.choice(DAWN_QUIET)
     dead = deaths[0] if len(deaths) == 1 else ', '.join(deaths[:-1]) + ' and ' + deaths[-1]
-    return r.choice(DAWN_DEATHS).format(dead=dead)
+    line = r.choice(DAWN_DEATHS)
+    if len(deaths) > 1:
+        for one, many in (('{dead} is ', '{dead} are '), ('{dead} was ', '{dead} were '), ('{dead} does ', '{dead} do '),
+                          ('their name', 'their names'), ('the doorstep of', 'the doorsteps of'),
+                          ('there is only an empty chair', 'there are only empty chairs')):
+            line = line.replace(one, many)
+    return line.format(dead=dead)
