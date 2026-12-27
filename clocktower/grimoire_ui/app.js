@@ -302,7 +302,7 @@ function chronicle(st) {
 function suspicion(st) {
   if (S.view === 'town') return '<p>The town square shows only what everyone heard. Choose the Storyteller or a player above to see beliefs.</p>';
   const rounds = surveys(st).slice(-7);
-  if (!rounds.length) return `<p>${S.g.beliefs.length ? 'The first survey is taken at dawn on day 1.' : 'No belief surveys were recorded in this game.'}</p>`;
+  if (!rounds.length) return '<p>The first survey is taken at dawn on day 1.</p>';
   const cell = (v) => v == null ? '<td></td>' : `<td><i style="background:rgba(255,86,80,${(v / 118 + .05).toFixed(2)})">${v}</i></td>`;
   const table = (k) => `<table><thead><tr><th></th>${rounds.map((r) => `<th>${r.at === 'dawn' ? 'Dawn' : 'Day ' + r.n}</th>`).join('')}</tr></thead><tbody>
     ${S.g.seats.map((s) => `<tr><th class="${S.view === 'all' || st.over ? st.teams[s.name] : ''}">${esc(s.name)}</th>${rounds.map((r) => cell(doubt(r, s.name)[k])).join('')}</tr>`).join('')}</tbody></table>`;
@@ -334,6 +334,7 @@ function dossier(st) {
 function drawSide(st) {
   for (const b of $('tabs').querySelectorAll('button')) b.setAttribute('aria-selected', b.dataset.tab === S.tab);
   $('tab-who').textContent = S.who || 'Player';
+  $('tab-doubt').hidden = !S.g.beliefs.length;      // most games are played without the surveys
   const page = $('page'), keep = page.scrollTop;
   page.innerHTML = { log: chronicle, doubt: suspicion, who: dossier }[S.tab](st);
   if (S.tab !== 'log') { page.scrollTop = S.fresh ? 0 : keep; S.fresh = false; return; }
