@@ -1,4 +1,8 @@
-"""Trouble Brewing characters: types, ability text and night order."""
+"""Characters by script: types, ability text and the order they wake in.
+
+A script is data: which characters it has and when they wake. What each character does is its card in
+clocktower/roles/. The module-level names (TOWNSFOLK, MINIONS, ...) are Trouble Brewing's, the rated script."""
+from dataclasses import dataclass, field
 
 TOWNSFOLK = ['Washerwoman', 'Librarian', 'Investigator', 'Chef', 'Empath', 'Fortune Teller',
              'Undertaker', 'Monk', 'Ravenkeeper', 'Virgin', 'Slayer', 'Soldier', 'Mayor']
@@ -40,6 +44,42 @@ ABILITY = {
     'Imp': 'Each night*, choose a player: they die. If you kill yourself this way, a Minion becomes the Imp.',
 }
 
+
+@dataclass(frozen=True)
+class Script:
+    """`first` and `other` are the night's rounds of questions: the players in a round are asked at once and
+    resolved in the order listed, and a later round is only asked of players it still applies to (someone
+    killed earlier tonight is not woken). `first_info` and `other_info` are the order in which abilities
+    that only learn something are told it, after all the choices. `setup` is the order of setup decisions."""
+    key: str
+    name: str
+    townsfolk: list
+    outsiders: list
+    minions: list
+    demons: list
+    first: list
+    other: list
+    first_info: list
+    other_info: list
+    setup: list
+    outsider_change: dict = field(default_factory=dict)  # character -> possible changes to the Outsider count
+
+    @property
+    def good(self):
+        return self.townsfolk + self.outsiders
+
+    @property
+    def evil(self):
+        return self.minions + self.demons
+
+    @property
+    def all(self):
+        return self.good + self.evil
+
+    def kind(self, character):
+        return kind(character)
+
+
 # Night order. "*" abilities (Monk, Imp, Undertaker) do not act on the first night.
 FIRST_NIGHT = ['Poisoner', 'Washerwoman', 'Librarian', 'Investigator', 'Chef', 'Empath',
                'Fortune Teller', 'Butler', 'Spy']
@@ -47,16 +87,25 @@ OTHER_NIGHTS = ['Poisoner', 'Monk', 'Scarlet Woman', 'Imp', 'Ravenkeeper', 'Empa
                 'Fortune Teller', 'Undertaker', 'Butler', 'Spy']
 
 
+TB = Script('tb', 'Trouble Brewing', TOWNSFOLK, OUTSIDERS, MINIONS, DEMONS,
+            first=[('Poisoner', 'Fortune Teller', 'Butler')],
+            other=[('Poisoner', 'Monk', 'Imp'), ('Fortune Teller', 'Butler')],
+            first_info=FIRST_NIGHT, other_info=OTHER_NIGHTS,
+            setup=['Drunk', 'Fortune Teller', 'bluffs'], outsider_change={'Baron': (2,)})
+SCRIPTS = {'tb': TB}
+
+
 def kind(character):
-    if character in TOWNSFOLK: return 'Townsfolk'
-    if character in OUTSIDERS: return 'Outsider'
-    if character in MINIONS: return 'Minion'
-    if character in DEMONS: return 'Demon'
+    for s in SCRIPTS.values():
+        for name, group in (('Townsfolk', s.townsfolk), ('Outsider', s.outsiders), ('Minion', s.minions),
+                            ('Demon', s.demons)):
+            if character in group:
+                return name
     raise KeyError(character)
 
 
 def is_evil_character(character):
-    return character in MINIONS or character in DEMONS
+    return kind(character) in ('Minion', 'Demon')
 
 
 def card(character):
@@ -64,11 +113,12 @@ def card(character):
     return f'{character} ({kind(character)}, {team} team): {ABILITY[character]}'
 
 
-def script_text():
+def script_text(script=TB):
     """The character sheet every player and the Storyteller sees."""
     lines = []
-    for title, group in [('Townsfolk (good)', TOWNSFOLK), ('Outsiders (good)', OUTSIDERS),
-                         ('Minions (evil)', MINIONS), ('Demon (evil)', DEMONS)]:
+    for title, group in [('Townsfolk (good)', script.townsfolk), ('Outsiders (good)', script.outsiders),
+                         ('Minions (evil)', script.minions),
+                         ('Demon (evil)' if len(script.demons) == 1 else 'Demons (evil)', script.demons)]:
         lines.append(f'{title}:')
         lines += [f'- {c}: {ABILITY[c]}' for c in group]
     lines.append('(* = not on the first night)')

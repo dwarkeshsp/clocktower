@@ -23,6 +23,8 @@ class Request:
     options: list = field(default_factory=list)   # legal targets / nominees
     alive: bool = True
     mode: str = ''              # 'private' (whispers only) or 'public' (speech only)
+    optional: bool = False      # a night choice the player may decline (no targets)
+    characters: list = field(default_factory=list)  # legal values of `character`, when one is asked for
 
 
 class ModelSeat:

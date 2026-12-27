@@ -5,7 +5,9 @@ import unittest
 from clocktower.agents import RandomSeat, ScriptedStoryteller
 from clocktower.game import NAMES, Game
 from clocktower.llm import Reply
-from clocktower.state import POLICY, Grimoire, chef_choice, info_text, pair_choice, setup_error
+from clocktower.roles.tb import chef_choice, info_text, pair_choice
+from clocktower.state import Grimoire, setup_error
+from clocktower.storyteller import POLICY
 
 A, B, C, D, E, F, G, H, I = NAMES
 BLANK = {'say': '', 'whispers': [], 'nominate': None, 'vote': None, 'targets': [], 'slayer_shot': None}
@@ -191,7 +193,7 @@ class DayTests(unittest.TestCase):
         g = self.prepared(chars, self.nominate(H, C))  # the Butler is not a Townsfolk
         run(g.nominations())
         self.assertTrue(g.g[H].alive)
-        self.assertTrue(g.g.virgin_used)
+        self.assertTrue(g.g[C].memory['used'])
 
     def test_slayer(self):
         chars = ['Imp', 'Poisoner', 'Slayer', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Recluse']
@@ -210,27 +212,27 @@ class DayTests(unittest.TestCase):
 
     def test_butler_vote_needs_master(self):
         g = self.prepared(BASE, self.nominate(C, D, yes=[A, B, C, E, H]))
-        g.g.master = F  # votes before the Butler (H), and votes no
+        g.g[H].memory['master'] = F  # votes before the Butler (H), and votes no
         run(g.nominations())
         self.assertTrue(g.g[D].alive)
         vote = next(e for e in g.events if e['kind'] == 'vote' and e['data']['voter'] == H)
         self.assertFalse(vote['data']['yes'])  # shown as a no: nothing public reveals the Butler
         g = self.prepared(BASE, self.nominate(C, D, yes=[A, B, C, E, H]))
-        g.g.master = I  # votes after the Butler, and votes no: their hand is down, so the Butler cannot vote yes
+        g.g[H].memory['master'] = I  # votes after the Butler, and votes no: their hand is down, so the Butler cannot vote yes
         run(g.nominations())
         vote = next(e for e in g.events if e['kind'] == 'vote' and e['data']['voter'] == H)
         self.assertFalse(vote['data']['yes'])
         result = next(e for e in g.events if e['kind'] == 'vote_result')
         self.assertEqual(result['data']['votes'], 4)  # the public roll and the count always agree
         g = self.prepared(BASE, self.nominate(C, D, yes=[A, B, C, E, H, I]))
-        g.g.master = I  # votes after the Butler, and votes yes: asked first, so the Butler sees their hand up
+        g.g[H].memory['master'] = I  # votes after the Butler, and votes yes: asked first, so the Butler sees their hand up
         run(g.nominations())
         votes = [e['data']['voter'] for e in g.events if e['kind'] == 'vote']
         self.assertEqual(votes, g.vote_order(D))  # still shown in seat order
         vote = next(e for e in g.events if e['kind'] == 'vote' and e['data']['voter'] == H)
         self.assertTrue(vote['data']['yes'])
         g = self.prepared(BASE, self.nominate(C, D, yes=[A, B, C, E, F, H]))
-        g.g.master = F  # votes before the Butler, and votes yes: the Butler may vote
+        g.g[H].memory['master'] = F  # votes before the Butler, and votes yes: the Butler may vote
         run(g.nominations())
         vote = next(e for e in g.events if e['kind'] == 'vote' and e['data']['voter'] == H)
         self.assertTrue(vote['data']['yes'])
@@ -387,7 +389,7 @@ class ScriptedStorytellerTests(unittest.TestCase):
         self.assertEqual(seen, {True, False})  # "zero" is reachable, not only the Spy
 
     def test_ravenkeeper_who_picks_themselves_sees_what_they_think_they_are(self):
-        from clocktower.state import character_choice
+        from clocktower.roles.tb import character_choice
         chars = ['Imp', 'Poisoner', 'Drunk', 'Chef', 'Empath', 'Monk', 'Washerwoman', 'Soldier', 'Saint']
         g = Grimoire(NAMES, chars, drunk_as='Ravenkeeper')
         shown = {character_choice(g, g[C], 'Ravenkeeper', C).options(random.Random(s))['character'] for s in range(100)}
@@ -395,8 +397,8 @@ class ScriptedStorytellerTests(unittest.TestCase):
 
     def test_every_scripted_choice_is_legal(self):
         from clocktower.characters import TOWNSFOLK
-        from clocktower.state import (character_choice, empath_choice, fortune_teller_choice, mayor_choice,
-                                      random_setup)
+        from clocktower.roles.tb import (character_choice, empath_choice, fortune_teller_choice, mayor_choice)
+        from clocktower.state import random_setup
         for seed in range(300):
             r = random.Random(seed)
             names = NAMES[:(5, 7, 9)[seed % 3]]
@@ -405,7 +407,9 @@ class ScriptedStorytellerTests(unittest.TestCase):
             g = Grimoire(names, chars, drunk_as=r.choice([c for c in TOWNSFOLK if c not in chars]))
             g.bluffs = r.sample([c for c in TOWNSFOLK if c not in chars], 3)
             g.red_herring = r.choice([q.name for q in g.players if not q.evil])
-            g.poisoned = r.choice(names + [None])
+            poisoned = r.choice(names + [None])
+            if poisoned:
+                g.add_effect('poisoned', poisoned)
             choices = []
             for p in (q for q in g.players if not q.evil):
                 for ability in ('Washerwoman', 'Librarian', 'Investigator'):
@@ -414,7 +418,9 @@ class ScriptedStorytellerTests(unittest.TestCase):
                             fortune_teller_choice(g, p, r.sample(names, 2)),
                             character_choice(g, p, 'Undertaker', r.choice(names))]
             mayor = next(q for q in g.players if not q.evil and q.character != 'Soldier')
-            choices.append(mayor_choice(g, mayor, g.demon()))
+            table = Game({}, names=names)
+            table.g = g
+            choices.append(mayor_choice(table, mayor, g.demon()))
             for c in choices:
                 for _ in range(3):
                     v = c.options(r)
@@ -424,7 +430,7 @@ class ScriptedStorytellerTests(unittest.TestCase):
         chars = ['Imp', 'Poisoner', 'Monk', 'Drunk', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Saint']
         g = Grimoire(NAMES, chars, drunk_as='Empath')
         r = random.Random(5)
-        from clocktower.state import empath_choice
+        from clocktower.roles.tb import empath_choice
         with policy(drunk_truthful=0):
             answers = {empath_choice(g, g[D]).options(r)['number'] for _ in range(20)}
         self.assertEqual(len(answers), 1)
@@ -447,7 +453,7 @@ class ScriptedStorytellerTests(unittest.TestCase):
         """No random floor: the style alone can give an impaired player every answer a working ability
         could give in some legal game (so no plausible option is ruled out), and never an impossible
         one (which would tell them they are impaired)."""
-        from clocktower.state import chef_choice, character_choice, empath_choice, fortune_teller_choice
+        from clocktower.roles.tb import chef_choice, character_choice, empath_choice, fortune_teller_choice
         chars = ['Imp', 'Spy', 'Monk', 'Drunk', 'Chef', 'Washerwoman', 'Soldier', 'Recluse', 'Saint']
         seen = {k: set() for k in ('chef', 'empath', 'ft', 'raven', 'undertaker')}
         for seed in range(3000):
@@ -474,7 +480,7 @@ class ScriptedStorytellerTests(unittest.TestCase):
         self.assertNotIn((4, 'Imp'), seen['undertaker'])  # it could not: the game would have ended
 
     def test_the_drunk_is_sometimes_told_the_truth_all_game(self):
-        from clocktower.state import empath_choice
+        from clocktower.roles.tb import empath_choice
         chars = ['Imp', 'Poisoner', 'Monk', 'Drunk', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Saint']
         truthful = 0
         with policy():
@@ -616,7 +622,7 @@ class V6Tests(unittest.TestCase):
     def test_poison_ends_when_the_poisoner_becomes_the_imp(self):
         g = play_nights(BASE, [{B: [E]}, {A: [A], B: [D]}])
         self.assertEqual(g.g[B].character, 'Imp')
-        self.assertIsNone(g.g.poisoned)
+        self.assertFalse(g.g.impaired_names())
 
     def test_extra_whisper_recipients_are_reported_to_the_sender(self):
         g = game(BASE)
@@ -642,7 +648,7 @@ class V6Tests(unittest.TestCase):
         """A misinformed player gets what a working ability would show in their false world (a framed
         good player is the Demon): consistent, never simply the opposite of the truth, and never
         self-revealing."""
-        from clocktower.state import empath_choice, fortune_teller_choice, character_choice
+        from clocktower.roles.tb import empath_choice, fortune_teller_choice, character_choice
         chars = ['Imp', 'Poisoner', 'Monk', 'Drunk', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Saint']
         yes = 0
         with policy(drunk_truthful=0):
@@ -667,7 +673,7 @@ class V6Tests(unittest.TestCase):
         self.assertLess(yes, 150)  # random pairs mostly read NO, as for a working Fortune Teller
 
     def test_bluffs_rarely_include_the_drunks_character(self):
-        from clocktower.state import pick_bluffs
+        from clocktower.roles.tb import pick_bluffs
         from clocktower.characters import GOOD
         options = [c for c in GOOD if c not in ('Monk', 'Empath', 'Chef', 'Soldier', 'Butler', 'Saint', 'Drunk')]
         options.append('Drunk')
@@ -770,30 +776,30 @@ class V12Tests(unittest.TestCase):
     """The three Storyteller principles of the frozen protocol."""
 
     def test_poisoned_results_are_false_whenever_they_can_be(self):
-        from clocktower.state import empath_choice
+        from clocktower.roles.tb import empath_choice
         chars = ['Imp', 'Poisoner', 'Chef', 'Empath', 'Monk', 'Washerwoman', 'Soldier', 'Butler', 'Saint']
         false = n = 0
         for s in range(400):
             g = Grimoire(NAMES, chars)
-            g.poisoned = C  # the Chef; the truth is 1 pair (Imp, Poisoner)
+            g.effects = []; g.add_effect('poisoned', C)  # the Chef; the truth is 1 pair (Imp, Poisoner)
             v = chef_choice(g, g[C]).options(random.Random(s))['number']
             false += v != 1
-            g.poisoned = D  # the Empath, next to Chef and Monk: the truth is 0
+            g.effects = []; g.add_effect('poisoned', D)  # the Empath, next to Chef and Monk: the truth is 0
             n += empath_choice(g, g[D]).options(random.Random(s))['number'] != 0
         # misinformed 80% of the time, and then (nearly) always false
         self.assertGreater(false, 0.7 * 400)
         self.assertGreater(n, 0.7 * 400)
 
     def test_a_poisoned_fortune_teller_pointing_at_the_red_herring_can_hear_no(self):
-        from clocktower.state import fortune_teller_choice
+        from clocktower.roles.tb import fortune_teller_choice
         g = Grimoire(NAMES, BASE)
         g.players[3].character = g.players[3].shown = 'Fortune Teller'  # D, poisoned
-        g.red_herring, g.poisoned = E, D  # the Chef is the red herring
+        g.red_herring = E; g.add_effect('poisoned', D)  # the Chef is the red herring
         answers = {fortune_teller_choice(g, g[D], [E, F]).options(random.Random(s))['yes'] for s in range(200)}
         self.assertIn(False, answers)
 
     def test_demon_bluffs_include_an_outsider_only_with_the_drunk_in_play(self):
-        from clocktower.state import pick_bluffs
+        from clocktower.roles.tb import pick_bluffs
         from clocktower.characters import GOOD, OUTSIDERS
         options = [c for c in GOOD if c not in ('Monk', 'Empath', 'Chef', 'Soldier', 'Washerwoman')]
         for s in range(300):
@@ -802,7 +808,7 @@ class V12Tests(unittest.TestCase):
         self.assertEqual(set(with_drunk), {1})
 
     def test_no_baron_is_shown_at_a_table_without_one(self):
-        from clocktower.state import character_choice
+        from clocktower.roles.tb import character_choice
         chars = ['Imp', 'Poisoner', 'Recluse', 'Investigator', 'Undertaker', 'Monk', 'Washerwoman', 'Soldier', 'Saint']
         g = Grimoire(NAMES, chars)
         g.alive_at_execution = 9
@@ -812,7 +818,7 @@ class V12Tests(unittest.TestCase):
             self.assertNotEqual(character_choice(g, g[E], 'Undertaker', C).options(r)['character'], 'Baron')
 
     def test_an_executed_recluse_is_not_shown_as_the_imp_with_fewer_than_five_alive(self):
-        from clocktower.state import character_choice
+        from clocktower.roles.tb import character_choice
         chars = ['Imp', 'Poisoner', 'Recluse', 'Investigator', 'Undertaker', 'Monk', 'Washerwoman', 'Soldier', 'Saint']
         g = Grimoire(NAMES, chars)
         g.alive_at_execution = 4

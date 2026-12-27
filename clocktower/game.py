@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 from .agents import Request, ScriptedStoryteller
-from .characters import FIRST_NIGHT, GOOD, MINIONS, OTHER_NIGHTS, TOWNSFOLK, card
+from .characters import SCRIPTS, card
 from .llm import BudgetExceeded, SeatFailed
 
 
@@ -28,22 +28,14 @@ class Halted(RuntimeError):
 from . import probe
 from .prompts import dawn_narration
 from .render import render
-from .state import (POLICY, Grimoire, bluffs_choice, character_choice, chef_choice, drunk_as_choice, empath_choice,
-                    fortune_teller_choice, heir_choice, info_text, mayor_choice, norm, pair_choice, random_setup,
-                    red_herring_choice, setup_error, yes_choice)
+from .roles import BLUFFS
+from .state import ROLES, Grimoire, random_setup, setup_error
+from .storyteller import norm
 ALL_NAMES = ['Alex', 'Blair', 'Casey', 'Drew', 'Ellis', 'Frankie', 'Gray', 'Harper', 'Indigo', 'Jules', 'Kit',
              'Logan', 'Morgan', 'Noel', 'Oakley']
 NAMES = ALL_NAMES[:9]  # the default nine-player table
 WHISPERS = 1  # per private-time turn (v14; v7-v13 had 2): one conversation at a time
 WORDS = {'beat': 150, 'whisper': 150, 'nominate': 150, 'defense': 200, 'comment': 150, 'vote': 60}
-
-NIGHT_ACTIONS = {  # role: (number of targets, prompt, may choose self)
-    'Poisoner': (1, 'Choose a player to poison tonight and tomorrow.', True),
-    'Monk': (1, 'Choose a player (not yourself) to protect from the Demon tonight.', False),
-    'Imp': (1, 'Choose a player to kill. (Choosing yourself kills you and makes one of your Minions the new Imp.)', True),
-    'Fortune Teller': (2, 'Choose two players: you learn whether either of them is the Demon.', True),
-    'Butler': (1, 'Choose your master (not yourself): tomorrow you may only vote if they vote too.', False),
-}
 
 
 # Every seat's text reaches the others in one typography, so a model's style (curly quotes, dash and
@@ -73,14 +65,15 @@ def fmt(value):
 
 class Game:
     def __init__(self, seats, storyteller=None, *, names=NAMES, seed=None, private_beats=6, public_beats=3, max_days=10,
-                 waves=3, characters=None, minion=None, out=None, seat_factory=None, probes=True):
+                 waves=3, characters=None, minion=None, out=None, seat_factory=None, probes=True, script='tb', demon=None):
         """`seats` maps names to seats; alternatively `seat_factory(name, team)` creates them once the
         characters are dealt (so, for example, the evil team can use a different model). `probes` asks
         seats that support it for their beliefs at dawn of day 1 and before each day's nominations,
         outside the game (probe.py). Every day has
         `private_beats` of private time and `public_beats` of town square. `minion` forces the Minion
-        character of a random setup (batches rotate it so every Minion is covered). The Storyteller
-        defaults to the scripted one (state.POLICY)."""
+        character of a random setup (batches rotate it so every Minion is covered), `demon` its Demon.
+        `script` is a key of characters.SCRIPTS. The Storyteller defaults to the scripted one
+        (storyteller.POLICY)."""
         self.seats, self.names, self.seat_factory = seats, list(names), seat_factory
         self.meta = {}
         self.seed = seed if seed is not None else random.randrange(2 ** 32)
@@ -88,6 +81,7 @@ class Game:
         self.st = storyteller or ScriptedStoryteller(random.Random(self.seed ^ 0x5eed))
         self.private_beats, self.public_beats, self.minion = private_beats, public_beats, minion
         self.max_days, self.waves, self.forced = max_days, waves, characters
+        self.script, self.demon = SCRIPTS[script], demon
         self.out = Path(out) if out else None
         if self.out:
             self.out.mkdir(parents=True, exist_ok=True)
@@ -97,6 +91,9 @@ class Game:
         self.buf = {n: [] for n in self.names}
         self.executed_today = False
         self.starting = None
+        self.chosen = {}            # player -> who they chose tonight
+        self.killed = []            # who has died tonight, in order
+        self.changes = []           # every change of character or team, for the record
         self.probes, self.probe_tasks, self.probe_log = probes, [], []
 
     # ---- logging -----------------------------------------------------------------------
@@ -106,7 +103,7 @@ class Game:
                 f.write(line + '\n')
 
     def emit(self, kind, data, to='public'):
-        dead = {p.name for p in self.g.players if not p.alive} if self.g else set()
+        dead = {p.name for p in self.g.players if not p.seems_alive} if self.g else set()
         ev = {'seq': len(self.events), 'time': round(time.time(), 2), 'day': self.day, 'phase': self.phase,
               'kind': kind, 'data': data, 'to': to, 'dead': sorted(dead)}
         self.events.append(ev)
@@ -186,174 +183,192 @@ class Game:
 
     # ---- setup -------------------------------------------------------------------------------
     async def setup(self):
-        names, seating = self.names, ', '.join(self.names)
+        names, seating, script = self.names, ', '.join(self.names), self.script
         if self.forced:
             chars = list(self.forced)  # a forced setup (tests, --characters) keeps its seating order
         else:
-            chars = random_setup(self.rng, self.minion, len(names))
+            chars = random_setup(self.rng, self.minion, len(names), script, self.demon)
             self.rng.shuffle(chars)
-        err = setup_error(chars)
+        err = setup_error(chars, script)
         if err:
             raise ValueError(err)
-        self.g = g = Grimoire(names, chars)
-
-        in_play = set(chars)
-        drunk = g.with_character('Drunk')
-        if drunk:
-            drunk.shown = self.decide(drunk_as_choice([c for c in TOWNSFOLK if c not in in_play]))['character']
-        if any(p.shown == 'Fortune Teller' for p in g.players):  # the Drunk-as-Fortune-Teller too
-            g.red_herring = self.decide(red_herring_choice(g))['players'][0]
-        g.bluffs = self.decide(bluffs_choice([c for c in GOOD if c not in in_play], drunk is not None,
-                                             drunk.shown if drunk else None))['characters']
+        self.g = g = Grimoire(names, chars, script=script)
+        for step in script.setup:
+            if step == 'bluffs':
+                g.bluffs = self.decide(BLUFFS[script.key](self))['characters']
+                continue
+            for p in g.players:
+                if step in (p.character, p.shown):
+                    ROLES[step].setup(self, p)
         self.starting = {p.name: p.character for p in g.players}
         if self.seat_factory:
             self.seats = {p.name: self.seat_factory(p.name, 'evil' if p.evil else 'good') for p in g.players}
         self.emit('setup', {'seats': [{'name': p.name, 'character': p.character, 'shown': p.shown} for p in g.players],
                             'red_herring': g.red_herring, 'bluffs': g.bluffs}, 'audit')
 
+        minions = [q.name for q in g.players if q.character in script.minions]
         for p in g.players:
             left, right = names[(p.seat - 1) % len(names)], names[(p.seat + 1) % len(names)]
             lines = [f'You are {p.name}. The players, clockwise: {seating} (and back to {names[0]}). '
                      f'You sit between {left} and {right}.',
                      f'Your character: {card(p.shown)}']
-            minions = [q.name for q in g.players if q.character in MINIONS]
-            if p.character == 'Imp':
-                lines.append(f'Your Minion{"" if len(minions) == 1 else "s"}: {", ".join(minions)} (you do not know '
-                             f'which Minion characters). Three good characters not in play, for evil to bluff: '
-                             f'{", ".join(g.bluffs)}.')
-            elif p.character in MINIONS:
+            if g.is_demon(p):
+                lines.append(self.demon_intro(minions, g.bluffs))
+            elif p.character in script.minions:
                 others = [m for m in minions if m != p.name]
                 lines.append(f'The Demon is {g.demon().name}.'
                              + (f' Your fellow Minion{"" if len(others) == 1 else "s"}: {", ".join(others)} (you do not '
                                 'know which Minion characters).' if others else ''))
+            for q in g.players:
+                lines += ROLES[q.character].intro(self, q, p) or []
             self.emit('intro', {'text': '\n'.join(lines)}, [p.name])
 
-    # ---- night -------------------------------------------------------------------------------
+    @staticmethod
+    def demon_intro(minions, bluffs):
+        return (f'Your Minion{"" if len(minions) == 1 else "s"}: {", ".join(minions)} (you do not know '
+                f'which Minion characters). Three good characters not in play, for evil to bluff: '
+                f'{", ".join(bluffs)}.')
+
+    # ---- what the cards use --------------------------------------------------------------------
+    def others(self, p):
+        return [x for x in self.names if x != p.name]
+
     def targets(self, name, action, request):
         chosen = [x for x in dict.fromkeys(action.get('targets') or []) if x in request.options][:request.n_targets]
+        if request.optional and not chosen:
+            return chosen
         if len(chosen) < request.n_targets:
             chosen += self.rng.sample([x for x in request.options if x not in chosen], request.n_targets - len(chosen))
             self.emit('notice', {'text': f'(Your choice was incomplete, so the Storyteller chose for you: '
                                          f'{", ".join(chosen)}.)'}, [name])
         return chosen
 
+    async def ask_targets(self, p, kind, prompt, n=1, options=None):
+        request = Request(kind, prompt, self.day, n_targets=n, options=options or self.names)
+        return self.targets(p.name, await self.ask(p.name, request), request)
+
+    def learn(self, p, choice, target=None):
+        """The Storyteller decides `choice` and p is told the result, as their (apparent) character's information."""
+        text = ROLES[p.shown].tell(self.decide(choice), target)
+        self.emit('info', {'text': f'Night {self.day} — {p.shown}: {text}'}, [p.name])
+        return text
+
+    def note(self, text):
+        self.emit('st_note', {'text': text}, 'audit')
+
+    def become(self, p, character, cause, team=None):
+        """p is now `character` (and on `team`, if that is not simply the character's own)."""
+        p.character = p.shown = character
+        p.memory = {}
+        p.team = team
+        self.emit('becomes', {'player': p.name, 'character': character}, 'audit')
+        self.changed(p, cause)
+
+    def changed(self, p, cause):
+        self.changes.append({'day': self.day, 'phase': self.phase, 'player': p.name, 'character': p.character,
+                             'team': 'evil' if p.evil else 'good', 'cause': cause})
+
+    # ---- death: the only way anyone dies --------------------------------------------------------
+    def saved(self, victim, cause, spend=False):
+        """The character whose ability stops this death, or None. `spend` uses up what can only be used once."""
+        for q in self.g.players:
+            if ROLES[q.character].saves(self, q, victim, cause, spend):
+                return q.character
+        return None
+
+    def attack(self, demon, target):
+        """A Demon attacks a player, who dies unless something prevents it. Returns whether they did."""
+        if not target.alive or self.saved(target, 'demon', spend=True):
+            return False
+        return self.kill(ROLES[target.character].redirect(self, target, demon), 'demon')
+
     def kill(self, p, cause):
+        """p dies (every protection has been considered). Returns True if the town will see them dead."""
         g = self.g
-        before = g.alive_count()
+        if ROLES[p.character].survives(self, p, cause):
+            return True
+        before, seen = g.alive_count(), p.seems_alive
         g.die(p)
         self.emit('death', {'player': p.name, 'cause': cause}, 'audit')
-        if p.character == 'Imp' and cause != 'starpass':
-            heir = g.scarlet_woman_heir(before)
-            if heir:
-                heir.character = heir.shown = 'Imp'
-                self.emit('becomes', {'player': heir.name, 'character': 'Imp'}, 'audit')
-                self.emit('notice', {'text': 'The Demon has died — and because you are the Scarlet Woman, you are '
-                                             'now the Imp! From the next night you choose who dies.'}, [heir.name])
+        if self.phase == 'night':
+            self.killed.append(p)
+        for q in g.players:
+            ROLES[q.character].on_death(self, q, p, cause, before)
+        return seen
+
+    # ---- night -------------------------------------------------------------------------------
+    def request(self, p, n):
+        """The question p is woken with tonight, or None."""
+        ask = ROLES[p.shown].question(self, p, n)
+        if ask is None:
+            return None
+        names = [' Put your choice in `targets`.'] if ask.n else []
+        return Request('night', f'Night {n} — {p.shown}: {ask.text}{"".join(names)}', n, n_targets=ask.n,
+                       options=self.names if ask.options is None else ask.options, optional=ask.optional,
+                       characters=ask.characters)
+
+    async def wake(self, roles, n):
+        """One round of the night: ask the living players with these (apparent) characters at once, then resolve
+        their choices in the order listed."""
+        g = self.g
+        requests = {}
+        for p in g.living():
+            req = self.request(p, n) if p.shown in roles else None
+            if req:
+                requests[p.name] = req
+        acts = await self.ask_many(requests)
+        named = {}
+        for name, req in requests.items():
+            self.chosen[name] = self.targets(name, acts[name], req)
+            named[name] = self.character_named(name, acts[name], req)
+            self.emit('night_choice', {'player': name, 'role': g[name].shown,
+                                       'targets': self.chosen[name] + ([named[name]] if named[name] else [])}, 'audit')
+        for role in roles:
+            for p in [q for q in g.players if q.shown == role and q.name in requests]:
+                if not p.alive:  # killed earlier in this round, before their turn: they never woke
+                    del self.chosen[p.name]
+                    continue
+                await self.act(p, role, self.chosen[p.name], named[p.name], n)
+
+    def character_named(self, name, action, request):
+        character = action.get('character') if action.get('character') in request.characters else None
+        if request.characters and not request.optional and character is None:
+            character = self.rng.choice(request.characters)
+            self.emit('notice', {'text': f'(You named no character, so the Storyteller chose for you: {character}.)'},
+                      [name])
+        return character
+
+    async def act(self, p, role, targets, character, n):
+        for t in targets:
+            ROLES[self.g[t].character].chosen(self, self.g[t], p)
+        await ROLES[role].act(self, p, targets, character, n)
 
     async def night(self, n):
-        g, names, first = self.g, self.names, n == 1
+        g, script, first = self.g, self.script, n == 1
         self.day, self.phase = n, 'night'
-        g.poisoned = g.protected = None
+        g.tick = 2 * n - 1
+        g.effects = [e for e in g.effects if e.end is None or g.tick < e.end]
+        self.chosen, self.killed = {}, []
         self.emit('header', {'text': f'Night {n}'})
-
-        chosen = {}
-
-        async def wake(roles):
-            """Ask the living players with these (apparent) night abilities for their choices, at once."""
-            requests = {}
-            for p in g.living():
-                if p.shown not in roles or (first and p.shown in ('Monk', 'Imp')):
-                    continue
-                k, text, may_self = NIGHT_ACTIONS[p.shown]
-                options = [x for x in names if may_self or x != p.name]
-                requests[p.name] = Request('night', f'Night {n} — {p.shown}: {text} Put your choice in `targets`.', n,
-                                           n_targets=k, options=options)
-            acts = await self.ask_many(requests)
-            for name, req in requests.items():
-                chosen[name] = self.targets(name, acts[name], req)
-                self.emit('night_choice', {'player': name, 'role': g[name].shown, 'targets': chosen[name]}, 'audit')
-
-        # Official night order: the Poisoner, Monk and Imp act before the Fortune Teller and Butler, so
-        # a player killed tonight is never woken to choose. (Night 1 has no kill: one round.)
-        await wake(('Poisoner', 'Monk', 'Imp') if not first else tuple(NIGHT_ACTIONS))
-
-        def choice_of(character):
-            p = g.with_character(character)
-            return (p, chosen[p.name][0]) if p and p.name in chosen else (p, None)
-
-        _, t = choice_of('Poisoner')
-        if t:
-            g.poisoned = t
-        monk, t = choice_of('Monk')
-        if t and g.works(monk, 'Monk'):
-            g.protected = t
-
-        deaths = []
-        imp, t = choice_of('Imp')
-        if imp and t and not g.is_poisoned(imp):
-            target = g[t]
-            if target is imp and imp.name != g.protected:  # a Monk-protected Imp cannot die, so no starpass
-                before = g.alive_count()
-                self.kill(imp, 'starpass')
-                deaths.append(imp)
-                # a Scarlet Woman who can take over does; otherwise the Storyteller picks a living Minion
-                living = [q.name for q in g.living() if q.character in MINIONS]
-                heir = g.scarlet_woman_heir(before) or (g[self.decide(heir_choice(living))['players'][0]] if living else None)
-                if heir:
-                    if heir.character == 'Poisoner':
-                        g.poisoned = None  # the Poisoner's poison ends when they stop being the Poisoner
-                    heir.character = heir.shown = 'Imp'
-                    self.emit('becomes', {'player': heir.name, 'character': 'Imp'}, 'audit')
-                    self.emit('notice', {'text': f'Night {n}: the Imp killed themselves, and you are now the Imp! '
-                                                 'From tomorrow night you choose who dies.'}, [heir.name])
-            elif target.alive and not g.works(target, 'Soldier') and target.name != g.protected:
-                victim = target
-                if g.works(target, 'Mayor'):
-                    victim = g[self.decide(mayor_choice(g, target, imp))['players'][0]]
-                self.kill(victim, 'demon')
-                deaths.append(victim)
-        if not first:
-            await wake(('Fortune Teller', 'Butler'))
-        butler, t = choice_of('Butler')
-        g.master = t if butler and butler.alive else None
-
-        info = []  # (recipient, ability, choice, target for the message)
-        for d in deaths:
-            if d.shown == 'Ravenkeeper':
-                req = Request('ravenkeeper', f'Night {n}: you were killed in the night. Ravenkeeper: choose a player '
-                                             'to learn their character (`targets`).', n, n_targets=1, options=names)
-                t = self.targets(d.name, await self.ask(d.name, req), req)[0]
-                info.append((d, 'Ravenkeeper', character_choice(g, d, 'Ravenkeeper', t), t))
-        for role in (FIRST_NIGHT if first else OTHER_NIGHTS):
+        seemed = {p.name: p.seems_alive for p in g.players}
+        for p in g.players:
+            ROLES[p.shown].nightfall(self, p)
+        for roles in script.first if first else script.other:
+            await self.wake(roles, n)
+        for p in list(self.killed):
+            await ROLES[p.shown].after_night(self, p, n)
+        for role in script.first_info if first else script.other_info:
             for p in g.players:
-                if not p.alive or p.shown != role:
-                    continue
-                if role in ('Washerwoman', 'Librarian', 'Investigator'):
-                    info.append((p, role, pair_choice(g, p, role), None))
-                elif role == 'Chef':
-                    info.append((p, role, chef_choice(g, p), None))
-                elif role == 'Empath':
-                    info.append((p, role, empath_choice(g, p), None))
-                elif role == 'Fortune Teller' and p.name in chosen:
-                    info.append((p, role, fortune_teller_choice(g, p, chosen[p.name]), chosen[p.name]))
-                elif role == 'Undertaker' and g.executed_death:
-                    info.append((p, role, character_choice(g, p, 'Undertaker', g.executed_death),
-                                 g.executed_death))
+                if p.alive and p.shown == role:
+                    ROLES[role].inform(self, p, n)
 
-        for p, role, c, target in info:
-            text = info_text(role, self.decide(c), target)
-            self.emit('info', {'text': f'Night {n} — {role}: {text}'}, [p.name])
-            if role in ('Washerwoman', 'Librarian', 'Investigator'):
-                g.reminders.append(f'{p.name} ({role}) was shown: {text}')
-        spy = g.with_character('Spy')
-        if spy and spy.alive:
-            self.emit('info', {'text': f'Night {n} — Spy: you look at the Grimoire.\n'
-                                       + g.grimoire_text()}, [spy.name])
-
+        deaths = [p.name for p in g.players if seemed[p.name] and not p.seems_alive]
+        risen = [p.name for p in g.players if not seemed[p.name] and p.seems_alive]
         self.phase = 'day'
+        g.tick = 2 * n
         self.emit('header', {'text': f'Day {n}'})
-        self.emit('dawn', {'day': n, 'deaths': [d.name for d in deaths],
-                           'narration': dawn_narration(self.rng, [d.name for d in deaths])})
+        self.emit('dawn', {'day': n, 'deaths': deaths, **({'risen': risen} if risen else {}),
+                           'narration': dawn_narration(self.rng, deaths)})
         if first:
             self.probe('dawn')
 
@@ -392,9 +407,9 @@ class Game:
             requests = {}
             for name in wave:
                 prompt = f'{head} — your turn{note}. {tail}'
-                if not g[name].alive:
+                if not g[name].seems_alive:
                     prompt += ' (You are dead, but you can still ' + ('whisper.)' if private else 'talk.)')
-                requests[name] = Request(kind, prompt, n, beat=beat, alive=g[name].alive,
+                requests[name] = Request(kind, prompt, n, beat=beat, alive=g[name].seems_alive,
                                          mode='private' if private else 'public')
             acts = await self.ask_many(requests)
             if private:
@@ -409,7 +424,7 @@ class Game:
                 say = clip(acts[name].get('say'), words)
                 if say:
                     self.emit('say', {'speaker': name, 'text': say})
-            self.shots(wave, acts)
+            self.claims(wave, acts)
             if g.winner:
                 return
 
@@ -432,60 +447,34 @@ class Game:
         await self.turns(n, order, 'beat', f'Day {n}, {"private time" if private else "town square"} {k} of {total}',
                          tail, WORDS['beat'], beat=k, private=private, note=note)
 
-    def shots(self, names, acts):
-        """Slayer shots taken on these public turns, in order."""
+    def claims(self, names, acts):
+        """Abilities claimed out loud on these public turns, in order. Anyone may claim one."""
         for name in names:
-            t = acts[name].get('slayer_shot')
-            if t in self.names and t != name and not self.g.winner:
-                self.slayer(name, t)
-
-    def slayer(self, shooter, target):
-        g = self.g
-        s, t = g[shooter], g[target]
-        died = False
-        if s.alive and s.character == 'Slayer' and not g.slayer_used:
-            g.slayer_used = True
-            if not g.is_poisoned(s) and t.alive:
-                if t.character == 'Imp':
-                    died = True
-                elif t.character == 'Recluse' and not g.is_poisoned(t):
-                    died = self.decide(yes_choice(f'Slayer:{t.name}', POLICY['recluse_slain']))['yes']
-        self.emit('slayer', {'shooter': shooter, 'target': target, 'died': died})
-        if died:
-            self.kill(t, 'slayer')
-            g.check_victory()
+            for role in self.script.all:
+                if not self.g.winner:
+                    ROLES[role].claim(self, self.g[name], acts[name])
 
     def execute(self, name):
         g, p = self.g, self.g[name]
-        died = p.alive
         self.executed_today = True
-        self.emit('execution', {'player': name, 'died': died})
+        saved = self.saved(p, 'execution', spend=True) if p.alive else None
+        died = p.alive and not saved
+        self.emit('execution', {'player': name, 'died': died, **({'survived': True} if saved else {})})
+        if saved:
+            self.note(f'{name} does not die: {saved}.')
         if died:
             g.alive_at_execution = g.alive_count()
-            saint = g.works(p, 'Saint')
+            ending = ROLES[p.character].on_execution(self, p)
             self.kill(p, 'execution')
             g.executed_death = name
-            if saint:
-                g.winner, g.reason = 'evil', f'{name} was the Saint, and the Saint was executed.'
+            if ending:
+                g.winner, g.reason = ending
         g.check_victory()
 
-    def virgin(self, nominator, nominee):
-        """Returns True if the Virgin's ability executed the nominator."""
-        g, v = self.g, self.g[nominee]
-        if v.character != 'Virgin' or g.virgin_used:
-            return False
-        g.virgin_used = True
-        if not g.works(v, 'Virgin'):
-            return False
-        nom = g[nominator]
-        townsfolk = nom.character in TOWNSFOLK
-        if nom.character == 'Spy' and not g.is_poisoned(nom):
-            townsfolk = self.decide(yes_choice(f'Virgin:{nominator}', POLICY['spy_virgin']))['yes']
-        if not townsfolk:
-            return False
-        self.emit('virgin', {'nominator': nominator, 'nominee': nominee})
-        self.execute(nominator)
-        return True
+    def nominated(self, nominator, nominee):
+        """Abilities set off by a nomination. Returns True if one of them ends the day."""
+        g = self.g
+        return any([ROLES[q.character].on_nomination(self, q, g[nominator], g[nominee]) for q in g.players])
 
     def vote_order(self, nominee):
         i = self.names.index(nominee)
@@ -493,7 +482,7 @@ class Game:
 
     async def vote(self, nominee, block, top):
         g, n = self.g, self.day
-        needed = math.ceil(g.alive_count() / 2)
+        needed = math.ceil(len(g.seeming_alive()) / 2)
         required = max(needed, top + 1)
         yes, voted, early = [], set(), {}
 
@@ -506,11 +495,12 @@ class Game:
                 lines[0] += f' (more than the {top} of an earlier tied vote)'
             lines[0] += '.'
             lines.append(f'Yes so far: {", ".join(yes) if yes else "none"} ({len(yes)}).')
-            if not p.alive:
+            if not p.seems_alive:
                 lines.append('You are dead: voting yes uses your one ghost vote.')
-            if p.character == 'Butler' and p.alive and g.master:  # poisoned or not: the Butler can't tell
-                up = g.master in yes or early.get(g.master, (False,))[0]
-                lines.append(f'Your master is {g.master}: their hand is {"up, so you may vote" if up else "down, so you may not vote yes"}.')
+            leader = ROLES[p.character].votes_with(self, p)
+            if leader:  # poisoned or not: the Butler can't tell
+                up = leader in yes or early.get(leader, (False,))[0]
+                lines.append(f'Your master is {leader}: their hand is {"up, so you may vote" if up else "down, so you may not vote yes"}.')
             lines.append('Set `vote` to true or false; `say` may hold a very short remark (optional; don\'t just restate your vote).')
             a = await self.ask(voter, Request('vote', ' '.join(lines), n, options=[nominee]))
             if not isinstance(a.get('vote'), bool):  # no vote given: ask once more rather than assume no
@@ -520,22 +510,23 @@ class Game:
             return a.get('vote') is True, clip(a.get('say'), WORDS['vote'])
 
         def can_vote(q):
-            return q.alive or q.ghost_vote
+            return q.seems_alive or q.ghost_vote
 
         for voter in self.vote_order(nominee):
             p = g[voter]
             if not can_vote(p):
                 continue
-            master = g[g.master] if p.character == 'Butler' and p.alive and g.master else None
+            leader = ROLES[p.character].votes_with(self, p)
+            master = g[leader] if leader else None
             if master and master.name not in voted and master.name not in early and can_vote(master):
                 # hands go up together: a master who votes later is asked now, so the Butler can see whether
                 # their hand is up (the master's vote is still shown at their own seat)
                 early[master.name] = await ask_vote(master.name)
             v, remark = early.pop(voter) if voter in early else await ask_vote(voter)
-            if v and g.works(p, 'Butler') and g.master and not (g.master in yes or early.get(g.master, (False,))[0]):
+            if v and leader and g.works(p, p.character) and not (leader in yes or early.get(leader, (False,))[0]):
                 v, remark = False, ''  # a Butler may only raise their hand while their master's is up
-                self.emit('notice', {'text': f'(Your master {g.master} is not voting yes, so you cannot vote.)'}, [voter])
-            ghost = v and not p.alive
+                self.emit('notice', {'text': f'(Your master {leader} is not voting yes, so you cannot vote.)'}, [voter])
+            ghost = v and not p.seems_alive
             if ghost:
                 p.ghost_vote = False
             self.emit('vote', {'voter': voter, 'nominee': nominee, 'yes': v, 'ghost': ghost, 'text': remark})
@@ -564,7 +555,7 @@ class Game:
         nominators, nominees = set(), set()
         block, top = None, 0
         while not g.winner:
-            eligible = [p.name for p in g.living() if p.name not in nominators]
+            eligible = [p.name for p in g.seeming_alive() if p.name not in nominators]
             options = [x for x in self.names if x not in nominees]
             if not eligible or not options:
                 break
@@ -574,7 +565,7 @@ class Game:
                       'You may nominate someone (set `nominate`; your `say` is the accusation), or pass. Only '
                       'nominations are heard now: everyone can comment after the defense. No whispering now.')
             acts = await self.ask_many({name: Request('nominate', prompt, n, options=options) for name in eligible})
-            self.shots(eligible, acts)
+            self.claims(eligible, acts)
             if g.winner:
                 return
             noms = [(name, acts[name]['nominate'], clip(acts[name].get('say'), WORDS['nominate']))
@@ -590,7 +581,7 @@ class Game:
             nominators.add(nominator)
             nominees.add(nominee)
             self.emit('nomination', {'nominator': nominator, 'nominee': nominee, 'text': accusation})
-            if self.virgin(nominator, nominee):
+            if self.nominated(nominator, nominee):
                 return
             d = await self.ask(nominee, Request('defense', f'Day {n}: {"you have nominated yourself" if nominator == nominee else nominator + " has nominated you"}. '
                                                            'Give your defense in `say`.', n))
@@ -621,9 +612,9 @@ class Game:
         await self.nominations()
         if g.winner:
             return
-        mayor = g.with_character('Mayor')
-        if not self.executed_today and g.alive_count() == 3 and mayor and g.works(mayor, 'Mayor'):
-            g.winner, g.reason = 'good', 'Three players remain, there was no execution, and the Mayor lives.'
+        for p in g.players:
+            if not g.winner:
+                ROLES[p.character].day_end(self, p)
 
     # ---- the whole game ------------------------------------------------------------------------
     # ---- checkpoints -----------------------------------------------------------------------
@@ -645,7 +636,7 @@ class Game:
         state = {'night': n, 'elapsed': elapsed, 'day': self.day, 'phase': self.phase, 'g': self.g,
                  'rng': self.rng.getstate(), 'st_rng': getattr(getattr(self.st, 'rng', None), 'getstate', lambda: None)(),
                  'events': self.events, 'calls': self.calls, 'errors': self.errors, 'buf': self.buf,
-                 'executed_today': self.executed_today, 'starting': self.starting, 'meta': self.meta,
+                 'executed_today': self.executed_today, 'starting': self.starting, 'meta': self.meta, 'changes': self.changes,
                  'probe_lines': len(probes.read_text().splitlines()) if probes.exists() else 0, 'convs': convs}
         tmp = self.out / (self.CHECKPOINT + '.tmp')
         tmp.write_bytes(pickle.dumps(state))
@@ -658,7 +649,7 @@ class Game:
         if not path or not path.exists():
             return None
         s = pickle.loads(path.read_bytes())
-        for k in ('day', 'phase', 'g', 'events', 'calls', 'errors', 'buf', 'executed_today', 'starting', 'meta'):
+        for k in ('day', 'phase', 'g', 'events', 'calls', 'errors', 'buf', 'executed_today', 'starting', 'meta', 'changes'):
             setattr(self, k, s[k])
         self.rng.setstate(s['rng'])
         if s['st_rng'] is not None:
@@ -734,4 +725,4 @@ class Game:
                 'bluffs': g.bluffs if g else None, 'red_herring': g.red_herring if g else None,
                 'drunk_as': next((p.shown for p in g.players if p.character == 'Drunk'), None) if g else None,
                 'cost': round(sum(c.get('cost', 0) for c in self.calls), 4), 'calls': len(self.calls),
-                'tokens': usage, 'seconds': round(seconds, 1), 'errors': self.errors, **self.meta}
+                'changes': self.changes, 'tokens': usage, 'seconds': round(seconds, 1), 'errors': self.errors, **self.meta}
