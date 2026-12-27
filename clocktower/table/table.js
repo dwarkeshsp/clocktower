@@ -55,6 +55,7 @@ let models = {};          // id -> display name (from the lobby)
 async function api(path, body) {
   const opts = body === undefined ? {} : { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } };
   opts.headers = { ...(opts.headers || {}), 'X-Token': token || '' };
+  opts.signal = AbortSignal.timeout(30000);  // a connection that died silently (a phone waking up) must not freeze the page
   const r = await fetch(path.startsWith('/') ? path : `/api/t/${TID}/${path}`, opts);
   const ct = r.headers.get('Content-Type') || '';
   const data = ct.includes('json') ? await r.json() : await r.text();
@@ -77,6 +78,7 @@ async function busy(btn, work) {
 // ================================================================== lobby
 let configInFlight = 0;  // config saves in flight (table size changes are shown before the server confirms)
 let lobbyTimer = null, lobbyState = null, joinTeam = 'good';
+let leftGame = null;      // the finished game this player went back to the lobby from
 
 function allegiance(box, current, onPick) {
   box.innerHTML = ['good', 'evil', 'any'].map((t) => `<button type="button" class="team-tile ${t}${t === current ? ' on' : ''}" data-team="${t}" aria-pressed="${t === current}">
@@ -100,7 +102,7 @@ async function pollLobby() {
       hostKey = null; history.replaceState(null, '', location.pathname);
       return pollLobby();
     }
-    if ((L.status === 'playing' || L.status === 'over') && L.me && L.me.seated) return enterTable();
+    if ((L.status === 'playing' || (L.status === 'over' && L.game !== leftGame)) && L.me && L.me.seated) return enterTable();
     renderLobby(L);
   } catch (e) {
     if (e.status === 404) { show('lobby'); screen('gone'); return; }
@@ -296,6 +298,9 @@ function enterTable() {
   pollState();
 }
 
+let clockSkew = 0;           // server time minus this device's, in seconds: turn deadlines are the server's
+let rewound = false;         // the game went back to its last dusk: say so once it has been drawn again
+
 async function pollState() {
   clearTimeout(tableTimer);
   let S;
@@ -311,8 +316,10 @@ async function pollState() {
     if (S.status === 'playing') { tableTimer = setTimeout(pollState, 1000); return; }
     return pollLobby();
   }
+  if (S.now) clockSkew = S.now - Date.now() / 1000;
   if (S.game !== T.game || (T.run != null && S.run !== T.run)) {  // a new game, or the server restarted and
-    resetTable(S.game);                                            // the game replays from its last dusk
+    rewound = S.game === T.game;                                   // the game replays from its last dusk
+    resetTable(S.game);
     T.run = S.run;
     if (asked) { tableTimer = setTimeout(pollState, 0); return; }  // fetch it all again from the start
   }
@@ -323,6 +330,10 @@ async function pollState() {
   const feed = $('feed'), stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 160;
   const first = !asked;
   S.events.forEach((ev) => addEvent(ev, first));
+  if (rewound) {
+    rewound = false;
+    addEvent({ kind: 'notice', day: T.day, data: { text: '(The server restarted, so the game went back to the last nightfall. Anything said or done after that is undone.)' } });
+  }
   const prevTurn = T.pending && T.pending.turn;
   T.pending = S.pending;
   const myTurn = S.pending && S.pending.turn !== prevTurn;
@@ -331,7 +342,8 @@ async function pollState() {
     else if (S.events.length) $('jump').hidden = false;
   }
   if ((S.pending && S.pending.turn) !== prevTurn) {
-    if (prevTurn && T.sent !== prevTurn) keepUnsent(T.form);   // the turn passed (its time ran out) with a whisper half written
+    if (T.unsent && S.pending) T.unsent.told = true;
+    if (prevTurn && T.sent !== prevTurn) keepUnsent(T.form);   // the turn passed (its time ran out) with words half written
     T.form = null; renderDock();
   }
   else if (!S.pending && waitSig() !== T.waitSig) renderDock();   // idle: keep the waiting line in step with the phase
@@ -690,16 +702,17 @@ function addEvent(ev, quiet) {
   el.dataset.who = who.join(' ');
   el.hidden = !matches(el);
   feed.appendChild(el);
-  if (ev.kind === 'whisper' && d.from === me) {
-    T.unsent = null;               // it did arrive, whatever became of the reply
-    if (el.hidden) showWhisper(who);
+  const mine = { whisper: ['whisper', d.from], say: ['speak', d.speaker], nomination: ['nominate', d.nominator], defense: ['defense', d.nominee] }[ev.kind];
+  if (mine && mine[1] === me) {
+    if (T.unsent && T.unsent.mode === mine[0]) T.unsent = null;   // it did arrive, whatever became of the reply
+    if (el.hidden) showMine(cat, who);
   }
 }
 
-/** Your own whisper must not vanish behind a filter set earlier: drop whichever filter hides it. */
-function showWhisper(who) {
+/** Your own words must not vanish behind a filter set earlier: drop whichever filter hides them. */
+function showMine(cat, who) {
   if (T.who && !who.includes(T.who)) T.who = null;
-  if (T.filter !== 'whisper') T.filter = 'all';
+  if (T.filter !== cat) T.filter = 'all';
   renderFilters(); applyFilter();
   const feed = $('feed');
   feed.scrollTop = feed.scrollHeight; $('jump').hidden = true;
@@ -712,22 +725,28 @@ function newForm(p) {
   const others = T.players.map((x) => x.name).filter((x) => x !== T.me.seat);
   const f = { picks: [], text: '', shot: null, showShot: false, remark: false, err: '' };
   if (p.kind === 'night' || p.kind === 'ravenkeeper') Object.assign(f, { mode: 'night', pickable: p.options, max: p.n_targets });
-  else if (p.kind === 'beat' && p.mode === 'private') {
-    Object.assign(f, { mode: 'whisper', pickable: others, max: 2 });
-    if (T.unsent) { Object.assign(f, { picks: T.unsent.picks, text: T.unsent.text, err: `${unsentText()} It is still here: send it now, or change it.` }); T.unsent = null; }
-  }
+  else if (p.kind === 'beat' && p.mode === 'private') Object.assign(f, { mode: 'whisper', pickable: others, max: 2 });
   else if (p.kind === 'nominate') Object.assign(f, { mode: 'nominate', pickable: p.options, max: 1 });
   else if (p.kind === 'vote') Object.assign(f, { mode: 'vote', pickable: null });
   else if (p.kind === 'defense') Object.assign(f, { mode: 'defense', pickable: null });
   else Object.assign(f, { mode: 'speak', pickable: null });
+  if (T.unsent && T.unsent.mode === f.mode) {
+    f.text = T.unsent.text;
+    f.picks = T.unsent.picks.filter((x) => (f.pickable || []).includes(x));
+    f.err = `${unsentText()} It is still here: send it now, or change it.`;
+    T.unsent = null;
+  }
   return f;
 }
 
-/** A whisper whose turn passed before it was sent is kept for the next whisper turn, and the player is told. */
+/** Words whose turn passed before they were sent are kept for the next turn of the same sort (a whisper is never
+ * offered to the whole town), and the player is told. */
+const UNSENT = { whisper: 'whisper', speak: 'message', nominate: 'accusation', defense: 'defense' };
 function keepUnsent(f) {
-  if (f && f.mode === 'whisper' && f.text.trim()) T.unsent = { picks: f.picks.slice(), text: f.text, unsure: !!f.unsure };
+  if (f && UNSENT[f.mode] && f.text.trim()) T.unsent = { mode: f.mode, picks: f.picks.slice(), text: f.text, unsure: !!f.unsure };
 }
-const unsentText = () => (T.unsent.unsure ? 'The connection failed, so your last whisper may not have been sent.' : 'Your turn passed before your last whisper was sent.');
+const unsentText = () => (T.unsent.unsure ? `The connection failed, so your last ${UNSENT[T.unsent.mode]} may not have been sent.`
+  : `Your turn passed before your last ${UNSENT[T.unsent.mode]} was sent.`);
 
 function togglePick(name) {
   const f = T.form;
@@ -741,7 +760,7 @@ function togglePick(name) {
 function timerHTML() {
   const p = T.pending;
   if (!p || !p.deadline || T.sent === p.turn) return '';
-  const left = Math.max(0, Math.round(p.deadline - Date.now() / 1000));
+  const left = Math.max(0, Math.round(p.deadline - Date.now() / 1000 - clockSkew));
   return `<span class="timer${left < 20 ? ' low' : ''}" data-timer>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</span>`;
 }
 function tickDock() { document.querySelectorAll('[data-timer]').forEach((t) => { t.outerHTML = timerHTML(); }); }
@@ -839,7 +858,7 @@ function renderDock() {
     $('see-reveal').onclick = renderReveal;
     return setDockHeight();
   }
-  if (!p) { dock.className = 'idle'; dock.innerHTML = `<div class="wait">${ICON.glass}<span>${waitingText()}</span></div>${T.unsent ? `<p class="err" role="alert">${unsentText()} It is kept for your next whisper.</p>` : ''}${tally()}`; return setDockHeight(); }
+  if (!p) { dock.className = 'idle'; dock.innerHTML = `<div class="wait">${ICON.glass}<span>${waitingText()}</span></div>${T.unsent && !T.unsent.told ? `<p class="err" role="alert">${unsentText()}${T.unsent.mode === 'defense' ? '' : ' It is kept for your next turn like it.'}</p>` : ''}${tally()}`; return setDockHeight(); }
   if (T.sent === p.turn) {
     dock.className = 'idle sealed';
     dock.innerHTML = `<div class="wait">${ICON.seal}<span><b>${esc(T.did || 'Sent')}.</b> Waiting for the others…</span></div>${tally()}`;
@@ -872,6 +891,7 @@ function renderDock() {
       <div class="picks">${others.map((n) => `<button type="button" class="pick${f.shot === n ? ' on' : ''}" data-shot="${esc(n)}" aria-pressed="${f.shot === n}">${esc(n)}</button>`).join('')}</div>
       <button class="linkish" id="shot-close">Never mind</button></div>`;
   };
+  const shoots = f.shot ? ` and shoot ${esc(f.shot)}` : '';  // every button here fires a claimed shot: say so
   if (f.mode === 'night') {
     h += picks(p.options, f.max === 2 ? 'Choose two' : 'Choose');
     foot = `<div class="actions"><button class="primary" id="go" ${f.picks.length === f.max ? '' : 'disabled'}>Choose ${f.max === 2 ? (f.picks.length === 2 ? esc(f.picks.join(' and ')) : 'two') : f.picks[0] ? esc(f.picks[0] === T.me.seat ? 'yourself' : f.picks[0]) : ''}</button></div>`;
@@ -882,7 +902,7 @@ function renderDock() {
   } else if (f.mode === 'nominate') {
     h += picks(p.options, 'Nominate');
     h += textarea(f.picks[0] ? `Why ${f.picks[0]}? (your accusation)` : 'Pick a player to nominate, or pass', p.words, 2);
-    foot = `<div class="actions"><button class="primary blood" id="go" ${f.picks.length ? '' : 'disabled'}>${f.picks[0] ? 'Nominate ' + esc(f.picks[0] === T.me.seat ? 'yourself' : f.picks[0]) : 'Nominate'}</button><button class="ghost" id="pass">Pass</button></div>`;
+    foot = `<div class="actions"><button class="primary blood" id="go" ${f.picks.length ? '' : 'disabled'}>${f.picks[0] ? 'Nominate ' + esc(f.picks[0] === T.me.seat ? 'yourself' : f.picks[0]) : 'Nominate'}${shoots}</button><button class="ghost" id="pass">Pass${shoots}</button></div>`;
     h += slayer();
   } else if (f.mode === 'vote') {
     h += f.remark ? textarea('A short remark (optional)', p.words, 1) : '<div class="slayer-row"><button class="linkish" id="remark">Add a remark…</button></div>';
@@ -892,7 +912,7 @@ function renderDock() {
     foot = `<div class="actions"><button class="primary" id="go">Defend</button><button class="ghost" id="pass">Say nothing</button></div>`;
   } else {
     h += textarea(p.kind === 'comment' ? 'Speak before the vote (or stay quiet)' : 'Speak to the whole town…', p.words, 2);
-    foot = `<div class="actions"><button class="primary" id="go" ${words(f.text) || f.shot ? '' : 'disabled'}>${f.shot && !words(f.text) ? 'Shoot' : 'Speak'}</button><button class="ghost" id="pass">Stay quiet</button></div>`;
+    foot = `<div class="actions"><button class="primary" id="go" ${words(f.text) || f.shot ? '' : 'disabled'}>${f.shot && !words(f.text) ? 'Shoot' : 'Speak' + shoots}</button><button class="ghost" id="pass">Stay quiet${shoots}</button></div>`;
     h += slayer();
   }
   if (f.err) foot = `<p class="err" role="alert">${esc(f.err)}</p>` + foot;
@@ -919,7 +939,7 @@ function renderDock() {
       c.classList.toggle('over', n > limit);
       const go = $('go');
       if (go && f.mode === 'whisper') go.disabled = !(f.picks.length && n);
-      if (go && f.mode === 'speak') { go.disabled = !(n || f.shot); go.textContent = f.shot && !n ? 'Shoot' : 'Speak'; }
+      if (go && f.mode === 'speak') { go.disabled = !(n || f.shot); go.textContent = f.shot && !n ? 'Shoot' : 'Speak' + (f.shot ? ` and shoot ${f.shot}` : ''); }
     };
     ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ($('go') || $('yes'))?.click(); } };
   }
@@ -971,10 +991,10 @@ async function submit(pass, vote) {
     pollState();  // what the move set in motion, without waiting out the poll interval
   } catch (e) {
     f.unsure = !e.status;  // no reply at all: the server may have the move
-    if (T.pending && T.pending.turn === p.turn) { T.sent = null; f.err = e.message; renderDock(); renderPhase(); }
+    if (T.pending && T.pending.turn === p.turn) { T.sent = null; f.err = e.status ? e.message : 'The connection failed. Try again.'; renderDock(); renderPhase(); }
     else if (T.game === game && T.run === run) {  // the table has moved on, and the move was refused
       keepUnsent(f);
-      if (T.form && T.form.mode === 'whisper' && !T.form.text && !T.form.picks.length) T.form = null;  // offer it in the turn just begun
+      if (T.form && T.form.mode === f.mode && !T.form.text && !T.form.picks.length) T.form = null;  // offer it in the turn just begun
       if (!T.pending || !T.form) renderDock();
     }
   }
@@ -1093,6 +1113,7 @@ function renderReveal() {
   $('rv-close').onclick = () => { box.hidden = true; $('see-reveal')?.focus(); };
   $('rv-lobby').onclick = async () => {
     try { await api('reset', {}); } catch { /* not the host: just go back */ }
+    leftGame = T.game;  // for someone who isn't the host the game is still there: don't walk back into it
     box.hidden = true; clearTimeout(tableTimer); T.game = null; pollLobby();
   };
   $('rv-close').focus({ preventScroll: true });

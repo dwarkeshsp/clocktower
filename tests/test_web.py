@@ -139,6 +139,19 @@ class LobbyTest(unittest.TestCase):
         self.assertEqual(a['targets'], [])
         self.assertIsNone(a['nominate'])
         self.assertEqual(clean('nonsense')['whispers'], [])
+        self.assertEqual(clean({'say': 'I am\u00a0the Chef'})['say'], 'I am the Chef')
+
+    def test_emoji_only_messages_are_refused_not_dropped(self):
+        t = Table(args())
+        tok = t.join('Ann', 'good')
+        t.people[tok]['seat'], t.dealt, t.status = 'Alex', {tok}, 'playing'
+        seat = t.seats['Alex'] = mock.Mock(pending=Request('beat', '', 1, mode='private'))
+        with self.assertRaisesRegex(ValueError, 'say it in words'):
+            t.act(tok, {'turn': 1, 'action': {'whispers': [{'to': ['Blake'], 'text': '\U0001F44D'}]}})
+        seat.submit.assert_not_called()
+        t.act(tok, {'turn': 1, 'action': {'whispers': [{'to': ['Blake'], 'text': 'yes \U0001F44D'}]}})
+        t.act(tok, {'turn': 1, 'action': {}})  # staying silent is still fine
+        self.assertEqual(seat.submit.call_count, 2)
 
 
 class GameTest(unittest.TestCase):
@@ -550,9 +563,15 @@ class HumanSeatTest(unittest.TestCase):
             return accepted, reply.action
         self.assertEqual(asyncio.run(go()), ([True], {'say': 'hi'}))
 
+    def test_a_vote_that_times_out_is_a_no(self):
+        """An empty vote makes the engine ask again, so the table would wait out the timer twice."""
+        seat = HumanSeat('Ann', timeout=0.05)
+        self.assertEqual(asyncio.run(seat.act('', Request('vote', '', 1))).action, {'vote': False})
+        self.assertEqual(asyncio.run(seat.act('', Request('beat', '', 1))).action, {})
+
 
 @unittest.skipUnless(shutil.which('node'), 'needs node')
-class WhisperPageTest(unittest.TestCase):
+class TablePageTest(unittest.TestCase):
     """The table page's own code (table.js), run in Node against a stub page and scripted server replies."""
 
     HARNESS = """
@@ -637,6 +656,34 @@ const flush = () => new Promise((r) => setImmediate(r));
             await poll(state(2, [whisper('Cy')], 2));
             return [kept, T.unsent, T.form.text];""")
         self.assertEqual(got, [True, None, ''])
+
+    def test_an_unsent_whisper_is_never_offered_to_the_town(self):
+        got = self.page("""
+            await poll(state(1, [], 1));
+            draft('Cy', 'secret');
+            const town = state(1, [], 2); town.pending.mode = 'public';
+            await poll(town);
+            const inTown = T.form.text;
+            await poll(state(1, [], 3));
+            return [inTown, T.form.text];""")
+        self.assertEqual(got, ['', 'secret'])
+
+    def test_countdown_follows_the_servers_clock(self):
+        got = self.page("""
+            const s = state(1, [], 1), server = Date.now() / 1000 - 3600;   // this device runs an hour fast
+            s.now = server; s.pending.deadline = server + 90;
+            await poll(s);
+            return timerHTML();""")
+        self.assertRegex(got, r'>1:(30|29)<')
+
+    def test_a_rewound_game_says_so(self):
+        got = self.page("""
+            await poll(state(5, [whisper('Bo')], 0));
+            const restarted = { ...state(1, [whisper('Bo')], 0), run: 2 };
+            await poll(restarted); await poll(restarted); await poll({ ...restarted, events: [] });
+            return $('feed').children.map((e) => e.innerHTML.includes('server restarted'));""")
+        self.assertEqual(got.count(True), 1)
+        self.assertTrue(got[-1])
 
 
 class ReadsTest(unittest.TestCase):

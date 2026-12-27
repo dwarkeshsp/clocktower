@@ -43,7 +43,7 @@ from zoneinfo import ZoneInfo
 
 from .agents import HumanSeat
 from .characters import ABILITY, DEMONS, MINIONS, OUTSIDERS, SETUPS, TOWNSFOLK, kind
-from .game import WORDS
+from .game import WORDS, plain
 from .llm import OPENAI_PREFIXES, TLS, BudgetExceeded, Ledger, limiter, make_client
 from .prompts import player_system
 from .render import render, visible
@@ -366,7 +366,8 @@ def clean_name(name):
 def clean_text(v):
     if not isinstance(v, str):
         return ''
-    return ''.join(c for c in v[:TEXT_LEN] if c.isprintable() or c in '\n\t')
+    v = ''.join(' ' if c.isspace() and c not in '\n\t' else c for c in v[:TEXT_LEN])  # a no-break space still parts words
+    return ''.join(c for c in v if c.isprintable() or c in '\n\t')
 
 
 def clean(a):
@@ -975,7 +976,7 @@ class Table:
         req = human.pending if human else None
         over = self.status == 'over' or bool(game and game.g and game.g.winner)
         out = {
-            'status': self.status, 'seated': True, 'table': self.id, 'game': self.game_id, 'run': self.run,
+            'status': self.status, 'seated': True, 'table': self.id, 'game': self.game_id, 'run': self.run, 'now': time.time(),
             'next': len(evs), 'events': events, 'me': me, 'players': players, 'day': day, 'phase': phase,
             'pending': None if req is None else {
                 'turn': human.turn, 'kind': req.kind, 'prompt': req.prompt, 'n_targets': req.n_targets,
@@ -1008,9 +1009,15 @@ class Table:
             p = self.person(token)
             self.touch(token)
             human = self.seats.get(p['seat']) if token in self.dealt and self.status == 'playing' else None
-        if not human or not human.pending:
+        req = human.pending if human else None
+        if not req:
             raise ValueError('It is not your turn.')
-        if not human.submit(clean(body.get('action') or {}), body.get('turn')):
+        action = clean(body.get('action') or {})
+        if req.kind != 'vote':  # the engine takes emoji out of everything said: don't let a message vanish that way
+            for text in (action['say'], *(w['text'] for w in action['whispers'])):
+                if text.strip() and not plain(text):
+                    raise ValueError('Emoji are taken out of messages at this table: say it in words.')
+        if not human.submit(action, body.get('turn')):
             raise ValueError('That turn has passed.')
 
     def rules(self):
