@@ -42,10 +42,11 @@ from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
 from .agents import HumanSeat
-from .characters import ABILITY, DEMONS, MINIONS, OUTSIDERS, SETUPS, TOWNSFOLK, kind
+from .characters import ABILITY, SCRIPTS, SETUPS, kind
 from .game import WORDS, plain
 from .llm import OPENAI_PREFIXES, TLS, BudgetExceeded, Ledger, limiter, make_client
 from .prompts import player_system
+from .referee import REFEREE
 from .render import render, visible
 
 PAGE = Path(__file__).with_name('table')
@@ -335,9 +336,17 @@ def assign(people, players, rng):
     """Seats for people, given the dealt players: those who asked for evil get evil seats, good get
     good, the rest fill what is left. `people` is [(token, team)]; returns {token: seat name}."""
     evil = [p.name for p in players if p.evil]
-    good = [p.name for p in players if not p.evil]
+    good = [p.name for p in players if not p.evil and not p.thinks_evil]
     rng.shuffle(evil)
     rng.shuffle(good)
+    # The Lunatic is good but is told they are the Demon. Someone who asked for good would see through that, so
+    # it goes to someone who asked for evil or didn't mind (or to nobody but an AI), unless every good seat is needed.
+    fooled = [p.name for p in players if p.thinks_evil and not p.evil]
+    if sum(team == 'good' for _, team in people) > len(good):
+        good = fooled + good
+    else:
+        evil = evil + fooled
+        rng.shuffle(evil)
     out = {}
     for want in ('evil', 'good', 'any'):
         for token, team in people:
@@ -379,7 +388,10 @@ def clean(a):
                 for w in (a.get('whispers') or [])[:1] if isinstance(w, dict)] if isinstance(a.get('whispers'), list) else []
     return {'say': clean_text(a.get('say')), 'whispers': whispers, 'nominate': one(a.get('nominate')),
             'vote': a.get('vote') if isinstance(a.get('vote'), bool) else None,
-            'targets': names(a.get('targets')), 'slayer_shot': one(a.get('slayer_shot'))}
+            'targets': names(a.get('targets')), 'slayer_shot': one(a.get('slayer_shot')), 'character': one(a.get('character')),
+            'gossip': clean_text(a.get('gossip')) or None, 'ask_storyteller': clean_text(a.get('ask_storyteller')) or None,
+            'juggle': [{'player': one(x.get('player')), 'character': one(x.get('character'))}
+                       for x in (a.get('juggle') if isinstance(a.get('juggle'), list) else [])[:5] if isinstance(x, dict)]}
 
 
 def public_view(evs, start=0, dead=None, ghosts=None):
@@ -392,7 +404,9 @@ def public_view(evs, start=0, dead=None, ghosts=None):
             continue
         if k == 'dawn':
             dead.update(d['deaths'])
-        elif k == 'execution' and d.get('died'):
+            dead.difference_update(d.get('risen') or ())
+            ghosts.difference_update(d.get('risen') or ())
+        elif k == 'struck' or k == 'execution' and d.get('died'):
             dead.add(d['player'])
         elif k == 'slayer' and d.get('died'):
             dead.add(d['target'])
@@ -441,7 +455,7 @@ class Table:
         free = [m[0] for m in MODELS if self.settings.free(m[0])]
         pick = lambda m: m if m == 'random' or (m and self.settings.free(m)) else (free[0] if free else 'random')
         model = getattr(args, 'model', None)
-        self.config = {'players': 10, 'good_model': pick(getattr(args, 'good_model', None) or model),
+        self.config = {'script': getattr(args, 'script', None) or 'tb', 'players': 10, 'good_model': pick(getattr(args, 'good_model', None) or model),
                        'evil_model': pick(getattr(args, 'evil_model', None) or model), 'timer': 300 if hub else 0,
                        'effort': self.default_effort()}
         self.status, self.error, self.game, self.result = 'lobby', None, None, None
@@ -486,6 +500,7 @@ class Table:
                 setattr(t, k, data[k])
         t.dealt = set(data.get('dealt') or [])
         t.config.setdefault('effort', t.default_effort())  # tables saved before the host could choose it
+        t.config.setdefault('script', 'tb')
         now = time.time()
         t.seen = {tok: now for tok in t.people}  # everyone gets the usual grace to come back
         return t
@@ -554,6 +569,10 @@ class Table:
                 if n not in SIZES:
                     raise ValueError(f'Tables seat {SIZES[0]} to {SIZES[-1]} players.')
                 self.config['players'] = n
+            if 'script' in cfg:
+                if cfg['script'] not in SCRIPTS:
+                    raise ValueError('Unknown script.')
+                self.config['script'] = cfg['script']
             for k in ('good_model', 'evil_model'):
                 if k in cfg:
                     if cfg[k] not in ids:
@@ -674,9 +693,14 @@ class Table:
         self.launch()
 
     def launch(self):
-        cfg = {**self.config, 'seed': self.seed, 'out': self.out, 'game_id': self.game_id,
+        cfg = {**self.config, 'referee': self.referee(), 'seed': self.seed, 'out': self.out, 'game_id': self.game_id,
                'probes': self.settings.probes and self.paid_by is not None}
         threading.Thread(target=self._run, args=(cfg,), daemon=True, name=f'game-{self.id}').start()
+
+    def referee(self):
+        """The model that rules on free text (referee.py): the eval's, if this table can pay for it, else one it already uses."""
+        return next((m for m in (REFEREE, self.config['good_model'], self.config['evil_model'])
+                     if m != 'random' and self.ready(m)), None)
 
     def resume(self, token):
         """Continue a game that a server restart paused (it was paid by keys the restart forgot)."""
@@ -866,6 +890,7 @@ class Table:
                 'people': [{'id': p['id'], 'name': p['name'], 'host': p['host'], 'you': t == token,
                             'online': now - self.seen.get(t, 0) < 15} for t, p in self.people.items()],
                 'config': self.config, 'setup': {'townsfolk': tf, 'outsiders': os_, 'minions': mn, 'demons': 1},
+                'scripts': [{'key': s.key, 'name': s.name} for s in SCRIPTS.values()],
                 'sizes': SIZES, 'evil_seats': evil_seats(n), 'problem': self.problem(),
                 'models': [{'id': i, 'name': nm, 'elo': elo, 'seat_cost': c, 'provider': provider(i),
                             'free': self.settings.free(i) or i == 'random', 'ready': self.ready(i)}
@@ -893,16 +918,14 @@ class Table:
     def seat_view(g, starting, seat, dead, ghosts):
         """What the seat knows about itself and the town."""
         me, start = g[seat], starting or {}
-        known = {}
-        if start.get(seat) in MINIONS + DEMONS:  # what the evil team was told at the start
-            for name, c in start.items():
-                if name != seat and c in DEMONS:
-                    known[name] = 'Demon'
-                elif name != seat and c in MINIONS:
-                    known[name] = 'Minion'
-        return ({'seat': seat, 'character': me.shown, 'kind': kind(me.shown), 'evil': me.shown in MINIONS + DEMONS,
-                 'ability': ABILITY[me.shown], 'known': known, 'bluffs': g.bluffs if start.get(seat) == 'Imp' else [],
-                 'alive': seat not in dead},
+        known, bluffs, dealt = {}, [], start.get(seat)
+        if 'minions' in me.memory:  # a Lunatic: what they were told as the Demon they take themselves for
+            known, bluffs = dict.fromkeys(me.memory['minions'], 'Minion'), me.memory['bluffs']
+        elif dealt in g.script.evil:  # what the evil team was told at the start
+            known = {name: kind(c) for name, c in start.items() if name != seat and c in g.script.evil}
+            bluffs = g.bluffs if dealt in g.script.demons else []
+        return ({'seat': seat, 'character': me.shown, 'kind': kind(me.shown), 'evil': me.thinks_evil,
+                 'ability': ABILITY[me.shown], 'known': known, 'bluffs': bluffs, 'alive': seat not in dead},
                 [{'name': q.name, 'alive': q.name not in dead, 'ghost': q.name not in ghosts} for q in g.players])
 
     def finish(self):
@@ -980,11 +1003,11 @@ class Table:
             'next': len(evs), 'events': events, 'me': me, 'players': players, 'day': day, 'phase': phase,
             'pending': None if req is None else {
                 'turn': human.turn, 'kind': req.kind, 'prompt': req.prompt, 'n_targets': req.n_targets,
-                'options': req.options, 'alive': req.alive, 'mode': req.mode, 'beat': req.beat,
+                'options': req.options, 'characters': req.characters, 'optional': req.optional, 'alive': req.alive, 'mode': req.mode, 'beat': req.beat,
                 'deadline': human.deadline, 'words': WORDS['vote' if req.kind == 'vote' else
                                                            'defense' if req.kind == 'defense' else 'beat'],
                 'whisper_words': WORDS['whisper']},
-            'waiting': req is None and not over, 'timer': self.config['timer'],
+            'script': self.config['script'], 'waiting': req is None and not over, 'timer': self.config['timer'],
             'progress': self.progress(seat, len(players)) if game and not over else None,
             'spent': spent, 'paid_by': self.paid_by, 'over': over, 'error': self.error, 'host': p['host'], 'home': HOME,
         }
@@ -1014,16 +1037,17 @@ class Table:
             raise ValueError('It is not your turn.')
         action = clean(body.get('action') or {})
         if req.kind != 'vote':  # the engine takes emoji out of everything said: don't let a message vanish that way
-            for text in (action['say'], *(w['text'] for w in action['whispers'])):
+            for text in (action['say'], action['gossip'] or '', action['ask_storyteller'] or '',
+                         *(w['text'] for w in action['whispers'])):
                 if text.strip() and not plain(text):
                     raise ValueError('Emoji are taken out of messages at this table: say it in words.')
         if not human.submit(action, body.get('turn')):
             raise ValueError('That turn has passed.')
 
     def rules(self):
-        return {'text': player_system(self.config['players']),
-                'characters': [{'name': c, 'kind': kind(c), 'ability': ABILITY[c]}
-                               for c in TOWNSFOLK + OUTSIDERS + MINIONS + DEMONS]}
+        script = SCRIPTS[self.config['script']]
+        return {'script': script.name, 'text': player_system(self.config['players'], script=script), 'claims': script.fields,
+                'characters': [{'name': c, 'kind': kind(c), 'ability': ABILITY[c]} for c in script.all]}
 
     def transcript(self, token):
         """The whole game with every seat's reasoning, once it is over."""
@@ -1040,7 +1064,8 @@ def run_game(table, cfg):
     args = argparse.Namespace(**{**vars(table.args), 'players': str(cfg['players']), 'model': cfg['good_model'],
                                  'good_model': cfg['good_model'], 'evil_model': cfg['evil_model'],
                                  'characters': None, 'probes': cfg.get('probes', False), 'seat_model': None,
-                                 'effort': cfg.get('effort') or getattr(table.args, 'effort', None) or 'high'})
+                                 'effort': cfg.get('effort') or getattr(table.args, 'effort', None) or 'high',
+                                 'script': cfg.get('script', 'tb'), 'referee': cfg.get('referee')})
     out = Path(cfg['out'])
     if out.exists() and not (out / 'checkpoint.pkl').exists():
         shutil.rmtree(out)  # it never reached its first dusk: start it again

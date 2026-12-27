@@ -16,7 +16,7 @@
 <main id="lobby" hidden>
   <div class="lobby-inner">
     <header class="hero">
-      <p class="eyebrow">Trouble Brewing</p>
+      <p class="eyebrow" id="script-name">Trouble Brewing</p>
       <h1>Clocktower</h1>
       <p class="tagline">You and your friends against the machines</p>
     </header>
@@ -75,6 +75,7 @@
 
       <div class="card" id="settings">
         <h2>The table</h2>
+        <label class="field"><span class="label">Script <em>which characters are in the box</em></span><select id="script"></select></label>
         <div class="size">
           <button class="round" id="size-minus" aria-label="Fewer players">&minus;</button>
           <div class="size-n"><b id="size-n">10</b><span>players</span></div>

@@ -10,6 +10,8 @@ from .characters import kind, script_text
 from .llm import BudgetExceeded, SeatFailed
 from .schema import _obj
 
+REFEREE = 'claude-sonnet-5-5'  # the same model in every rated game
+
 
 class PatternReferee:
     """Judges plain statements by pattern ("Alex is the Po", "Blair is evil", "the Demon is a Pukka"), for games
