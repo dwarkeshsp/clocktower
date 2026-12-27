@@ -723,6 +723,15 @@ function addEvent(ev, quiet) {
     case 'last_words':
       who = [d.player, d.target];
       el.innerHTML = claimed(`${esc(d.player)} claims the ${esc(d.role)}'s power`, `They choose <b>${esc(d.target)}</b>.`); break;
+    case 'damsel_guess':
+      who = [d.speaker, d.target];
+      el.innerHTML = claimed(`${esc(d.speaker)} guesses the Damsel`, `They say it is <b>${esc(d.target)}</b>. ${d.right ? '<b>They are right!</b>' : 'Nothing happens.'}`); break;
+    case 'boom':
+      who = [d.player, ...d.dead, ...d.left];
+      el.innerHTML = `<div class="doom">${ICON.skull}<span><b>Boom! ${esc(d.player)} was the Boomdandy.</b> ${d.dead.length ? `Dead: ${d.dead.map(esc).join(', ')}. ` : ''}Only ${d.left.map(esc).join(', ')} still live. When the countdown ends, everyone points at one of them.</span></div>`; break;
+    case 'pointing':
+      who = Object.keys(d.fingers);
+      el.innerHTML = claimed('Everyone points', Object.entries(d.fingers).map(([x, t]) => `${esc(x)} at ${esc(t)}`).join(', ') + `. <b>${d.died ? `${esc(d.died)} dies!` : 'It is a tie, and nobody dies.'}</b>`); break;
     case 'struck':
       who = [d.player]; el.innerHTML = `<div class="doom">${ICON.skull}<span><b>${esc(d.player)} drops dead!</b> The nomination stands.</span></div>`; break;
     case 'game_over':
@@ -757,7 +766,16 @@ const CLAIMS = {
   gossip: { open: 'Make a Gossip statement…', ask: 'Your statement, for example: Alex is evil', fine: 'It is read out to the town. If you are the real Gossip and it is true, somebody dies tonight; otherwise nothing happens (anyone may claim). One a day.' },
   juggle: { open: "Make the Juggler's guesses…", ask: '', fine: "Up to five guesses, read out to the town. If you are the real Juggler and this is your first day, you learn tonight how many were right (anyone may claim)." },
   ask_storyteller: { open: "Ask the Storyteller (Artist)…", ask: 'A yes/no question', fine: 'Private: nobody sees it. If you are the Artist, the Storyteller answers, once per game.', secret: true },
+  damsel_guess: { open: 'Guess the Damsel…', ask: '', fine: 'Name a player, out loud. If you are a Minion and right, evil wins at once, but the Minions have one guess between them. Otherwise nothing happens (anyone may guess, once).' },
+  puzzle_guess: { open: 'Guess who is drunk (Puzzlemaster)…', ask: '', fine: 'Private: nobody sees it. If you are the Puzzlemaster, this is your one guess, and the Storyteller names a player as the Demon.', secret: true },
 };
+const NAMED = ['slayer_shot', 'damsel_guess', 'puzzle_guess'];  // claims that are just a player's name
+/** What you can bring to the Storyteller depends on who is on the script. */
+Object.assign(CLAIMS.ask_storyteller, { on: {
+  cat: { open: 'Guess your ability (Amnesiac)…', ask: 'What you think your ability is', fine: 'Private: nobody sees it. If you are the Amnesiac, the Storyteller says cold, warm, hot or bingo, once a day.' },
+  ext: { open: 'Visit the Storyteller (Artist, Fisherman)…', ask: 'A yes/no question, or a request for advice', fine: 'Private: nobody sees it. The Artist gets one yes/no answer per game, and the Fisherman one piece of advice.' },
+} });
+const claimWords = (k) => ({ ...CLAIMS[k], ...((CLAIMS[k].on || {})[T.script] || {}) });
 const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const characters = () => (rules ? rules.characters.map((c) => c.name) : []);
 const guessed = (f) => f.guesses.filter((g) => g.player && g.character);
@@ -770,11 +788,13 @@ function claimText(f, past) {
     case 'gossip': return f.claimText.trim() ? `${past ? 'made' : 'make'} your statement` : '';
     case 'juggle': return guessed(f).length ? `${past ? 'juggled' : 'juggle'}` : '';
     case 'ask_storyteller': return f.claimText.trim() ? `${past ? 'asked' : 'ask'} the Storyteller` : '';
+    case 'damsel_guess': return f.shot ? `${past ? 'guessed' : 'guess'} that ${f.shot} is the Damsel` : '';
+    case 'puzzle_guess': return f.shot ? `${past ? 'guessed' : 'guess'} that ${f.shot} is drunk` : '';
     default: return '';
   }
 }
 /** The same claim as the engine takes it. */
-const claimAction = (f) => ({ slayer_shot: { slayer_shot: f.shot }, gossip: { gossip: f.claimText.trim() || null },
+const claimAction = (f) => ({ slayer_shot: { slayer_shot: f.shot }, damsel_guess: { damsel_guess: f.shot }, puzzle_guess: { puzzle_guess: f.shot }, gossip: { gossip: f.claimText.trim() || null },
   juggle: { juggle: guessed(f) }, ask_storyteller: { ask_storyteller: f.claimText.trim() || null } }[f.claim]);
 
 // ---------------------------------------------------------------- the dock
@@ -783,7 +803,7 @@ const words = (s) => (s.trim().match(/\S+/g) || []).length;
 function newForm(p) {
   const others = T.players.map((x) => x.name).filter((x) => x !== T.me.seat);
   const f = { picks: [], text: '', shot: null, character: '', claim: null, claimText: '', guesses: [{}], remark: false, err: '' };
-  if (p.kind === 'night' || p.kind === 'ravenkeeper' || p.kind === 'last_words') Object.assign(f, { mode: 'night', pickable: p.options, max: p.n_targets });
+  if (p.kind === 'night' || p.kind === 'ravenkeeper' || p.kind === 'last_words' || p.kind === 'point') Object.assign(f, { mode: 'night', pickable: p.options, max: p.n_targets });
   else if (p.kind === 'beat' && p.mode === 'private') Object.assign(f, { mode: 'whisper', pickable: others, max: 2 });
   else if (p.kind === 'nominate') Object.assign(f, { mode: 'nominate', pickable: p.options, max: 1 });
   else if (p.kind === 'vote') Object.assign(f, { mode: 'vote', pickable: null });
@@ -826,7 +846,7 @@ function tickDock() { document.querySelectorAll('[data-timer]').forEach((t) => {
 setInterval(tickDock, 1000);
 
 const KIND = {
-  night: 'Night · your ability', ravenkeeper: 'Ravenkeeper', last_words: 'You have died', whisper: 'Whisper', speak: 'Town square',
+  point: 'The countdown', night: 'Night · your ability', ravenkeeper: 'Ravenkeeper', last_words: 'You have died', whisper: 'Whisper', speak: 'Town square',
   comment: 'Before the vote', nominate: 'Nominations', defense: 'You stand accused', vote: 'The vote',
 };
 
@@ -838,6 +858,7 @@ function headline(p, f) {
   if (need) T.needed = +need;
   switch (p.kind === 'comment' ? 'comment' : f.mode) {
     case 'night': return p.kind === 'ravenkeeper' ? 'You died tonight. Choose a player to learn their character.'
+      : p.kind === 'point' ? 'Point at the player you want to die. Everyone points at the same moment.'
       : p.kind === 'last_words' ? 'The town has just learned of your death. You may claim a power that acts on it.'
         : `${p.optional ? 'You may choose' : 'Choose'} ${[NUMBER[f.max], p.characters.length ? 'a character' : ''].filter(Boolean).join(' and ')}.`;
     case 'whisper': return 'Send a private whisper, or stay silent.';  // to whom: the "Whisper to" buttons in the dock
@@ -953,9 +974,9 @@ function renderDock() {
   const claims = (secret) => {
     const open = claimsNow(secret);
     if (!open.length) return '';
-    if (!f.claim) return `<div class="slayer-row">${open.map((k) => `<button class="linkish" data-claim="${k}">${CLAIMS[k].open}</button>`).join(' ')}</div>`;
-    const c = CLAIMS[f.claim];
-    const body = f.claim === 'slayer_shot' ? `<div class="picks">${others.map((n) => `<button type="button" class="pick${f.shot === n ? ' on' : ''}" data-shot="${esc(n)}" aria-pressed="${f.shot === n}">${esc(n)}</button>`).join('')}</div>`
+    if (!f.claim) return `<div class="slayer-row">${open.map((k) => `<button class="linkish" data-claim="${k}">${claimWords(k).open}</button>`).join(' ')}</div>`;
+    const c = claimWords(f.claim);
+    const body = NAMED.includes(f.claim) ? `<div class="picks">${others.map((n) => `<button type="button" class="pick${f.shot === n ? ' on' : ''}" data-shot="${esc(n)}" aria-pressed="${f.shot === n}">${esc(n)}</button>`).join('')}</div>`
       : f.claim === 'juggle' ? f.guesses.map((g, i) => `<div class="guess">${select(`data-guess="${i}" data-part="player"`, others.concat(T.me.seat), g.player, 'Player')} is the ${select(`data-guess="${i}" data-part="character"`, characters(), g.character, 'Character')}</div>`).join('')
         : `<textarea id="claim-text" rows="2" aria-label="${c.ask}" placeholder="${c.ask}">${esc(f.claimText)}</textarea>`;
     return `<div class="slayer-box"><div class="fine">${c.fine}</div>${body}<button class="linkish" id="claim-close">Never mind</button></div>`;
@@ -1111,6 +1132,9 @@ const SETUP_NOTE = {
   tb: ' (a Baron adds two Outsiders in place of two Townsfolk)',
   bmr: ' (a Godfather adds or removes one Outsider)',
   sv: ' (a Fang Gu adds one Outsider, a Vigormortis removes one)',
+  ecp: ' (a Baron adds two Outsiders in place of two Townsfolk)',
+  cat: ' (a Fang Gu adds one Outsider, a Vigormortis removes one, a Godfather does either, and a Balloonist may add one)',
+  ext: ' (a Huntsman brings the Damsel)',
 };
 async function openSheet(kind) {
   const body = $('sheet-body'), me = T.me;
@@ -1148,7 +1172,7 @@ async function openSheet(kind) {
     const group = (k, title, team) => `<h4 class="${team}">${title}</h4>` + rules.characters.filter((c) => c.kind === k).map((c) => `<div class="char ${team}${me && c.name === me.character ? ' mine' : ''}">
       <span class="mini-token ${team}" aria-hidden="true">${esc(c.name[0])}</span><div><b>${esc(c.name)}</b><span>${esc(c.ability)}</span></div></div>`).join('');
     body.innerHTML = `<p class="fine">This table of ${n}: ${tf} Townsfolk, ${os} Outsider${os === 1 ? '' : 's'}, ${mn} Minion${mn === 1 ? '' : 's'} and 1 Demon${SETUP_NOTE[T.script] || ''}. * = not on the first night.</p>`
-      + group('Townsfolk', 'Townsfolk · good', 'good') + group('Outsider', 'Outsiders · good', 'good') + group('Minion', 'Minions · evil', 'evil') + group('Demon', T.script === 'tb' ? 'Demon · evil' : 'Demons · evil', 'evil');
+      + group('Townsfolk', 'Townsfolk · good', 'good') + group('Outsider', 'Outsiders · good', 'good') + group('Minion', 'Minions · evil', 'evil') + group('Demon', rules.characters.filter((c) => c.kind === 'Demon').length === 1 ? 'Demon · evil' : 'Demons · evil', 'evil');
   } else if (kind === 'rules') {
     $('sheet-title').textContent = 'How this table works';
     await loadRules();

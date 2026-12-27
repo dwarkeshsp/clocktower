@@ -183,7 +183,7 @@ class GameTest(unittest.TestCase):
             self.assertEqual(len(final['players']), 10)
 
     def test_people_play_the_other_scripts(self):
-        for script in ('bmr', 'sv'):
+        for script in ('bmr', 'sv', 'ecp', 'cat', 'ext'):
             with self.subTest(script), tempfile.TemporaryDirectory() as d:
                 t = Table(args(d))
                 a = t.join('Ann', 'good', t.host_key)
@@ -218,6 +218,21 @@ class GameTest(unittest.TestCase):
         good = {p.name for p in g.g.players if not p.evil}  # (unless every good seat is asked for)
         everyone = assign([(i, 'good' if i < len(good) else 'evil') for i in range(len(g.g.players))], g.g.players, random.Random(0))
         self.assertEqual({everyone[i] for i in range(len(good))}, good)
+
+
+class MarionetteTest(unittest.TestCase):
+    def test_a_marionette_sees_nothing_of_the_evil_team(self):
+        g = Game({}, seed=3, script='ext', minion='Marionette')
+        asyncio.run(g.setup())
+        m, demon = g.g.with_character('Marionette'), g.g.demon()
+        view = lambda name: Table.seat_view(g.g, g.starting, name, set(), set())[0]
+        self.assertEqual((view(m.name)['evil'], view(m.name)['known'], view(m.name)['bluffs']), (False, {}, []))
+        self.assertEqual(view(demon.name)['known'][m.name], 'Marionette')
+        for q in g.g.players:
+            if q.character in g.script.minions and q is not m:
+                self.assertNotIn(m.name, view(q.name)['known'])
+        for k in range(50):  # nobody who asked for evil is dealt a character who thinks they are good
+            self.assertNotEqual(assign([('a', 'evil')], g.g.players, random.Random(k))['a'], m.name)
 
 
 class PaceTest(unittest.TestCase):
