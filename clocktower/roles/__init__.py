@@ -95,6 +95,7 @@ class Role:
     def holds_victory(self, g, p, winner): return False
 
 
-from . import bmr, sv, tb  # noqa: E402,F401  (registers its cards)
+from . import bmr, sv, tb  # noqa: E402
 
+CARDS = (tb, bmr, sv)  # importing them registers their cards
 BLUFFS = {'tb': tb.tb_bluffs, 'bmr': bmr.bluffs, 'sv': bmr.bluffs}  # how each script picks the Demon's three bluffs
