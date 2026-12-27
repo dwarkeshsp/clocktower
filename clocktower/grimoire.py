@@ -3,7 +3,7 @@
     python -m clocktower.grimoire GAMES_DIR ...                 # serve on http://127.0.0.1:8900, live games included
     python -m clocktower.grimoire GAMES_DIR ... --out DIR       # write a static site instead
 
-Any folder below a GAMES_DIR that holds an events.jsonl is a game. The page (clocktower/grimoire_ui/) reads three
+Any folder below a GAMES_DIR that holds an events.jsonl is a game, unless its name ends in -partial. The page (clocktower/grimoire_ui/) reads three
 kinds of JSON, served or written under data/:
 
     scripts.json      each script's characters, their kinds and abilities (characters.SCRIPTS)
@@ -72,6 +72,8 @@ def find(roots):
     games = {}
     for root in map(Path, roots):
         for f in sorted(root.rglob('events.jsonl')):
+            if f.parent.name.endswith('-partial'):  # a game halted on purpose
+                continue
             gid = str(f.parent.relative_to(root))
             gid = root.name if gid == '.' else gid
             if slug(gid) in games:  # the same id below two roots
