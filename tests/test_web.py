@@ -67,6 +67,11 @@ def settled(t):
     return wait(lambda: not any(th.name == f'game-{t.id}' and th.is_alive() for th in threading.enumerate()), 30)
 
 
+def ended(final):
+    """The game was played out: somebody won, or nobody had by the last day (random play can stall that long)."""
+    return final['reveal']['winner'] in ('good', 'evil') or final['reveal']['reason'].startswith('stopped after day')
+
+
 def play(t, tokens, rng, until=lambda: False, timeout=90):
     """Answer every pending turn for these people until the game ends or `until()`; returns turns taken."""
     seen, turns, end = {tok: 0 for tok in tokens}, 0, time.time() + timeout
@@ -172,7 +177,7 @@ class GameTest(unittest.TestCase):
             turns = play(t, [a, b], random.Random(3))
             self.assertEqual(t.status, 'over', t.error)
             final = t.state(a, 0)
-            self.assertTrue(final['reveal']['winner'] in ('good', 'evil'))
+            self.assertTrue(ended(final), final['reveal'])
             people = {s['player'] for s in final['reveal']['seats'] if s['player']}
             self.assertEqual(people, {'Ann', 'Bo'})
             by = {s['player']: s for s in final['reveal']['seats'] if s['player']}
@@ -193,7 +198,7 @@ class GameTest(unittest.TestCase):
                 play(t, [a, b], random.Random(3))
                 self.assertEqual(t.status, 'over', t.error)
                 final = t.state(a, 0)
-                self.assertIn(final['reveal']['winner'], ('good', 'evil'))
+                self.assertTrue(ended(final), final['reveal'])
                 self.assertTrue({s['character'] for s in final['reveal']['seats']} <= set(SCRIPTS[script].all))
                 self.assertEqual(final['script'], script)
                 self.assertEqual(t.rules()['script'], SCRIPTS[script].name)
