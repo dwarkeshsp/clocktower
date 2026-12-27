@@ -335,13 +335,20 @@ def evil_seats(n):
 def assign(people, players, rng):
     """Seats for people, given the dealt players: those who asked for evil get evil seats, good get
     good, the rest fill what is left. `people` is [(token, team)]; returns {token: seat name}."""
-    evil = [p.name for p in players if p.evil]
+    evil = [p.name for p in players if p.evil and p.thinks_evil]
     good = [p.name for p in players if not p.evil and not p.thinks_evil]
     rng.shuffle(evil)
     rng.shuffle(good)
     # The Lunatic is good but is told they are the Demon. Someone who asked for good would see through that, so
     # it goes to someone who asked for evil or didn't mind (or to nobody but an AI), unless every good seat is needed.
     fooled = [p.name for p in players if p.thinks_evil and not p.evil]
+    # The Marionette is the reverse: evil, but told they are good.
+    puppets = [p.name for p in players if p.evil and not p.thinks_evil]
+    if sum(team == 'evil' for _, team in people) > len(evil):
+        evil = puppets + evil
+    elif puppets:
+        good = good + puppets
+        rng.shuffle(good)
     if sum(team == 'good' for _, team in people) > len(good):
         good = fooled + good
     else:
@@ -389,6 +396,7 @@ def clean(a):
     return {'say': clean_text(a.get('say')), 'whispers': whispers, 'nominate': one(a.get('nominate')),
             'vote': a.get('vote') if isinstance(a.get('vote'), bool) else None,
             'targets': names(a.get('targets')), 'slayer_shot': one(a.get('slayer_shot')), 'character': one(a.get('character')),
+            'damsel_guess': one(a.get('damsel_guess')), 'puzzle_guess': one(a.get('puzzle_guess')),
             'gossip': clean_text(a.get('gossip')) or None, 'ask_storyteller': clean_text(a.get('ask_storyteller')) or None,
             'juggle': [{'player': one(x.get('player')), 'character': one(x.get('character'))}
                        for x in (a.get('juggle') if isinstance(a.get('juggle'), list) else [])[:5] if isinstance(x, dict)]}
@@ -410,6 +418,10 @@ def public_view(evs, start=0, dead=None, ghosts=None):
             dead.add(d['player'])
         elif k == 'slayer' and d.get('died'):
             dead.add(d['target'])
+        elif k == 'boom':
+            dead.update(d['dead'])
+        elif k == 'pointing' and d['died']:
+            dead.add(d['died'])
         elif k == 'vote' and d.get('ghost'):
             ghosts.add(d['voter'])
     return dead, ghosts
@@ -921,8 +933,9 @@ class Table:
         known, bluffs, dealt = {}, [], start.get(seat)
         if 'minions' in me.memory:  # a Lunatic: what they were told as the Demon they take themselves for
             known, bluffs = dict.fromkeys(me.memory['minions'], 'Minion'), me.memory['bluffs']
-        elif dealt in g.script.evil:  # what the evil team was told at the start
-            known = {name: kind(c) for name, c in start.items() if name != seat and c in g.script.evil}
+        elif dealt in g.script.evil and dealt != 'Marionette':  # what the evil team was told at the start
+            known = {name: 'Marionette' if c == 'Marionette' else kind(c) for name, c in start.items()
+                     if name != seat and c in g.script.evil and (c != 'Marionette' or dealt in g.script.demons)}
             bluffs = g.bluffs if dealt in g.script.demons else []
         return ({'seat': seat, 'character': me.shown, 'kind': kind(me.shown), 'evil': me.thinks_evil,
                  'ability': ABILITY[me.shown], 'known': known, 'bluffs': bluffs, 'alive': seat not in dead},

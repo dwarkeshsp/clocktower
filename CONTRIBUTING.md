@@ -71,8 +71,10 @@ in the pull request and show that a seed replays identically.
 
 ## Scripts and characters
 
-Trouble Brewing (`tb`) is the rated script. Bad Moon Rising (`bmr`) and Sects & Violets (`sv`) are in development, with
-their own protocol versions, and play with `run --script bmr` or, free, `sim --script bmr`.
+Trouble Brewing (`tb`) is the rated script. Five more are in development, with their own protocol versions: Bad Moon Rising
+(`bmr`), Sects & Violets (`sv`), and three that mix characters from several sets, Everyone Can Play (`ecp`), Catfishing
+(`cat`) and Extension Cord (`ext`). They play with `run --script bmr` or, free, `sim --script bmr`. Travellers and Fabled
+(such as Extension Cord's Sentinel) are left out.
 
 A script is data (`characters.Script`): its characters, the rounds of the night, and what changes its Outsider count. A
 character is a card in `clocktower/roles/`, which fills in only the moments that matter to it (`roles/__init__.py` lists
@@ -85,6 +87,9 @@ them). The engine never names a character. To keep the rules coherent as charact
 - **Every death goes through `Game.strike`, `attack` or `kill`,** so every protection applies to every cause.
 - **Every bit of Storyteller discretion is a `Choice`** listing all legal values, with its weight in `POLICY`. It never
   looks at which team is winning. Information that is meant to be false is actually false.
+- **Who a player thinks they are, the ability they have and the part they play at night are three things**
+  (`Player.shown`, `ability`, `acting`). The Drunk, Lunatic, Marionette, Philosopher, Cannibal, Pixie and Amnesiac are all
+  just different combinations of them, so any of them works with any other character.
 - **The referee answers one narrow question about words.** It never decides who dies.
 - Each character gets a rule test on a forced setup, and a few thousand random games check that nothing breaks.
 
