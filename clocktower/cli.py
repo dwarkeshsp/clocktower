@@ -304,8 +304,10 @@ def main(argv=None):
     pl.add_argument('--within', type=int, help='only pairs at most this many places apart (default: all pairs)')
     pl.add_argument('--pairs', type=int, default=1, help='side-swapped pairs per matchup')
     pl.add_argument('--seed', type=int, default=80000)
-    pl.add_argument('--out', default=f'games/{PROTOCOL}/f1')
+    pl.add_argument('--out', help="default: games/<the script's protocol>/f1")
     pl.add_argument('--players', default='10-12')
+    pl.add_argument('--script', choices=tuple(SCRIPTS), help='the script to play (default: Trouble Brewing)')
+    pl.add_argument('--seating', choices=seating.RULES, help='who sits where (seating.py; default: teams)')
     tp = sub.add_parser('tournament', help='run every matchup of a plan at once (resumable)')
     tp.add_argument('plan')
     tp.add_argument('--dry-run', action='store_true', help='print the commands instead')
@@ -415,7 +417,10 @@ def main(argv=None):
     elif args.command == 'plan':
         from .tournament import make_plan
         models = json.loads(Path(args.models).read_text())
-        print(json.dumps(make_plan(models, args.within, args.pairs, args.seed, args.out, args.players), indent=1))
+        plan = make_plan(models, args.within, args.pairs, args.seed,
+                         args.out or f'games/{PROTOCOLS[args.script or "tb"]}/f1', args.players)
+        plan.update({k: v for k, v in (('script', args.script), ('seating', args.seating)) if v})
+        print(json.dumps(plan, indent=1))
     elif args.command == 'tournament':
         from .tournament import run as tournament, stopped
         only = set(args.only.split(',')) if args.only else None

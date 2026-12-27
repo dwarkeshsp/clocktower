@@ -123,6 +123,7 @@ python -m clocktower run ... --seat-model Imp:gpt-6-astra              # a diffe
 
 # A tournament: write a plan from a model list, then run every game at once
 python -m clocktower plan experiments/models-2026.json --within 3 --pairs 1 --seed 200000 --out games/v17/mine > experiments/mine.json
+# (add --script bmr for another script, --seating decoy to seat some good players on the evil team's model)
 python -m clocktower tournament experiments/mine.json --dry-run    # see the commands first
 python -m clocktower tournament experiments/mine.json              # resumable: rerun after a crash
 python -m clocktower analyze games/v17/mine-*/game-*                # win rates, probe scores, quick ratings
