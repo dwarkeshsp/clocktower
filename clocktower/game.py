@@ -27,10 +27,10 @@ from .llm import BudgetExceeded, SeatFailed
 class Halted(RuntimeError):
     """An operator asked this one game to stop (a STOP file in its folder); it resumes from its checkpoint."""
 from . import probe
-from .prompts import dawn_narration, private_rounds, private_time
+from .prompts import dawn_narration, private_rounds
 from .referee import PatternReferee
 from .render import render
-from .roles import BLUFFS
+from .roles.tb import bluffs_choice
 from .state import ROLES, Grimoire, random_setup, seat_marionette, setup_error
 from .storyteller import POLICY, _key, norm, yes_choice
 ALL_NAMES = ['Alex', 'Blair', 'Casey', 'Drew', 'Ellis', 'Frankie', 'Gray', 'Harper', 'Indigo', 'Jules', 'Kit',
@@ -66,18 +66,18 @@ def fmt(value):
 
 
 class Game:
-    def __init__(self, seats, storyteller=None, *, names=NAMES, seed=None, private_beats=None, public_beats=3, max_days=10,
+    def __init__(self, seats, storyteller=None, *, names=NAMES, seed=None, private_beats=4, public_beats=3, max_days=10,
                  waves=3, characters=None, minion=None, out=None, seat_factory=None, probes=False, script='tb', demon=None,
-                 referee=None, conversations=None):
+                 referee=None):
         """`seats` maps names to seats; alternatively `seat_factory(name, team)` creates them once the
         characters are dealt (so, for example, the evil team can use a different model). `probes` asks
         seats that support it for their beliefs at dawn of day 1 and before each day's nominations,
-        outside the game (probe.py). Every day has
-        `private_beats` of private time and `public_beats` of town square. `minion` forces the Minion
+        outside the game (probe.py). Day 1 has
+        `private_beats` rounds of private conversations, and later days fewer (prompts.private_rounds); every day has
+        `public_beats` of town square. `minion` forces the Minion
         character of a random setup (batches rotate it so every Minion is covered), `demon` its Demon.
         `script` is a key of characters.SCRIPTS. The Storyteller defaults to the scripted one
-        (storyteller.POLICY). With `conversations`, a player can be in only one private conversation at a time
-        (`talk`); by default the script decides that and `private_beats` (prompts.private_time).
+        (storyteller.POLICY).
         `referee` judges free text where a rule turns on it (referee.py)."""
         self.seats, self.names, self.seat_factory = seats, list(names), seat_factory
         self.meta = {}
@@ -85,8 +85,7 @@ class Game:
         self.rng = random.Random(self.seed)
         self.st = storyteller or ScriptedStoryteller(random.Random(self.seed ^ 0x5eed))
         self.referee = referee or PatternReferee()
-        self.private_beats, self.conversations = private_time(script, private_beats, conversations)
-        self.public_beats, self.minion = public_beats, minion
+        self.private_beats, self.public_beats, self.minion = private_beats, public_beats, minion
         self.max_days, self.waves, self.forced = max_days, waves, characters
         self.script, self.demon = SCRIPTS[script], demon
         self.out = Path(out) if out else None
@@ -209,20 +208,19 @@ class Game:
         self.g = g = Grimoire(names, chars, script=script)
         for step in script.setup:
             if step == 'bluffs':
-                g.bluffs = self.decide(BLUFFS[script.key](self))['characters']
+                g.bluffs = self.decide(bluffs_choice(g))['characters']
                 continue
             for p in g.players:
                 if step in (p.character, p.shown):
                     ROLES[step].setup(self, p)
-        if script.key != 'tb':  # until they claim something, evil players are taken to be the bluffs
-            evil = [p.name for p in g.players if p.evil and not p.deluded]
-            g.covers = dict(zip(evil, random.Random(f'{self.seed}-covers').sample(g.bluffs, len(g.bluffs))))
+        evil = [p.name for p in g.players if p.evil and not p.deluded]
+        g.covers = dict(zip(evil, g.bluffs))  # until they claim something, evil players are taken to be the bluffs
         self.starting = {p.name: p.character for p in g.players}
         if self.seat_factory:
             self.seats = {p.name: self.seat_factory(p.name, 'evil' if p.evil else 'good') for p in g.players}
         self.emit('setup', {'seats': [{'name': p.name, 'character': p.character, 'shown': p.shown} for p in g.players],
                             'red_herring': g.red_herring, 'bluffs': g.bluffs,
-                            **({'script': script.key} if script.key != 'tb' else {})}, 'audit')
+                            'script': script.key}, 'audit')
 
         minions = [q.name for q in g.players if q.character in script.minions]
         knowing = [m for m in minions if not g[m].believes]  # (the Marionette is nobody's teammate as far as they know)
@@ -257,7 +255,7 @@ class Game:
         died earlier tonight), as a Storyteller shakes their head and waits. None if the choice will do."""
         given = list(dict.fromkeys(action.get('targets') or []))
         valid = [x for x in given if x in request.options]
-        if self.script.key == 'tb' or not request.n_targets or len(valid) >= request.n_targets or (request.optional and not given):
+        if not request.n_targets or len(valid) >= request.n_targets or (request.optional and not given):
             return None
         bad = [x for x in given if x not in valid]
         why = f'You cannot choose {" or ".join(bad)}. ' if bad else ''
@@ -366,7 +364,7 @@ class Game:
             return None
         for q in sorted(self.g.players, key=lambda q: ROLES[q.ability].save_order):
             if ROLES[q.ability].saves(self, q, victim, cause, spend):
-                if spend and self.script.key != 'tb':  # (Trouble Brewing's logs stay as v17 wrote them)
+                if spend:
                     self.note(f'{victim.name} does not die ({cause}): {q.ability}.')
                 return q.ability
         return None
@@ -471,7 +469,7 @@ class Game:
         self.chosen, self.killed, self.woke = {}, [], set()
         self.emit('header', {'text': f'Night {n}'})
         seemed = {p.name: p.seems_alive for p in g.players}
-        if not first and script.key != 'tb':
+        if not first:
             await self.hear_claims()
         for p in g.players:
             ROLES[p.acting].nightfall(self, p)
@@ -550,33 +548,23 @@ class Game:
             self.emit('notice', {'text': f'({text[:1].upper()}{text[1:]}.)'}, [name])
         return out
 
-    async def turns(self, n, order, kind, head, tail, words, beat=None, private=False, note=''):
+    async def turns(self, n, order, kind, head, tail, words, beat=None):
         """One turn each for `order`, a wave of a few players at a time: a wave acts simultaneously
-        and later waves see what earlier ones said. A private turn is whispers; a public turn is
-        speech plus, for anyone claiming to be the Slayer, a shot."""
+        and later waves see what earlier ones said, and any ability they claim out loud."""
         g = self.g
         size = math.ceil(len(order) / self.waves)
         waves = [order[i:i + size] for i in range(0, len(order), size)]
         for w, wave in enumerate(waves, start=1):
             requests = {}
             for name in wave:
-                prompt = f'{head} — your turn{note}. {tail}'
+                prompt = f'{head} — your turn. {tail}'
                 if not g[name].seems_alive:
-                    prompt += ' (You are dead, but you can still ' + ('whisper.)' if private else 'talk.)')
-                requests[name] = Request(kind, prompt, n, beat=beat, alive=g[name].seems_alive,
-                                         mode='private' if private else 'public')
+                    prompt += ' (You are dead, but you can still talk.)'
+                requests[name] = Request(kind, prompt, n, beat=beat, alive=g[name].seems_alive, mode='public')
             acts = await self.ask_many(requests)
             for name in wave:
                 for role in self.script.all:
                     await ROLES[role].confide(self, g[name], acts[name])
-            if private:
-                for name in wave:
-                    if (acts[name].get('say') or '').strip() and not acts[name].get('whispers'):
-                        self.emit('notice', {'text': '(Nothing is said aloud in private time: to talk to someone, '
-                                                     'whisper to them.)'}, [name])
-                    for msg in self.whispers(name, acts[name]):
-                        self.emit('whisper', {'from': name, **msg}, [name, *msg['to']])
-                continue
             for name in wave:
                 say = clip(acts[name].get('say'), words)
                 if say:
@@ -585,27 +573,18 @@ class Game:
             if g.winner:
                 return
 
-    async def beat(self, n, k, private):
-        """Everyone gets one turn, in a random order. In private time players can only whisper;
-        in the town square they can only speak."""
-        total = self.private_beats if private else self.public_beats
+    async def beat(self, n, k):
+        """A round of the town square: everyone gets one turn to speak, in a random order."""
         order = list(self.names)
         self.rng.shuffle(order)
-        self.emit('header', {'text': f'Day {n} · {"private time" if private else "town square"} {k}'})
-        if private:
-            left = total - k
-            note = f' ({left} whisper{"" if left == 1 else "s"} left today after this one)'
-            tail = ('You may send one whisper, to one or two players, or none. Nobody can address the town until the '
-                    'town square.')
-        else:
-            note, tail = '', 'Say something to the town, or nothing. No whispering now.'
-            if k == total:
-                tail += ' This is the last ' + ('chance to speak' if self.conversations else 'beat') + ' before nominations.'
-        await self.turns(n, order, 'beat', f'Day {n}, {"private time" if private else "town square"} {k} of {total}',
-                         tail, WORDS['beat'], beat=k, private=private, note=note)
+        self.emit('header', {'text': f'Day {n} · town square {k}'})
+        tail = 'Say something to the town, or nothing. No whispering now.'
+        if k == self.public_beats:
+            tail += ' This is the last chance to speak before nominations.'
+        await self.turns(n, order, 'beat', f'Day {n}, town square {k} of {self.public_beats}', tail, WORDS['beat'], beat=k)
 
     def private_rounds(self, day):
-        return private_rounds(day, self.private_beats, self.conversations)
+        return private_rounds(day, self.private_beats)
 
     async def talk(self, n, k):
         """One round of private conversations. A player is in one at a time, as at a real table: in a random order, a few at
@@ -629,6 +608,8 @@ class Game:
                 x: f'{head} — you are free. Also free: {", ".join(others[x])}. You may go up to one or two of them '
                    'and whisper to them, or send nothing and wait to be approached.' for x in group}, others, picks=2)
             for x in group:
+                if (acts[x].get('say') or '').strip() and not acts[x].get('whispers'):
+                    self.emit('notice', {'text': '(Nothing is said aloud in private time: to talk to someone, whisper to them.)'}, [x])
                 for w in self.whispers(x, acts[x])[:1]:
                     gone = [t for t in w['to'] if t in busy]
                     if x not in busy and not gone:
@@ -707,7 +688,8 @@ class Game:
         said = {p.name: [e['data']['text'] for e in self.events if e['data'].get('text') and (
             (e['kind'] in self.SAID and e['data'].get(self.SAID[e['kind']]) == p.name) or
             (e['kind'] == 'whisper' and e['data']['from'] == p.name and any(not g[x].evil for x in e['data']['to'])))] for p in evil}
-        talked = [p for p in evil if said[p.name]]
+        talked = [p for p in evil if len(said[p.name]) > g.heard.get(p.name, 0)]
+        g.heard.update({p.name: len(said[p.name]) for p in talked})
         claims = await asyncio.gather(*(self.referee.claimed(p, said[p.name], self) for p in talked))
         g.covers = {**{p.name: g.covers[p.name] for p in evil if p.name in g.covers},
                     **{p.name: c for p, c in zip(talked, claims) if c in g.script.good}}
@@ -847,8 +829,7 @@ class Game:
                       f'Nobody is on the block (an earlier vote tied at {top}).' if top else 'Nobody is on the block yet.')
             prompt = (f'Day {n}, nominations. {status} Already nominated today: {", ".join(sorted(nominees)) or "nobody"}. '
                       'You may nominate someone (set `nominate`; your `say` is the accusation), or pass. Only '
-                      f'nominations are heard now: {"everyone" if self.script.key == "tb" else "a few players"} can comment after the defense. '
-                      'No whispering now.')
+                      'nominations are heard now: a few players can comment after the defense. No whispering now.')
             acts = await self.ask_many({name: Request('nominate', prompt, n, options=options) for name in eligible})
             await self.claims(eligible, acts)
             if g.winner:
@@ -872,14 +853,10 @@ class Game:
             d = await self.ask(nominee, Request('defense', f'Day {n}: {"you have nominated yourself" if nominator == nominee else nominator + " has nominated you"}. '
                                                            'Give your defense in `say`.', n))
             self.emit('defense', {'nominee': nominee, 'text': clip(d.get('say'), WORDS['defense'])})
-            order = list(self.names)
-            self.rng.shuffle(order)
-            few = ''
-            if self.script.key != 'tb':  # not everyone gets a word in before a vote
-                order = [x for x in order if x not in (nominator, nominee)][:math.ceil(len(order) / 3)]
-                few = 'You are one of the few who get a word in. '
+            # not everyone gets a word in before a vote: a third of the table, dead or alive
+            order = self.rng.sample([x for x in self.names if x not in (nominator, nominee)], math.ceil(len(self.names) / 3))
             await self.turns(n, order, 'comment', f'Day {n}, comments on the nomination of {nominee}',
-                             few + 'Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.', WORDS['comment'])
+                             'You are one of the few who get a word in. Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.', WORDS['comment'])
             if g.winner:
                 return
             block, top = await self.vote(nominee, block, top)
@@ -917,7 +894,7 @@ class Game:
         g.executed_death, self.executed_today = None, False
         for private, total in ((True, self.private_rounds(n)), (False, self.public_beats)):
             for k in range(1, total + 1):
-                await (self.talk(n, k) if private and self.conversations else self.beat(n, k, private))
+                await (self.talk(n, k) if private else self.beat(n, k))
                 if g.winner:
                     return
         self.probe('nominations')
@@ -937,7 +914,7 @@ class Game:
     # ---- the whole game ------------------------------------------------------------------------
     # ---- checkpoints -----------------------------------------------------------------------
     CHECKPOINT = 'checkpoint.pkl'
-    CHECKPOINT_VERSION = 3  # raised whenever an older engine's checkpoint could not be continued faithfully
+    CHECKPOINT_VERSION = 4  # raised whenever an older engine's checkpoint could not be continued faithfully
     STOP = 'STOP'  # touch <game>/STOP to halt that game at its next turn (it keeps its checkpoint)
 
     async def checkpoint(self, n, elapsed):

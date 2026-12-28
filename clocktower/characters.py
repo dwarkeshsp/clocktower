@@ -1,7 +1,7 @@
 """Characters by script: types, ability text and the order they wake in.
 
 A script is data: which characters it has and when they wake. What each character does is its card in
-clocktower/roles/. The module-level names (TOWNSFOLK, MINIONS, ...) are Trouble Brewing's, the rated script."""
+clocktower/roles/. The module-level names (TOWNSFOLK, MINIONS, ...) are Trouble Brewing's."""
 from dataclasses import dataclass, field
 
 TOWNSFOLK = ['Washerwoman', 'Librarian', 'Investigator', 'Chef', 'Empath', 'Fortune Teller',
@@ -46,6 +46,12 @@ ABILITY = {
 }
 
 
+# Extra parts of a player's output (schema.py) -> the characters whose abilities use them.
+FIELDS = {'slayer_shot': ('Slayer',), 'character': ('Gambler', 'Courtier', 'Philosopher', 'Cerenovus', 'Pit-Hag'), 'gossip': ('Gossip',),
+          'juggle': ('Juggler',), 'ask_storyteller': ('Artist', 'Amnesiac', 'Fisherman'), 'damsel_guess': ('Damsel',),
+          'puzzle_guess': ('Puzzlemaster',)}
+
+
 @dataclass(frozen=True)
 class Script:
     """`first` and `other` are the night's rounds of questions: the players in a round are asked at once and
@@ -65,7 +71,11 @@ class Script:
     other_info: list
     setup: list
     outsider_change: dict = field(default_factory=dict)  # character -> possible changes to the Outsider count
-    fields: tuple = ()          # extra parts of a player's output the script needs (schema.py)
+
+    @property
+    def fields(self):
+        """The extra parts of a player's output that its characters need (schema.py)."""
+        return tuple(f for f, users in FIELDS.items() if set(users) & set(self.all))
 
     @property
     def good(self):
@@ -94,8 +104,7 @@ TB = Script('tb', 'Trouble Brewing', TOWNSFOLK, OUTSIDERS, MINIONS, DEMONS,
             first=[('Poisoner', 'Fortune Teller', 'Butler')],
             other=[('Poisoner', 'Monk', 'Imp'), ('Fortune Teller', 'Butler')],
             first_info=FIRST_NIGHT, other_info=OTHER_NIGHTS,
-            setup=['Drunk', 'Fortune Teller', 'bluffs'], outsider_change={'Baron': (2,)},
-            fields=('slayer_shot',))
+            setup=['Drunk', 'Fortune Teller', 'bluffs'], outsider_change={'Baron': (2,)})
 
 BMR = Script('bmr', 'Bad Moon Rising',
              ['Grandmother', 'Sailor', 'Chambermaid', 'Exorcist', 'Innkeeper', 'Gambler', 'Gossip', 'Courtier',
@@ -108,8 +117,7 @@ BMR = Script('bmr', 'Bad Moon Rising',
                     ('Zombuul', 'Pukka', 'Shabaloth', 'Po'), ('Assassin', 'Godfather', 'Professor'),
                     'Gossip', 'Tinker', 'Moonchild', ('Chambermaid',)],
              first_info=['Godfather', 'Grandmother', 'Chambermaid'], other_info=['Chambermaid'],
-             setup=['bluffs', 'Lunatic'], outsider_change={'Godfather': (-1, 1)},
-             fields=('character', 'gossip'))
+             setup=['bluffs', 'Lunatic'], outsider_change={'Godfather': (-1, 1)})
 ABILITY.update({
     'Grandmother': 'You start knowing a good player & their character. If the Demon kills them, you die too.',
     'Sailor': "Each night, choose an alive player: either you or they are drunk until dusk. You can't die.",
@@ -160,8 +168,7 @@ SV = Script('sv', 'Sects & Violets',
                    ('Fang Gu', 'Vigormortis', 'No Dashii', 'Vortox'), 'Pit-Hag', 'Barber', ('Dreamer', 'Seamstress')],
             first_info=['Clockmaker', 'Dreamer', 'Seamstress', 'Mathematician'],
             other_info=['Dreamer', 'Flowergirl', 'Town Crier', 'Oracle', 'Seamstress', 'Juggler', 'Mathematician'],
-            setup=['bluffs', 'Evil Twin'], outsider_change={'Fang Gu': (1,), 'Vigormortis': (-1,)},
-            fields=('character', 'juggle', 'ask_storyteller'))
+            setup=['bluffs', 'Evil Twin'], outsider_change={'Fang Gu': (1,), 'Vigormortis': (-1,)})
 ABILITY.update({
     'Clockmaker': 'You start knowing how many steps from the Demon to its nearest Minion.',
     'Dreamer': 'Each night, choose a player (not yourself): you learn 1 good & 1 evil character, 1 of which is correct.',
@@ -211,8 +218,7 @@ ECP = Script('ecp', 'Everyone Can Play',
              other=[('Poisoner', 'Monk', 'Gambler', "Devil's Advocate", 'Imp', 'Assassin'), 'Moonchild', ('Fortune Teller',)],
              first_info=['Librarian', 'Empath', 'Fortune Teller', 'Clockmaker', 'Grandmother', 'Spy'],
              other_info=['Empath', 'Fortune Teller', 'Undertaker', 'Spy'],
-             setup=['Drunk', 'Fortune Teller', 'bluffs'], outsider_change={'Baron': (2,)},
-             fields=('slayer_shot', 'character', 'ask_storyteller'))
+             setup=['Drunk', 'Fortune Teller', 'bluffs'], outsider_change={'Baron': (2,)})
 
 CAT = Script('cat', 'Catfishing',
              ['Chef', 'Investigator', 'Grandmother', 'Balloonist', 'Snake Charmer', 'Dreamer', 'Fortune Teller', 'Gambler',
@@ -227,8 +233,7 @@ CAT = Script('cat', 'Catfishing',
              first_info=['Chef', 'Investigator', 'Grandmother', 'Godfather', 'Balloonist', 'Dreamer', 'Fortune Teller', 'Amnesiac'],
              other_info=['Balloonist', 'Dreamer', 'Fortune Teller', 'Amnesiac'],
              setup=['Drunk', 'Amnesiac', 'Fortune Teller', 'bluffs', 'Lunatic'],
-             outsider_change={'Godfather': (-1, 1), 'Fang Gu': (1,), 'Vigormortis': (-1,), 'Balloonist': (0, 1)},
-             fields=('character', 'ask_storyteller'))
+             outsider_change={'Godfather': (-1, 1), 'Fang Gu': (1,), 'Vigormortis': (-1,), 'Balloonist': (0, 1)})
 
 EXT = Script('ext', 'Extension Cord',
              ['Investigator', 'Pixie', 'Empath', 'Mathematician', 'Dreamer', 'Oracle', 'Monk', 'Huntsman', 'Artist',
@@ -240,8 +245,7 @@ EXT = Script('ext', 'Extension Cord',
              other=['Cannibal', 'Pixie', ('Poisoner', 'Monk', 'Huntsman', 'No Dashii'), 'Pixie', 'Barber', ('Dreamer',)],
              first_info=['Investigator', 'Pixie', 'Empath', 'Dreamer', 'Mathematician', 'Spy'],
              other_info=['Empath', 'Dreamer', 'Oracle', 'Mathematician', 'Spy'],
-             setup=['Marionette', 'Puzzlemaster', 'bluffs'], outsider_change={'Huntsman': (0, 1)},
-             fields=('ask_storyteller', 'damsel_guess', 'puzzle_guess'))
+             setup=['Marionette', 'Puzzlemaster', 'bluffs'], outsider_change={'Huntsman': (0, 1)})
 ABILITY.update({
     'Balloonist': 'Each night, you learn a player of a different character type than last night. [+0 or +1 Outsider]',
     'Cannibal': 'You have the ability of the recently killed executee. If they are evil, you are poisoned until a good player '

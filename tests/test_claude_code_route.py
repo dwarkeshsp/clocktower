@@ -774,7 +774,9 @@ class GameTest(unittest.TestCase):
         for c in old:
             self.assertIn('--fork-session', c['argv'])
             self.assertTrue(flag(c['argv'], '--resume-session-at'))
-        self.assertFalse(any('--session-id' in c['argv'] for c in later))
+        # (the only new sessions are the referee's, one per question)
+        fresh = [c for c in later if '--session-id' in c['argv']]
+        self.assertTrue(all('claimed to be?' in c['stdin'] for c in fresh), [c['stdin'][:200] for c in fresh])
         self.assertTrue(all(Path(c['cwd']).resolve() == self.fake.cwd.resolve() for c in self.fake.calls()))
         calls = [json.loads(line) for line in (out / 'calls.jsonl').read_text().splitlines()]
         self.assertTrue(all(c['stop'] == 'end_turn' for c in calls))  # the log was cut back to the checkpoint

@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from .characters import SETUPS, TB, is_evil_character, kind
-from .storyteller import POLICY
+from .storyteller import POLICY, _key, norm
 
 ROLES = {}  # character -> its card (roles.Role), filled in by clocktower/roles/
 
@@ -149,8 +149,10 @@ class Grimoire:
         self.reminders = []         # what the pair abilities were shown, as on the real Grimoire
         self.executed_death = None  # who died by execution today (Undertaker)
         self.alive_at_execution = 0  # players alive just before that execution
-        self.decoys = {}            # impaired player -> the false picture their information follows
-        self.covers = {}            # evil player -> the good character they claim to be (never set in Trouble Brewing)
+        self.decoys = {}            # impaired player -> their false world (decoy)
+        self.framed = ()            # who is framed, while an ability is read off a false world (imagined)
+        self.covers = {}            # evil player -> the good character they claim to be
+        self.heard = {}             # evil player -> how much they had said when their claim was last noted
         self.truthful = {}          # Drunk -> whether their information is true this game
         self.winner = None
         self.reason = None
@@ -261,123 +263,113 @@ class Grimoire:
                     for e in self.effects) and source.name not in self.impaired_names())
 
     # ---- registration --------------------------------------------------------------
+    def misregisters(self, p, character):
+        """p might register as something they are not, as this character's ability allows. (Not someone framed as a Spy in a
+        false world: there they are to look evil.)"""
+        return p.ability == character and not self.is_poisoned(p) and p.name not in self.framed
+
     def registers_evil(self, p):
         """Set of possible answers to 'is p evil?'"""
-        if p.ability in ('Spy', 'Recluse') and not self.is_poisoned(p):
+        if self.misregisters(p, 'Spy') or self.misregisters(p, 'Recluse'):
             return {True, False}
         return {p.evil}
 
     def registers_as(self, p):
         """Set of characters p might register as."""
-        if p.ability == 'Spy' and not self.is_poisoned(p):
+        if self.misregisters(p, 'Spy'):
             return {'Spy', *self.script.good}
-        if p.ability == 'Recluse' and not self.is_poisoned(p):
+        if self.misregisters(p, 'Recluse'):
             return {p.character, *self.script.minions, *self.script.demons}
         return {p.character}
 
     def registers_demon_to_ft(self, p):
         if self.is_demon(p) or p.name == self.red_herring:
             return {True}
-        if p.ability == 'Recluse' and not self.is_poisoned(p):
+        if self.misregisters(p, 'Recluse'):
             return {True, False}
         return {False}
 
     def decoy(self, p, r):
-        """The false world an impaired player's information comes from, fixed per player so it stays
-        consistent from night to night: a framed good player is the Demon, as many other non-Demon
-        players as the game has Minions are the Minions, and everyone else (the real Demon included)
-        is good. Misinformed results are what
-        a working ability would show in that world, so they look like real results: never inverted,
-        and sometimes true where the false world agrees with the real one. (On the newer scripts the Minions are good
-        players too: a lie there never points at anyone really evil.)"""
+        """The false world p is told about when their information is wrong: a good player is the Demon, others are the
+        Minions, and every evil player is the good character they claim to be. {framed player: evil character}. It stays
+        the same from night to night unless it can't give a lie (`lie`)."""
         if p.name not in self.decoys:
-            others = [q for q in self.players if q is not p]
-            framed = r.choice([q for q in others if not q.evil])
-            minions = sum(1 for q in self.players if q.character in self.script.minions) or 1
-            partners = [q for q in others if q is not framed and not (self.is_demon(q) if self.script.key == 'tb' else q.evil)]
-            partners = r.sample(partners, min(minions, len(partners)))
-            self.decoys[p.name] = (framed.name, {framed.name, *(q.name for q in partners)})
+            good = [q.name for q in self.players if q is not p and not q.evil]
+            minions = self.minions_shown()
+            count = min(sum(q.character in self.script.minions for q in self.players) or 1, len(minions), len(good) - 1)
+            framed = r.sample(good, 1 + count)
+            self.decoys[p.name] = dict(zip(framed, [self.a_demon(r), *r.sample(minions, count)]))
         return self.decoys[p.name]
 
     @contextmanager
     def imagined(self, p, r):
-        """Within this, the Grimoire is p's false world: every evil player is the good character they claim to be, and the
-        framed players are the Demon and Minions. An ability read off it gives a lie that backs up evil's story."""
-        framed, evil = self.decoy(p, r)
+        """Within this, the Grimoire is p's false world, so an ability read off it gives a lie that backs up evil's story."""
+        framed = self.decoy(p, r)
         real = {q.name: (q.character, q.team) for q in self.players}
-        minions = r.sample(self.script.minions, len(self.script.minions))
+        covers = {q.name: q.shown if q.deluded else self.covers.get(q.name) or self.fake_good(r) for q in self.players if q.evil}
         try:
+            self.framed = framed
             for q in self.players:
-                if q.name in evil:
-                    q.character, q.team = (self.a_demon(r) if q.name == framed else minions.pop()), 'evil'
-                elif q.evil:
-                    q.character, q.team = q.shown if q.deluded else self.covers.get(q.name) or self.fake_good(r), 'good'
+                if q.name in framed:
+                    q.character, q.team = framed[q.name], 'evil'
+                elif q.name in covers:
+                    q.character, q.team = covers[q.name], 'good'
             yield
         finally:
+            self.framed = ()
             for q in self.players:
                 q.character, q.team = real[q.name]
 
-    def false_evil(self, p, r):
-        """Who registers as evil in p's false world this time: its two evil players, plus the Recluse
-        by the usual registration chance (as it would for a working ability)."""
-        evil = set(self.decoy(p, r)[1])
-        for q in self.players:
-            if q.ability == 'Recluse' and not self.is_poisoned(q) and r.random() < POLICY['recluse_evil']:
-                evil.add(q.name)
-        return evil
-
-    def false_result(self, p, r, result, truths):
-        """A misinformed result, `result(r)` drawn from p's false world. A poisoned player's false world is
-        redrawn until the result is not one a working ability could give (when some result is not), so
-        poison makes information false. The Drunk keeps one false world all game, so their story holds."""
-        v = result(r)
-        for _ in range(30):
-            if p.deluded or v not in truths:
-                return v
-            self.decoys.pop(p.name, None)
-            v = result(r)
-        return v
+    def lie(self, p, r, read, legal, truths):
+        """What an ability (`read(r)`) shows in p's false world, or None when the Storyteller doesn't use one this time or
+        it has no lie to offer. The world is drawn again until it gives one. But a Drunk who is told something night after
+        night needs a story that holds together, so theirs is one world all game, even where it happens to be true."""
+        nightly = p.acting in self.script.other_info or p.acting not in self.script.first_info
+        settled = p.deluded and nightly
+        if settled or r.random() < POLICY['lie_backs_evil']:
+            for _ in range(30):
+                with self.imagined(p, r):
+                    v = norm(read(r))
+                if _key(v) in legal and (settled or _key(v) not in truths):
+                    return v
+                if not settled:
+                    del self.decoys[p.name]
+        return None
 
     def minions_shown(self):
         """Minion characters a false or misregistered result may name: the Baron only when in play
         (the Outsider count would otherwise rule it out)."""
         return [m for m in self.script.minions if m != 'Baron' or 'Baron' in self.in_play()]
 
-    def misinformed(self, p, r):
-        """Whether the scripted Storyteller gives this impaired player false information now. The
-        Drunk's is decided once per game, so their story stays consistent either way."""
+    def misled(self, p, r):
+        """Whether an ability that isn't working tells p something false this time. The Drunk's is decided once per game, so
+        that their story stays consistent either way."""
         if p.deluded:
             if p.name not in self.truthful:
                 self.truthful[p.name] = r.random() < POLICY['drunk_truthful']
             return not self.truthful[p.name]
-        return self.is_poisoned(p) and r.random() < POLICY['poisoned_false']
-
-    def misled(self, p, r):
-        """Whether an ability that isn't working tells p something false this time."""
-        if p.deluded:
-            return self.misinformed(p, r)
         return self.impaired(p) and r.random() < POLICY['poisoned_false']
 
     def sample_evil(self, r):
         """Who registers as evil this time, under the scripted Storyteller's registration policy."""
         out = set()
         for q in self.players:
-            chance = {'Spy': POLICY['spy_evil'], 'Recluse': POLICY['recluse_evil']}.get(q.ability)
-            if chance is not None and not self.is_poisoned(q):
-                if r.random() < chance:
+            if len(self.registers_evil(q)) == 2:
+                if r.random() < POLICY['spy_evil' if q.ability == 'Spy' else 'recluse_evil']:
                     out.add(q.name)
             elif q.evil:
                 out.add(q.name)
         return out
 
     def fake_good(self, r, kinds=None, avoid=(), bluffs=True, of=None):
-        """A good character to show for an evil player: usually the one they (`of`) claim, else a Demon bluff, one in play, or another. With
-        bluffs=False (for a good player) never a Demon bluff: no good player can be one in any world."""
+        """A good character to show for an evil player: usually the one they (`of`) claim, else a Demon bluff, one in play,
+        or another. With bluffs=False (for a good player) never a Demon bluff: no good player can be one in any world."""
         cover = self.covers.get(of.name) if of else None
         if cover and cover not in avoid and any(cover in k for k in kinds or [self.script.good]) and r.random() < POLICY['lie_backs_evil']:
             return cover
         kinds = kinds or (self.script.townsfolk,)
         pool = [c for k in kinds for c in k if c not in avoid and (bluffs or c not in self.bluffs)]
+        pool = pool or [c for k in kinds for c in k]  # (few Outsiders to choose from)
         bluffs = [c for c in pool if c in self.bluffs]
         in_play = [c for c in pool if c in self.in_play() and c not in bluffs]
         other = [c for c in pool if c not in bluffs and c not in in_play]
@@ -399,7 +391,7 @@ class Grimoire:
         if len(self.registers_as(q)) == 1:
             return q.character
         if q.ability == 'Spy':
-            return 'Spy' if r.random() < POLICY['spy_evil'] else self.fake_good(r, (self.script.townsfolk, self.script.outsiders))
+            return 'Spy' if r.random() < POLICY['spy_evil'] else self.fake_good(r, (self.script.townsfolk, self.script.outsiders), of=q)
         return self.evil_character(r) if r.random() < POLICY['recluse_evil'] else q.character
 
     def in_play(self):
@@ -420,8 +412,8 @@ class Grimoire:
                 self.winner, self.reason = winner, reason
         if not self.winner and self.alive_count() <= 2 and not self.held('evil'):
             left = self.alive_count()
-            self.winner, self.reason = 'evil', ('Only two players remain alive.' if left == 2 or self.script.key == 'tb' else
+            self.winner, self.reason = 'evil', ('Only two players remain alive.' if left == 2 else
                                                 'Only one player remains alive.' if left == 1 else 'Nobody remains alive.')
-        if not self.winner and self.script.key != 'tb' and self.demon() and all(p.evil for p in self.living()) and not self.held('evil'):
+        if not self.winner and self.demon() and all(p.evil for p in self.living()) and not self.held('evil'):
             self.winner, self.reason = 'evil', 'No good player remains alive, so the Storyteller calls the game.'
         return self.winner

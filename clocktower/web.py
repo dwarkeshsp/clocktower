@@ -779,9 +779,8 @@ class Table:
             kind, asked, open_ = (a['key'] or (None,))[0], len(a['asked']), set(a['open'])
         if kind not in OPEN_KINDS or not open_:
             return None
-        talks = a['key'][3] == 'private' and self.game and self.game.conversations  # (only those free, or spoken to, are asked)
-        some = kind == 'comment' and self.config['script'] != 'tb'  # (a few players are drawn to comment)
-        every = kind in ('beat', 'comment') and not talks and not some  # everyone gets one turn, a few seats at a time
+        # in the town square everyone gets one turn, a few seats at a time; in private time and for comments only some are asked
+        every = kind == 'beat' and a['key'][3] != 'private'
         return {'kind': kind, 'waiting': len(open_), 'you': seat in open_, 'done': asked - len(open_),
                 'of': n if every else asked, 'groups': every}
 

@@ -32,11 +32,11 @@ class CountsTest(unittest.TestCase):
     def test_published_games_from_before_fingerprints_still_count(self):
         self.assertEqual(self.why(protocol='v17', engines=None, private_beats=5), '')
 
-    def test_each_script_has_its_own_standard_private_time(self):
-        self.assertEqual(self.why(script='sv', private_beats=4, conversations=True), '')
-        self.assertIn('private_beats', self.why(script='sv', private_beats=6, conversations=True))
-        self.assertIn('conversations', self.why(script='sv', private_beats=4, conversations=False))
-        self.assertIn('conversations', self.why(conversations=True))
+    def test_the_old_protocol_keeps_its_own_standard_private_time(self):
+        self.assertIn('private_beats', self.why(private_beats=6))
+        self.assertIn('private_beats', self.why(protocol='v17', private_beats=4))
+        self.assertNotIn('non-standard', self.why(protocol='v17', private_beats=6))
+        self.assertIn('conversations', self.why(protocol='v17', private_beats=6, conversations=True))
 
     def test_an_edit_to_the_engine_changes_the_fingerprint_and_other_code_does_not(self):
         with tempfile.TemporaryDirectory() as tmp:

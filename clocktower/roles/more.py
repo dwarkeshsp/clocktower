@@ -13,7 +13,8 @@ from ..state import ROLES
 from ..storyteller import POLICY, Choice, norm
 from . import Ask, Role
 from .bmr import living, names
-from .sv import demons, inform, transform, yes_no
+from .info import inform, yes_no
+from .sv import demons, transform
 from .tb import grimoire_text
 
 
@@ -29,7 +30,7 @@ class Balloonist(Role):
         kinds = {q.name: {kind(c) for c in g.registers_as(q)} - {last} for q in others}
         seen = p.memory.setdefault('seen', [])
 
-        def true(r):
+        def read(r):
             by = {}
             for q in others:
                 k = kind(g.sample_character(q, r))
@@ -40,7 +41,7 @@ class Balloonist(Role):
             k = r.choices(list(by), [POLICY['balloonist_demon'] if k == 'Demon' else 1 for k in by])[0]
             return {'players': [r.choice([x for x in by[k] if x not in seen] or by[k])]}
 
-        value = inform(game, p, 'Balloonist', [{'players': [x]} for x in kinds if kinds[x]], [{'players': [x]} for x in kinds], true)
+        value = inform(game, p, 'Balloonist', [{'players': [x]} for x in kinds if kinds[x]], [{'players': [x]} for x in kinds], read)
         x = value['players'][0]
         seen.append(x)
         real = kind(g[x].character)
@@ -254,8 +255,7 @@ class SameType(Hidden):
             kinds = {kind(c) for c in game.g.registers_as(t)}
             fits = lambda ks: [{'character': c} for c in script.all if kind(c) in ks and c not in (t.character, p.shown)]
             inform(game, p, 'Amnesiac', fits(kinds), [{'character': c} for c in script.all if c != p.shown],
-                   lambda r: r.choice(fits({kind(game.g.sample_character(t, r))})), target=targets,
-                   seen=lambda r: r.choice(fits({kind(t.character)})))
+                   lambda r: r.choice(fits({kind(game.g.sample_character(t, r))})), target=targets)
 
 
 class TownsfolkBeside(Hidden):
@@ -263,7 +263,7 @@ class TownsfolkBeside(Hidden):
 
     def inform(self, game, p, n):
         beside = lambda r=None: {'number': sum(q.character in game.g.script.townsfolk for q in game.g.neighbours(p))}
-        inform(game, p, 'Amnesiac', [beside()], [{'number': x} for x in range(3)], seen=beside)
+        inform(game, p, 'Amnesiac', [beside()], [{'number': x} for x in range(3)], beside)
 
 
 class EvilVotes(Hidden):
@@ -275,7 +275,7 @@ class EvilVotes(Hidden):
             k = sum(game.g[x].evil for x in voters)
             most = max(1, min(len(voters), 4))
             inform(game, p, 'Amnesiac', [{'number': k}], [{'number': x} for x in range(max(k, most) + 1)],
-                   seen=lambda r: {'number': sum(game.g[x].evil for x in voters)})
+                   lambda r: {'number': sum(game.g[x].evil for x in voters)}, true=lambda r: {'number': k})
 
 
 class Guarded(Hidden):

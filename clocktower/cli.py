@@ -43,9 +43,8 @@ from .schema import player_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 GAMES = ROOT / 'games'
-PROTOCOL = 'v17'  # frozen (docs/PROTOCOL.md); a change that affects play bumps it and adds to docs/protocol-history.md
+PROTOCOL = 'v18'  # one version for the whole engine; a change that affects play bumps it and adds to docs/protocol-history.md
 RUNS = GAMES / PROTOCOL  # new games go here by default
-PROTOCOLS = {'tb': PROTOCOL, 'bmr': 'bmr-5', 'sv': 'sv-7', 'ecp': 'ecp-5', 'cat': 'cat-7', 'ext': 'ext-6'}  # each script's own protocol; only Trouble Brewing's is frozen and rated
 
 
 @dataclass
@@ -169,8 +168,7 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
     names = ALL_NAMES[:len(characters) if characters else table_size(args.players, seed)]
     game = Game({}, None, names=names, seed=seed, private_beats=args.private_beats,
                 public_beats=args.public_beats, max_days=args.days, waves=args.waves, characters=characters,
-                minion=minion, out=out, probes=getattr(args, 'probes', False), script=script.key, demon=demon,
-                conversations=getattr(args, 'conversations', None))
+                minion=minion, out=out, probes=getattr(args, 'probes', False), script=script.key, demon=demon)
     if env is None:  # sim: random players, no API
         rng = random.Random(seed + 1)
         game.seats = {n: random_seat(n, rng, names, script) for n in names}
@@ -199,7 +197,7 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
         game.meta['models'][name] = model if effort == args.effort else f'{model}@{effort}'
         if model == 'random':
             return random_seat(name, bots, names, script)
-        system = player_system(len(names), spec(model)['memory'], game.private_beats, script, game.conversations)
+        system = player_system(len(names), spec(model)['memory'], game.private_beats, script)
         billing = {'api_billing': getattr(args, 'claude_code_api_billing', False)} if model.startswith(
             CLAUDE_CODE_PREFIX) else {}
         c = conversation(env.client, system, player_schema(names, script), label=name, ledger=env.ledger,
@@ -209,7 +207,7 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
         return ModelSeat(c)
 
     game.seat_factory = seat
-    config = {'protocol': PROTOCOLS[script.key], 'script': script.key, 'demon': demon, 'model': args.model, 'good_model': args.good_model, 'evil_model': args.evil_model,
+    config = {'protocol': PROTOCOL, 'script': script.key, 'demon': demon, 'model': args.model, 'good_model': args.good_model, 'evil_model': args.evil_model,
               'player_effort': args.effort, 'good_effort': args.good_effort or args.effort,
               'evil_effort': args.evil_effort or args.effort, 'max_output_tokens': args.max_output,
               'seat_models': getattr(args, 'seat_model', None) or [],
@@ -218,12 +216,11 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
               'storyteller': 'scripted', 'seating': getattr(args, 'seating', 'teams'),
               'seed': seed,
               'private_beats': game.private_beats, 'public_beats': args.public_beats,
-              'whispers': 'private', 'conversations': game.conversations, 'waves': args.waves, 'minion': minion,
+              'whispers': 'private', 'waves': args.waves, 'minion': minion,
               'max_days': args.days, 'human': bool(humans), 'characters': characters, 'probes': args.probes,
               'openai_tier': 'flex' if args.flex else 'default',
               'players': len(names), 'players_arg': str(args.players),
-              'player_prompt_sha': hashlib.sha256(player_system(len(names), private_beats=game.private_beats, script=script,
-                                                                    conversations=game.conversations).encode()).hexdigest()[:12]}
+              'player_prompt_sha': hashlib.sha256(player_system(len(names), private_beats=game.private_beats, script=script).encode()).hexdigest()[:12]}
     if uses_claude_code(args):  # what `cost` means in this game's logs: this start's billing (run_batch checked it)
         from .llm_claude_code import login
         checked = login(getattr(args, 'claude_code_api_billing', False))
@@ -275,7 +272,7 @@ async def run_batch(args):
     env = shared(args)
     base = args.seed if args.seed is not None else random.randrange(2 ** 32)
     stamp = time.strftime('%Y%m%d-%H%M%S')
-    script, protocol = SCRIPTS[args.script], PROTOCOLS[args.script]
+    script, protocol = SCRIPTS[args.script], PROTOCOL
     runs, minions = GAMES / protocol, script.minions
 
     def listed(text, allowed, option):
@@ -362,7 +359,7 @@ def main(argv=None):
     pl.add_argument('--within', type=int, help='only pairs at most this many places apart (default: all pairs)')
     pl.add_argument('--pairs', type=int, default=1, help='side-swapped pairs per matchup')
     pl.add_argument('--seed', type=int, default=80000)
-    pl.add_argument('--out', help="default: games/<the script's protocol>/f1")
+    pl.add_argument('--out', help="default: games/<protocol>/f1")
     pl.add_argument('--players', default='10-12')
     pl.add_argument('--script', choices=tuple(SCRIPTS), help='the script to play (default: Trouble Brewing)')
     pl.add_argument('--seating', choices=seating.RULES, help='who sits where (seating.py; default: teams)')
@@ -399,10 +396,7 @@ def main(argv=None):
     for name in ('run', 'play', 'sim'):
         p = sub.add_parser(name, help=helps[name])
         p.add_argument('--seed', type=int)
-        p.add_argument('--private-beats', type=int, help='rounds of private time each day (default: 6 for Trouble Brewing; for the others 4 on '
-                                                            'day 1 and fewer later)')
-        p.add_argument('--conversations', action=argparse.BooleanOptionalAction, help='private time is conversations, one at a time for '
-                                                                                 'each player (default: all scripts but Trouble Brewing)')
+        p.add_argument('--private-beats', type=int, default=4, help='rounds of private conversations on day 1 (fewer on later days)')
         p.add_argument('--script', choices=tuple(SCRIPTS), default='tb',
                        help='tb: Trouble Brewing (rated); bmr: Bad Moon Rising; sv: Sects & Violets')
         p.add_argument('--demons', help='comma-separated Demon for game 1, 2, ... (scripts with several; default: in rotation)')
@@ -486,7 +480,7 @@ def main(argv=None):
         from .tournament import make_plan
         models = json.loads(Path(args.models).read_text())
         plan = make_plan(models, args.within, args.pairs, args.seed,
-                         args.out or f'games/{PROTOCOLS[args.script or "tb"]}/f1', args.players)
+                         args.out or f'games/{PROTOCOL}/f1', args.players)
         plan.update({k: v for k, v in (('script', args.script), ('seating', args.seating)) if v})
         print(json.dumps(plan, indent=1))
     elif args.command == 'tournament':
