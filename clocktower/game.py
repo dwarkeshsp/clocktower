@@ -68,7 +68,7 @@ def fmt(value):
 class Game:
     def __init__(self, seats, storyteller=None, *, names=NAMES, seed=None, private_beats=6, public_beats=3, max_days=10,
                  waves=3, characters=None, minion=None, out=None, seat_factory=None, probes=False, script='tb', demon=None,
-                 referee=None):
+                 referee=None, conversations=False):
         """`seats` maps names to seats; alternatively `seat_factory(name, team)` creates them once the
         characters are dealt (so, for example, the evil team can use a different model). `probes` asks
         seats that support it for their beliefs at dawn of day 1 and before each day's nominations,
@@ -76,7 +76,8 @@ class Game:
         `private_beats` of private time and `public_beats` of town square. `minion` forces the Minion
         character of a random setup (batches rotate it so every Minion is covered), `demon` its Demon.
         `script` is a key of characters.SCRIPTS. The Storyteller defaults to the scripted one
-        (storyteller.POLICY). `referee` judges free text where a rule turns on it (referee.py)."""
+        (storyteller.POLICY). With `conversations`, a player can be in only one private conversation at a time
+        (`talk`). `referee` judges free text where a rule turns on it (referee.py)."""
         self.seats, self.names, self.seat_factory = seats, list(names), seat_factory
         self.meta = {}
         self.seed = seed if seed is not None else random.randrange(2 ** 32)
@@ -84,6 +85,7 @@ class Game:
         self.st = storyteller or ScriptedStoryteller(random.Random(self.seed ^ 0x5eed))
         self.referee = referee or PatternReferee()
         self.private_beats, self.public_beats, self.minion = private_beats, public_beats, minion
+        self.conversations = conversations
         self.max_days, self.waves, self.forced = max_days, waves, characters
         self.script, self.demon = SCRIPTS[script], demon
         self.out = Path(out) if out else None
@@ -592,9 +594,72 @@ class Game:
         else:
             note, tail = '', 'Say something to the town, or nothing. No whispering now.'
             if k == total:
-                tail += ' This is the last beat before nominations.'
+                tail += ' This is the last ' + ('chance to speak' if self.conversations else 'beat') + ' before nominations.'
         await self.turns(n, order, 'beat', f'Day {n}, {"private time" if private else "town square"} {k} of {total}',
                          tail, WORDS['beat'], beat=k, private=private, note=note)
+
+    async def talk(self, n, k):
+        """One round of private conversations. A player is in one at a time, as at a real table: everyone free says whom
+        they go up to, and in a random order each gets them if they are free too. Whoever was approached answers, and
+        whoever started it has the last word. Those left over get one more try with each other."""
+        self.emit('header', {'text': f'Day {n} · private time {k}'})
+        head, last = f'Day {n}, private time {k} of {self.private_beats}', self.private_beats - k
+        head += f' ({last} more round{"" if last == 1 else "s"} today after this one)'
+        free = list(self.names)
+        for attempt in (1, 2):
+            if len(free) < 2:
+                return
+            others = f' Free to talk: {", ".join(free)}.' if attempt == 2 else ''
+            acts = await self.private_turns(n, k, {x: f'{head} — you are free.{others} You may go up to one or two players and '
+                                                   'whisper to them, or send nothing and wait to be approached.' for x in free})
+            opening = {x: (self.whispers(x, acts[x]) or [None])[0] for x in free}
+            self.rng.shuffle(free)
+            talks, busy = [], {}
+            for x in free:
+                w = opening[x]
+                if not w:
+                    continue
+                if x in busy:
+                    self.emit('notice', {'text': f'({busy[x]} came to talk to you first, so your whisper was not sent.)'}, [x])
+                    continue
+                to = [t for t in w['to'] if t in free and t not in busy]
+                if len(to) < len(w['to']):
+                    gone = ' and '.join(t for t in w['to'] if t not in to)
+                    self.emit('notice', {'text': f'({gone} {"is" if len(w["to"]) - len(to) == 1 else "are"} busy talking to someone else, so your whisper '
+                                                 + (f'went only to {to[0]}.)' if to else 'was not sent.)')}, [x])
+                if not to:
+                    continue
+                busy.update({y: x for y in (x, *to)})
+                talks.append((x, to))
+                self.emit('whisper', {'from': x, 'to': to, 'text': w['text']}, [x, *to])
+            partners = {t: [x, *(u for u in to if u != t)] for x, to in talks for t in to}
+            answered = await self.reply(n, k, partners, {t: f'{head} — {who[0]} has come to talk to you'
+                                                         f'{" and " + who[1] if who[1:] else ""}. Answer, or send nothing to end the '
+                                                         'conversation.' for t, who in partners.items()})
+            starters = {x: to for x, to in talks if answered & set(to)}
+            await self.reply(n, k, starters, {x: f'{head} — {" and ".join(t for t in to if t in answered)} answered you. You may have the '
+                                                 'last word in this conversation, or send nothing.' for x, to in starters.items()})
+            free = [x for x in self.names if x not in busy]
+            if not talks:
+                return
+
+    async def reply(self, n, k, partners, prompts):
+        """Each of these players may speak once more to the others in their conversation, all at the same moment. Returns who did."""
+        acts, spoke = await self.private_turns(n, k, prompts), set()
+        for x, who in partners.items():
+            said = [w.get('text') for w in acts[x].get('whispers') or [] if isinstance(w, dict)] + [acts[x].get('say')]
+            for msg in self.whispers(x, {'whispers': [{'to': who, 'text': next((t for t in said if t), '')}]}):
+                self.emit('whisper', {'from': x, **msg}, [x, *msg['to']])
+                spoke.add(x)
+        return spoke
+
+    async def private_turns(self, n, k, prompts):
+        acts = await self.ask_many({x: Request('beat', prompt + ('' if self.g[x].seems_alive else ' (You are dead, but you can still whisper.)'),
+                                               n, beat=k, alive=self.g[x].seems_alive, mode='private') for x, prompt in prompts.items()})
+        for x in prompts:
+            for role in self.script.all:
+                await ROLES[role].confide(self, self.g[x], acts[x])
+        return acts
 
     async def claims(self, names, acts):
         """Abilities claimed out loud on these public turns, in order. Anyone may claim one."""
@@ -825,7 +890,7 @@ class Game:
         g.executed_death, self.executed_today = None, False
         for private, total in ((True, self.private_beats), (False, self.public_beats)):
             for k in range(1, total + 1):
-                await self.beat(n, k, private)
+                await (self.talk(n, k) if private and self.conversations else self.beat(n, k, private))
                 if g.winner:
                     return
         self.probe('nominations')

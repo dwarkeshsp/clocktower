@@ -363,3 +363,7 @@ character, and v17 games replay identically (`tests/test_replay.py`).
     character is not a hint at one's own (one Mutant was wrongly executed for it), and a Mutant made mad is judged on both counts.
   - Not changed: whispers per day. Most readers wanted fewer, to cut repetition, but every game had 6 rounds, so these games
     cannot say; v14 to v16 settled on 6 for Trouble Brewing.
+- **`--conversations`** (an option being tested; not for rated games): private time is rounds of conversations and a player can be in only
+  one at a time: opening, answer, last word, up to three people. In the test games half of all whispers reached someone hearing
+  from at least two others in the same round, which cannot happen at a real table, and repeated questions were the readers' most
+  common complaint. It carries on v14's idea that a player is in one private conversation at a time.

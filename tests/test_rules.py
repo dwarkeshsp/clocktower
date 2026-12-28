@@ -269,6 +269,35 @@ class DayTests(unittest.TestCase):
         run(g.beat(1, 2, private=True))
         self.assertIn('private time 2 of 6 — your turn (4 whispers left today after this one).', prompts[A])
 
+    def conversations(self, wants):
+        """One round: everyone whispers to whoever `wants` says, and answers whatever they are asked."""
+        g = self.prepared(BASE, lambda name, req: {'whispers': [{'to': wants.get(name, [A]), 'text': f'{name} speaks'}]
+                                                   if 'answer' in req.prompt.lower() or name in wants else []})
+        run(g.talk(1, 1))
+        return g, [(e['data']['from'], e['data']['to']) for e in g.events if e['kind'] == 'whisper']
+
+    def test_a_player_is_in_one_conversation_at_a_time(self):
+        g, said = self.conversations({x: [A] for x in (B, C, D, E, F)})
+        self.assertEqual(len(said), 3)  # an opening, an answer and a last word; the others found Alex busy
+        (first, _), (second, _), (third, _) = said
+        self.assertEqual((second, third), (A, first))
+        for x in {B, C, D, E, F} - {first}:
+            self.assertIn(f'({A} is busy talking to someone else, so your whisper was not sent.)', g.buf[x])
+            self.assertFalse(any('speaks' in t for t in g.buf[x]))
+
+    def test_a_conversation_of_three_is_heard_by_all_three_and_nobody_else(self):
+        g, said = self.conversations({B: [C, D]})
+        self.assertEqual(sorted(said), sorted([(B, [C, D]), (C, [B, D]), (D, [B, C]), (B, [C, D])]))
+        self.assertFalse(any('speaks' in t for t in g.buf[E]))
+
+    def test_the_conversation_prompt_leaves_the_rated_one_alone(self):
+        from clocktower.prompts import player_system
+        from clocktower.characters import SV
+        s = player_system(10, private_beats=4, script=SV, conversations=True)
+        self.assertIn('private time: 4 rounds of private conversations', s)
+        self.assertNotIn('beat', s)
+        self.assertNotIn('{P', s)
+
     def test_system_prompt_states_the_beats(self):
         from clocktower.prompts import player_system
         s = player_system(10, private_beats=8)
