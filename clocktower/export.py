@@ -31,7 +31,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import characters, probe
-from .ratings import BATCHES, DROPPED
+from .ratings import BATCHES, DROPPED, uses_cli
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / 'site'
@@ -121,6 +121,8 @@ def select(games_root):
                 continue
             if _json(d + '/result.json').get('winner') not in ('good', 'evil'):
                 continue
+            if os.path.exists(d + '/config.json') and uses_cli(_json(d + '/config.json')):
+                continue  # a subscription game: for testing only
             g = group
             if group == 'rated' and DROPPED[0] in d + '/':
                 c = _json(d + '/config.json')

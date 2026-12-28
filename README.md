@@ -112,7 +112,8 @@ Keys: `ANTHROPIC_API_KEY` for Claude models, `OPENAI_API_KEY` for OpenAI models,
 models no longer served by their lab (Opus 4.1, Sonnet 4). The log dataset is public, so downloads need no token.
 `ANTHROPIC_WORKSPACE_ID` is optional (sent as the `anthropic-workspace-id` header if your organisation needs it).
 
-On a Claude subscription instead of an API key: put `cc:` before a Claude model (`--model cc:claude-opus-5-5`,
+On a subscription instead of API keys, for test games while developing and never for the benchmark (the ratings, the
+site and the log dataset leave these games out). Claude: put `cc:` before a Claude model (`--model cc:claude-opus-5-5`,
 `--good-model cc:claude-sonnet-5-5`, ...) and its seats are played through the Claude Code command-line program,
 `claude -p`, under the login Claude Code has saved on this computer (install Claude Code and log in once; it need not
 be open, and the games share the account's limits with its other sessions). A game starts only if that login is a
@@ -130,7 +131,7 @@ keeps each seat's conversation in its own folder (`~/.claude/projects/`); those 
 address, so the game folder gets no copy, and a stopped game resumes from Claude Code's files (same machine, account
 and `CLOCKTOWER_CLAUDE_CWD`). Details and limits: [`clocktower/llm_claude_code.py`](clocktower/llm_claude_code.py).
 
-On a ChatGPT subscription instead of an OpenAI key: put `codex:` before an OpenAI model (`--model codex:gpt-6.1-sol`)
+ChatGPT: put `codex:` before an OpenAI model (`--model codex:gpt-6.1-sol`)
 and its seats are played through the Codex command-line program, `codex exec`, under its saved login (`codex login`,
 signed in with ChatGPT; a game starts on no other login, and `OPENAI_*` variables are not passed on). The prompts, the
 reply schema and effort are the benchmark's; games run in a Codex home of their own (`~/.clocktower/codex`, linked to

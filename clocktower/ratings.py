@@ -46,6 +46,9 @@ def uses_cli(config):
     return any(m.startswith(CLI_PREFIXES) for m in models)
 
 
+uses_claude_code = uses_cli  # the name seat_ratings.py imports
+
+
 def load(games_root=ROOT / 'games', batches=BATCHES):
     """One record per finished game: its side-swapped pair, models, winner and setup."""
     games = []

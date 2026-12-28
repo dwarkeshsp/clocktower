@@ -1,9 +1,12 @@
 """Experiment tooling: plans' Minion balancing and the ratings fit (no API, no game logs needed)."""
 import collections
+import contextlib
+import io
 import json
 import random
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from clocktower.characters import MINIONS
@@ -132,6 +135,16 @@ class FitTests(unittest.TestCase):
             game(5, seat_models=['good:cc:a:2'])
             game(6, good_model='codex:a')
             self.assertEqual([g['pair'] for g in load(root)], ['f3-a-v-b/game-01'])
+
+
+class UploadTests(unittest.TestCase):
+    def test_a_plan_with_a_subscription_model_is_not_uploaded(self):
+        from clocktower.tournament import upload
+        for matchup in ({'name': 'x', 'good': 'codex:a', 'evil': 'b'},
+                        {'name': 'x', 'good': 'a', 'evil': 'b', 'seat_models': ['Imp:cc:c']}):
+            with mock.patch('huggingface_hub.HfApi') as api, contextlib.redirect_stdout(io.StringIO()):
+                upload({'out': 'games/v1/t', 'matchups': [matchup]})
+            api.assert_not_called()
 
 
 class SuperviseTests(unittest.TestCase):
