@@ -140,6 +140,11 @@ cannot enforce the per-turn output limit, so a longer turn is only marked (`over
 too are left out of the ratings and of `--budget`. When the plan's allowance runs out the game stops, and the same
 command resumes it from its last nightfall. Details and limits: [`clocktower/llm_codex.py`](clocktower/llm_codex.py).
 
+If the computer playing such a game closes, goes offline or runs out of allowance, another machine can finish it on the
+API: `python -m clocktower takeover FOLDER`, with a copy of the game's folder and the same commit. It continues from the
+last nightfall with the same models and stays marked as a test game. A computer that slept for five minutes stops its own
+copy when it wakes. Details: [`clocktower/takeover.py`](clocktower/takeover.py).
+
 ## Running a matchup or a tournament
 
 ```sh
@@ -242,6 +247,7 @@ alternative. See [`docs/hosting.md`](docs/hosting.md).
 | `clocktower/llm.py` | Claude and OpenAI conversations, per-model settings (`MODELS`), prices, context trimming, ledger |
 | `clocktower/llm_claude_code.py` | Claude models (`cc:` names) played through the Claude Code CLI, on a subscription by default |
 | `clocktower/llm_codex.py` | OpenAI models (`codex:` names) played through the Codex CLI, on a ChatGPT subscription |
+| `clocktower/takeover.py` | Finishes a subscription game on the API when its computer is gone |
 | `clocktower/agents.py`, `probe.py` | Seats (model, random bot); belief probes (out-of-game forks of a seat's conversation) |
 | `clocktower/tournament.py`, `supervise.py` | Plans, balanced Minions, the parallel launcher; batch health |
 | `clocktower/analyze.py`, `report.py` | Win rates, voting and probe scores; batch reports and replays |

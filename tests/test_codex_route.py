@@ -15,8 +15,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from clocktower import cli, llm_codex
-from clocktower.llm import NO_LIMIT, Ledger, LoginError, SeatFailed, conversation
+from clocktower import benchmark, cli, llm_codex, takeover
+from clocktower.llm import (NO_LIMIT, ClaudeConversation, Ledger, LoginError, OpenAIConversation, SeatFailed,
+                            conversation)
 
 FAKE = r'''#!PYTHON
 import fcntl, json, os, sys, uuid
@@ -79,7 +80,7 @@ SCHEMA = {'type': 'object', 'properties': {'say': {'type': 'string'}}, 'required
 MODEL = 'codex:gpt-6.1-sol'
 
 
-class CodexRouteTest(unittest.TestCase):
+class CodexCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -117,6 +118,8 @@ class CodexRouteTest(unittest.TestCase):
     def sessions(self):
         return list((self.root / 'games-home').rglob('*.jsonl'))
 
+
+class CodexRouteTest(CodexCase):
     def test_turns_resume_one_thread_and_record_their_own_tokens(self):
         c = self.conv()
         said = [self.send(c, f'turn {n}').action['say'] for n in range(3)]
@@ -227,6 +230,70 @@ class CodexRouteTest(unittest.TestCase):
         config = json.loads(next(out.rglob('config.json')).read_text())
         self.assertEqual((config['codex_billing'], config['codex_version']), ('subscription', '0.0.0-fake'))
         self.assertTrue(next(out.rglob('result.json')).exists())
+
+
+class TakeoverTest(CodexCase):
+    """A game that stops partway on the subscription is finished by the API classes, against a stand-in for the API."""
+
+    def play(self, *argv):
+        with mock.patch.object(cli, 'GAMES', self.root / 'ledger'), contextlib.redirect_stdout(io.StringIO()):
+            cli.main(list(argv))
+
+    def test_the_api_continues_from_the_last_dusk(self):
+        out, sent = self.root / 'game', []
+
+        async def request(conv, body):
+            sent.append(json.loads(json.dumps(body)))
+            reply = json.dumps({'say': 'hello', 'whispers': [], 'nominate': None, 'vote': None, 'targets': [],
+                                'slayer_shot': None})
+            return {'status': 'completed', 'usage': {'input_tokens': 10, 'output_tokens': 5}, 'output': [
+                {'type': 'message', 'role': 'assistant', 'content': [{'type': 'output_text', 'text': reply}]}]}
+        checkpoint = cli.Game.checkpoint
+
+        async def then_close(game, n, elapsed):  # the computer goes at the second dusk
+            await checkpoint(game, n, elapsed)
+            if n == 2:
+                (out / 'STOP').touch()
+        with mock.patch.object(cli.Game, 'checkpoint', then_close):
+            self.play('run', '--model', MODEL, '--players', '5', '--days', '2', '--seed', '3', '--private-beats', '1',
+                      '--public-beats', '1', '--waves', '1', '--out', str(out))
+        result = json.loads((out / 'result.json').read_text())
+        self.assertIn('halted', result['stopped'])
+        before = len(self.calls())
+        with mock.patch.object(OpenAIConversation, '_request', request):
+            self.play('takeover', str(out))
+        result = json.loads((out / 'result.json').read_text())
+        self.assertTrue(result['winner'] or result['stopped'] == 'stopped after day 2')
+        self.assertEqual(len(self.calls()), before)  # nothing more went through Codex
+        self.assertEqual({b['model'] for b in sent}, {'gpt-6.1-sol'})
+        first = sent[0]['input']
+        self.assertEqual([m['role'] for m in first[:3]], ['developer', 'user', 'assistant'])
+        self.assertIn('You are', first[0]['content'][0]['text'])
+        self.assertIn('Thinking 1.', first[-2]['content'][0]['text'])  # the notes, then the new turn
+        config = json.loads((out / 'config.json').read_text())
+        self.assertEqual(config['model'], 'gpt-6.1-sol')
+        self.assertIn('subscription', benchmark.why_not(config))
+
+    def test_a_claude_code_conversation_becomes_an_api_one(self):
+        c = ClaudeConversation(None, 'S', SCHEMA, label='A', ledger=self.ledger, semaphore=NO_LIMIT)
+        c.messages = [{'role': 'user', 'content': 'one'},
+                      {'role': 'assistant', 'session': 's', 'anchor': 'a', 'content': [
+                          {'type': 'thinking', 'thinking': 'I am the Imp.'},
+                          {'type': 'tool_use', 'id': 't', 'name': 'StructuredOutput', 'input': {'say': 'hi'}}]}]
+        self.assertEqual(c.messages[:2], [{'role': 'user', 'content': 'one'},
+                                          {'role': 'assistant', 'content': '{"say": "hi"}'}])
+        self.assertIn('I am the Imp.', c.messages[2]['content'])
+
+    def test_another_engine_is_refused(self):
+        (self.root / 'config.json').write_text(json.dumps({'argv': ['run'], 'engines': ['old'], 'seed': 1}))
+        (self.root / 'checkpoint.pkl').touch()
+        with self.assertRaisesRegex(SystemExit, 'same commit'):
+            takeover.api_argv(self.root)
+
+    def test_a_game_stops_itself_after_the_computer_slept(self):
+        times = iter([0, 10, 700])
+        asyncio.run(takeover.stop_after_sleep(self.root, every=0, clock=lambda: next(times)))
+        self.assertIn('slept for 12 minutes', (self.root / 'STOP').read_text())
 
 
 class SeatSpecTest(unittest.TestCase):

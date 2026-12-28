@@ -222,6 +222,31 @@ class Reply:
     thinking: str = ''
 
 
+def from_cli(messages):
+    """Whether a checkpoint's conversation was played through Claude Code ('anchor') or Codex ('thread')."""
+    return any(isinstance(m, dict) and m.get('role') == 'assistant' and ('anchor' in m or 'thread' in m)
+               for m in messages)
+
+
+def cli_turns(messages):
+    """[(role, text)] of such a conversation, for an API seat to continue. The API can't read reasoning kept under a
+    subscription login, so what is visible of it (the summaries) is given back as text in a last user turn."""
+    turns, thoughts = [], []
+    for m in messages:
+        content = m['content']
+        if m['role'] == 'assistant':
+            thinking = m.get('thinking') or ''
+            if isinstance(content, list):  # Claude Code: thinking, text and the StructuredOutput call that is the reply
+                thinking = '\n'.join(b.get('thinking') or '' for b in content if b.get('type') == 'thinking').strip()
+                content = next(json.dumps(b['input']) for b in reversed(content) if b.get('type') == 'tool_use')
+            if thinking:
+                thoughts.append(thinking)
+        turns.append((m['role'], content))
+    turns.append(('user', 'Your private reasoning from the turns above is no longer shown in place. Your notes from it, '
+                          'oldest first, which nobody else can see:\n\n' + ('\n\n'.join(thoughts) or '(none)')))
+    return turns
+
+
 class _Base:
     def __init__(self, system, schema, *, label, ledger, semaphore, on_call=None, model=MODEL, effort='high',
                  max_tokens=8000):
@@ -234,6 +259,18 @@ class _Base:
         self.messages = []
         self.last_input = 0   # input tokens of the last call
         self.trimmed = 0      # turns dropped to fit the context window
+
+    @property
+    def messages(self):
+        return self._messages
+
+    @messages.setter
+    def messages(self, value):
+        self._messages = self.carry_over(value) if from_cli(value) else value
+
+    def carry_over(self, messages):
+        """This class's own form of a conversation a cc: or codex: seat had (a game taken over by the API)."""
+        return messages
 
     def turn_effort(self, low=False):
         """The effort for an attempt: the game's, or low when retrying a turn that hit the ceiling."""
@@ -272,6 +309,9 @@ class ClaudeConversation(_Base):
         super().__init__(system, schema, **kw)
         self.client = client
         self.cache = {'type': 'ephemeral', 'ttl': ttl}
+
+    def carry_over(self, messages):
+        return [{'role': role, 'content': text} for role, text in cli_turns(messages)]
 
     def _thinking(self, low=False):
         """Thinking and effort, by model: adaptive thinking with an effort level, or (older models) a thinking
@@ -373,6 +413,11 @@ class OpenAIConversation(_Base):
         if spec(self.model)['explicit_cache']:
             block['prompt_cache_breakpoint'] = {'mode': 'explicit'}
         return block
+
+    def carry_over(self, messages):
+        return [{'role': 'developer', 'content': [self._block(self.system)]}] + [
+            {'role': role, 'content': [self._block(text) if role == 'user' else {'type': 'output_text', 'text': text}]}
+            for role, text in cli_turns(messages)]
 
     def _reasoning(self, low=False):
         sp = spec(self.model)

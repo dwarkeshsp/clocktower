@@ -39,10 +39,11 @@ def engine(root=HERE):
 
 
 def uses_cli(config):
-    """Whether any seat was set to a cc: or codex: model. Those programs add context of their own."""
+    """Whether any seat was set to a cc: or codex: model. Those programs add context of their own.
+    `subscription`: the game began that way and was taken over by the API (takeover.py)."""
     models = [m.strip() for k in ('model', 'good_model', 'evil_model') for m in (config.get(k) or '').split(',')]
     models += [s.partition(':')[2] for s in config.get('seat_models') or []]  # 'CHARACTER:MODEL' overrides
-    return any(m.startswith(CLI_PREFIXES) for m in models)
+    return bool(config.get('subscription')) or any(m.startswith(CLI_PREFIXES) for m in models)
 
 
 def why_not(config):

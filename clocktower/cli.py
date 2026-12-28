@@ -32,11 +32,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import benchmark
+from . import benchmark, takeover
 from .agents import ModelSeat, RandomSeat
 from .characters import MINIONS
 from .game import ALL_NAMES, Game
-from .llm import CLAUDE_CODE_PREFIX, CODEX_PREFIX, MODEL, Ledger, conversation, limiter, make_client, spec
+from .llm import CLAUDE_CODE_PREFIX, CLI_PREFIXES, CODEX_PREFIX, MODEL, Ledger, conversation, limiter, make_client, spec
 from .prompts import player_system
 from .schema import player_schema
 
@@ -211,8 +211,11 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None):
         checked = login()
         config.update(codex_billing=checked['billing'], codex_login=checked['login'], codex_version=checked['version'])
     path = out / 'config.json'
-    before = json.loads(path.read_text()).get('engines', []) if path.exists() else []
-    config['engines'] = sorted({*before, benchmark.engine()})  # which games may be rated: benchmark.py
+    before = json.loads(path.read_text()) if path.exists() else {}
+    config['engines'] = sorted({*before.get('engines', []), benchmark.engine()})  # which games may be rated: benchmark.py
+    if benchmark.uses_cli(config) or benchmark.uses_cli(before):
+        config['subscription'] = True  # stays if the API takes the game over
+        config['argv'] = before.get('argv') or getattr(args, 'argv', None)  # for takeover.py
     path.write_text(json.dumps(config, indent=2))
     return game, convs
 
@@ -239,9 +242,12 @@ async def play_one(args, seed, out, env, humans=None, serve=None, minion=None):
     game, convs = build(args, seed, out, env, humans, minion)
     if serve:
         serve(game)
+    watch = asyncio.ensure_future(takeover.stop_after_sleep(out)) if any(uses(args, p) for p in CLI_PREFIXES) else None
     try:
         result = await game.run()
     finally:
+        if watch:
+            watch.cancel()
         save_conversations(game, convs)
     summary(result, game.out)
     return result
@@ -306,7 +312,7 @@ def parse_only(spec):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] in ('allocate', 'mixed', 'memory-check'):  # commands with their own argument parsers
+    if argv and argv[0] in ('allocate', 'mixed', 'memory-check', 'takeover'):  # commands with their own argument parsers
         from importlib import import_module
         return import_module(f'.{argv[0].replace("-", "_")}', __package__).main(argv[1:])
     ap = argparse.ArgumentParser(prog='clocktower', description='Blood on the Clocktower (Trouble Brewing) played by '
@@ -419,6 +425,7 @@ def main(argv=None):
             # so a table's AI seats use the play server's own default (web.Settings.effort; PLAY_EFFORT)
             p.set_defaults(budget=100.0, effort=None)
     args = ap.parse_args(argv)
+    args.argv = argv
     if args.command == 'gemini-models':
         from .llm import list_gemini_models
         for name, display, inp, out in list_gemini_models():
