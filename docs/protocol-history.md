@@ -393,5 +393,7 @@ character, and v17 games replay identically (`tests/test_replay.py`).
     11; 12 of 16 games had the right pace, against none of the sv-5 ones. A game costs 29% less. It did not help evil: good won
     15 of 16 again. So on this script and this model conversations favour good (45 of 48, on 32 deals), and that is not yet
     explained or corrected.
+  - Not conversations in general: 16 Trouble Brewing deals played this way (a test; rated games keep whispers) went 10 to 6 for
+    good, against 9 to 7 with whispers. Each game cost 18% less.
   - Looked at and left alone: a quiet night when the Pit-Hag turns one Demon into another, which readers said helps good. It is
     the official advice, meant as a clue.
