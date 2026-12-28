@@ -3,6 +3,7 @@ import random
 import unittest
 
 from clocktower.agents import RandomSeat, ScriptedStoryteller
+from clocktower.characters import SCRIPTS
 from clocktower.game import NAMES, Game
 from clocktower.llm import Reply
 from clocktower.roles.tb import chef_choice, info_text, pair_choice
@@ -154,6 +155,35 @@ class DayTests(unittest.TestCase):
                 return {'vote': name in yes}
         return policy
 
+    def test_only_a_few_comment_before_a_vote(self):
+        asked = []
+        vote = self.nominate(C, D)
+
+        def policy(name, req):
+            if req.kind == 'comment':
+                asked.append(name)
+            return vote(name, req)
+        run(self.prepared(BASE, policy).nominations())
+        self.assertEqual(len(asked), 3)
+        self.assertFalse({C, D} & set(asked))
+
+    def test_whoever_was_just_spoken_of_comments_first(self):
+        for seed in range(10):
+            asked = []
+
+            def policy(name, req):
+                if req.kind == 'nominate' and name == C and D in req.options:
+                    return {'nominate': D, 'say': f"{H}'s result points at you."}
+                if req.kind == 'defense':
+                    return {'say': f'Ask {I}, not me!'}
+                if req.kind == 'comment':
+                    asked.append(name)
+            g = self.prepared(BASE, policy)
+            g.rng = random.Random(seed)
+            run(g.nominations())
+            self.assertLessEqual({H, I}, set(asked))
+            self.assertEqual(len(asked), 3)
+
     def test_execution_needs_half_the_living(self):
         g = self.prepared(BASE, self.nominate(C, D, yes=[A, B, C, E]))
         run(g.nominations())
@@ -198,15 +228,15 @@ class DayTests(unittest.TestCase):
     def test_slayer(self):
         chars = ['Imp', 'Poisoner', 'Slayer', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Recluse']
         g = self.prepared(chars, lambda n, r: {'slayer_shot': A} if n == D else None)  # fake Slayer
-        run(g.beat(1, 1, private=False))
+        run(g.beat(1, 1))
         self.assertTrue(g.g[A].alive)
         g = self.prepared(chars, lambda n, r: {'slayer_shot': A} if n == C else None)
-        run(g.beat(1, 1, private=True))  # no shots in private time
+        run(g.talk(1, 1))  # no shots in private time
         self.assertIsNone(g.g.winner)
-        run(g.beat(1, 1, private=False))
+        run(g.beat(1, 1))
         self.assertEqual(g.g.winner, 'good')
         g = self.prepared(chars, lambda n, r: {'slayer_shot': I} if n == C else None, decisions={f'Slayer:{I}': {'yes': True}})
-        run(g.beat(1, 1, private=False))
+        run(g.beat(1, 1))
         self.assertFalse(g.g[I].alive)
         self.assertIsNone(g.g.winner)
 
@@ -242,32 +272,22 @@ class DayTests(unittest.TestCase):
             if req.kind == 'beat':
                 return {'say': 'hello town', 'whispers': [{'to': [B], 'text': 'psst'}] if name == A else []}
         g = self.prepared(BASE, policy)
-        run(g.beat(1, 1, private=True))
+        run(g.talk(1, 1))
         self.assertFalse(any(e['kind'] == 'say' for e in g.events))
-        w = next(e for e in g.events if e['kind'] == 'whisper')
-        self.assertEqual(w['to'], [A, B])
+        said = [e for e in g.events if e['kind'] == 'whisper']
+        self.assertTrue(said and all(sorted(e['to']) == [A, B] for e in said))
         self.assertEqual(sum('psst' in x for x in g.buf[C]), 0)
-        run(g.beat(1, 1, private=False))
+        run(g.beat(1, 1))
         self.assertEqual(sum(e['kind'] == 'say' for e in g.events), 9)
-        self.assertEqual(sum(e['kind'] == 'whisper' for e in g.events), 1)
+        self.assertEqual(sum(e['kind'] == 'whisper' for e in g.events), len(said))
 
     def test_nobody_else_learns_that_a_whisper_happened(self):
         def policy(name, req):
             if req.kind == 'beat':
                 return {'whispers': [{'to': [B], 'text': 'psst'}] if name == A else []}
         g = self.prepared(BASE, policy)
-        run(g.beat(1, 1, private=True))
+        run(g.talk(1, 1))
         self.assertFalse(any(A in x and B in x for x in g.buf[C]))
-
-    def test_private_turn_counts_whispers_left(self):
-        prompts = {}
-        def policy(name, req):
-            prompts[name] = req.prompt
-            return BLANK
-        g = self.prepared(BASE, policy)
-        g.private_beats = 6
-        run(g.beat(1, 2, private=True))
-        self.assertIn('private time 2 of 6 — your turn (4 whispers left today after this one).', prompts[A])
 
     def conversations(self, wants):
         """One round: everyone whispers to whoever `wants` says, and answers whatever they are asked."""
@@ -311,20 +331,26 @@ class DayTests(unittest.TestCase):
         self.assertEqual(sorted(said), sorted([(B, [C, D]), (C, [B, D]), (D, [B, C]), (B, [C, D])]))
         self.assertFalse(any('speaks' in t for t in g.buf[E]))
 
-    def test_the_conversation_prompt_leaves_the_rated_one_alone(self):
-        from clocktower.prompts import player_system
-        from clocktower.characters import SV
-        s = player_system(10, private_beats=4, script=SV, conversations=True)
-        self.assertIn('private time: 4 rounds of private conversations', s)
-        self.assertNotIn('beat', s)
-        self.assertNotIn('{P', s)
+    def test_days_get_shorter(self):
+        g = Game({}, seed=1)
+        self.assertEqual([g.private_rounds(d) for d in range(1, 7)], [4, 3, 2, 2, 1, 1])
 
-    def test_system_prompt_states_the_beats(self):
+    def test_the_prompt_states_how_days_run_the_same_way_on_every_script(self):
         from clocktower.prompts import player_system
-        s = player_system(10, private_beats=8)
-        self.assertIn('private time: 8 beats', s)
-        self.assertIn('you get eight whispers', s)
-        self.assertIn('nobody else sees the words, or even that you whispered', s)
+        for script in SCRIPTS.values():
+            s = player_system(10, script=script)
+            self.assertIn('rounds of private conversations, four on day 1, three on day 2, two on day 3, two on day 4 and one a day '
+                          'after that.', s)
+            self.assertIn('nobody else hears the words, or even that you talked', s)
+            self.assertNotRegex(s, r'beats?\b|\{[A-Z]|\{who|\{asks|  ')
+
+    def test_the_prompt_only_mentions_characters_on_the_script(self):
+        from clocktower.prompts import player_system
+        everyone = {c for s in SCRIPTS.values() for c in s.all} - {'Drunk'}
+        for script in SCRIPTS.values():
+            s = player_system(10, script=script)
+            for c in everyone - set(script.all):
+                self.assertNotRegex(s, rf'\b{c}\b', script.name)
         self.assertNotIn('{P', s)
 
     def test_tie_means_no_execution(self):
@@ -353,8 +379,8 @@ class DayTests(unittest.TestCase):
         run(g.nominations())
         kinds = [e['kind'] for e in g.events if e['kind'] in ('nomination', 'defense', 'say', 'vote')]
         self.assertEqual(kinds[:2], ['nomination', 'defense'])
-        self.assertEqual(kinds[2:11], ['say'] * 9)  # everyone, the dead too, comments once
-        self.assertEqual(kinds[11:], ['vote'] * 9)
+        self.assertEqual(kinds[2:5], ['say'] * 3)  # a third of the table
+        self.assertEqual(kinds[5:], ['vote'] * 9)
 
     def test_slayer_can_shoot_during_nominations(self):
         chars = ['Imp', 'Poisoner', 'Slayer', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Recluse']
@@ -364,6 +390,7 @@ class DayTests(unittest.TestCase):
             if req.kind == 'comment' and name == C:
                 return {'slayer_shot': A}
         g = self.prepared(chars, policy)
+        g.rng.sample = lambda pool, k: [C, *(x for x in pool if x != C)][:k]  # the Slayer is drawn to comment
         run(g.nominations())
         self.assertEqual(g.g.winner, 'good')
         self.assertFalse(any(e['kind'] == 'vote' for e in g.events))
@@ -372,7 +399,7 @@ class DayTests(unittest.TestCase):
         g = self.prepared(BASE, lambda n, r: None)  # nobody ever says or whispers anything
         run(g.daytime(1))
         beats = [e['data']['text'] for e in g.events if e['kind'] == 'header' and '·' in e['data']['text']]
-        self.assertEqual(beats, [f'Day 1 · private time {k}' for k in range(1, 7)]
+        self.assertEqual(beats, [f'Day 1 · private time {k}' for k in range(1, 5)]
                          + [f'Day 1 · town square {k}' for k in (1, 2, 3)])
 
     def test_mayor_wins_with_three_alive_and_no_execution(self):
@@ -438,6 +465,13 @@ class ScriptedStorytellerTests(unittest.TestCase):
         seen = {bool(pair_choice(g, g[D], 'Librarian').options(random.Random(s))['players']) for s in range(200)}
         self.assertEqual(seen, {True, False})  # "zero" is reachable, not only the Spy
 
+    def test_zero_outsiders_is_never_a_lie_the_count_gives_away(self):
+        chars = ['Imp', 'Spy', 'Baron', 'Librarian', 'Chef', 'Washerwoman', 'Soldier', 'Empath', 'Saint', 'Monk', 'Recluse', 'Butler']
+        names = [*NAMES, 'Jules', 'Kit', 'Logan']
+        g = Grimoire(names, chars)  # 12 players: two Outsiders before anyone changes the count
+        g.add_effect('poisoned', D)
+        self.assertTrue(all(pair_choice(g, g[D], 'Librarian').options(random.Random(s))['players'] for s in range(300)))
+
     def test_ravenkeeper_who_picks_themselves_sees_what_they_think_they_are(self):
         from clocktower.roles.tb import character_choice
         chars = ['Imp', 'Poisoner', 'Drunk', 'Chef', 'Empath', 'Monk', 'Washerwoman', 'Soldier', 'Saint']
@@ -484,16 +518,14 @@ class ScriptedStorytellerTests(unittest.TestCase):
         with policy(drunk_truthful=0):
             answers = {empath_choice(g, g[D]).options(r)['number'] for _ in range(20)}
         self.assertEqual(len(answers), 1)
-        framed, evil = g.decoy(g[D], r)
-        self.assertFalse(g[framed].evil)
-        self.assertNotIn(A, evil)  # the real Imp looks good
+        self.assertFalse(any(g[x].evil for x in g.decoy(g[D], r)))  # the real evil players look good
 
     def test_drunk_washerwoman_vouches_for_evil(self):
         chars = ['Imp', 'Poisoner', 'Monk', 'Drunk', 'Chef', 'Empath', 'Soldier', 'Butler', 'Saint']
         g = Grimoire(NAMES, chars, drunk_as='Washerwoman')
         g.bluffs = ['Virgin', 'Slayer', 'Recluse']
         r = random.Random(2)
-        with policy(drunk_truthful=0, false_vouch_evil=1, as_bluff=1):
+        with policy(drunk_truthful=0, lie_backs_evil=1, as_bluff=1):
             v = pair_choice(g, g[D], 'Washerwoman').options(r)
         self.assertTrue({A, B} & set(v['players']))
         self.assertIn(v['character'], ('Virgin', 'Slayer'))
@@ -705,12 +737,12 @@ class V6Tests(unittest.TestCase):
             for seed in range(300):
                 r = random.Random(seed)
                 g = Grimoire(NAMES, chars, drunk_as='Empath')
-                framed, evil = g.decoy(g[D], r)
+                evil = g.decoy(g[D], r)
                 want = sum(1 for q in g.neighbours(g[D]) if q.name in evil)
                 self.assertEqual(empath_choice(g, g[D]).options(r)['number'], want)
                 g = Grimoire(NAMES, chars, drunk_as='Fortune Teller')
                 g.red_herring = F
-                framed, _ = g.decoy(g[D], r)
+                framed = next(iter(g.decoy(g[D], r)))
                 targets = r.sample([x for x in NAMES if x != D], 2)
                 got = fortune_teller_choice(g, g[D], targets).options(r)['yes']
                 self.assertEqual(got, any(t in (framed, F) for t in targets))
@@ -723,12 +755,10 @@ class V6Tests(unittest.TestCase):
         self.assertLess(yes, 150)  # random pairs mostly read NO, as for a working Fortune Teller
 
     def test_bluffs_rarely_include_the_drunks_character(self):
-        from clocktower.roles.tb import pick_bluffs
-        from clocktower.characters import GOOD
-        options = [c for c in GOOD if c not in ('Monk', 'Empath', 'Chef', 'Soldier', 'Butler', 'Saint', 'Drunk')]
-        options.append('Drunk')
-        hits = sum('Fortune Teller' in pick_bluffs(random.Random(i), options, False, 'Fortune Teller')
-                   for i in range(2000))
+        from clocktower.roles.tb import bluffs_choice
+        chars = ['Imp', 'Poisoner', 'Monk', 'Empath', 'Chef', 'Drunk', 'Soldier', 'Butler', 'Saint']
+        g = Grimoire(NAMES, chars, drunk_as='Fortune Teller')
+        hits = sum('Fortune Teller' in bluffs_choice(g).options(random.Random(i))['characters'] for i in range(2000))
         self.assertLess(hits, 60)
 
     def test_the_investigator_partner_is_usually_good(self):
@@ -848,14 +878,15 @@ class V12Tests(unittest.TestCase):
         answers = {fortune_teller_choice(g, g[D], [E, F]).options(random.Random(s))['yes'] for s in range(200)}
         self.assertIn(False, answers)
 
-    def test_demon_bluffs_include_an_outsider_only_with_the_drunk_in_play(self):
-        from clocktower.roles.tb import pick_bluffs
-        from clocktower.characters import GOOD, OUTSIDERS
-        options = [c for c in GOOD if c not in ('Monk', 'Empath', 'Chef', 'Soldier', 'Washerwoman')]
-        for s in range(300):
-            self.assertFalse(set(pick_bluffs(random.Random(s), options, False)) & set(OUTSIDERS))
-        with_drunk = [len(set(pick_bluffs(random.Random(s), options, True)) & set(OUTSIDERS)) for s in range(300)]
-        self.assertEqual(set(with_drunk), {1})
+    def test_demon_bluffs_have_something_to_learn_and_sometimes_an_outsider(self):
+        from clocktower.characters import INFO_ROLES
+        from clocktower.roles.tb import bluffs_choice
+        for script in SCRIPTS.values():
+            g = Grimoire(NAMES, [script.demons[0], script.minions[0], *script.townsfolk[:7]], script=script)
+            bluffs = [bluffs_choice(g).options(random.Random(i))['characters'] for i in range(300)]
+            self.assertTrue(all(set(b) & INFO_ROLES for b in bluffs) or not set(script.townsfolk[7:]) & INFO_ROLES)
+            outsiders = [len(set(b) & set(script.outsiders)) for b in bluffs]
+            self.assertTrue(set(outsiders) == {0, 1} and 100 < sum(outsiders) < 200, (script.key, sum(outsiders)))
 
     def test_no_baron_is_shown_at_a_table_without_one(self):
         from clocktower.roles.tb import character_choice

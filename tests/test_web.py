@@ -46,7 +46,7 @@ KEY = 'sk-ant-api03-' + 'Zq7' * 20  # a fake own key: it must never reach a file
 
 
 def args(out=None, model='random'):
-    return argparse.Namespace(model=model, good_model=None, evil_model=None, seed=7, private_beats=None,
+    return argparse.Namespace(model=model, good_model=None, evil_model=None, seed=7, private_beats=4,
                               public_beats=3, waves=3, days=15, effort='high', good_effort=None, evil_effort=None,
                               max_output=8000, flex=False, concurrency=0, workspace='x', out=out, cap=None,
                               minions=None, players='10', host='127.0.0.1', port=0)
@@ -333,7 +333,7 @@ class PaceTest(unittest.TestCase):
                     else:
                         self.assertEqual((g['kind'], g['you']), (p['kind'], True), g)
                         self.assertGreaterEqual(g['waiting'], 1)
-                        if p['kind'] in ('beat', 'comment'):
+                        if p['kind'] == 'beat' and p['mode'] == 'public':  # (in private time and for comments only some are asked)
                             self.assertEqual((g['of'], g['groups']), (10, True))
                         kinds.add(p['kind'])
                     if tok == a and p['kind'] == 'beat' and p['mode'] == 'public' and held is None:

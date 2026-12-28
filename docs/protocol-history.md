@@ -339,8 +339,8 @@ GPT-6 Astra 1858, GPT-6.1 Sol 1729; Anthropic's best Fable 5.1 1595; lowest Opus
 (docs/plans/f2-ratings.json; the current fit, 386 games with f4 and f5, is in the README).
 
 ## Other scripts (Dec 2026, in development)
-Each script has its own protocol (`cli.PROTOCOLS`). Trouble Brewing stays v17: the engine was rebuilt with one card per
-character, and v17 games replay identically (`tests/test_replay.py`).
+Until v18 each script had its own protocol. Trouble Brewing stayed v17: the engine was rebuilt with one card per
+character, and v17 games replayed identically.
 - **bmr-1, sv-1, ecp-1, cat-1, ext-1**: the first versions. With one model on both sides, evil won 7 of 16 Trouble Brewing
   games on GPT-6.1 Sol, 8 of 22 on Bad Moon Rising, 7 of 24 on Sects & Violets and 6 of 12 on the three mixed scripts.
   Over every test game so far, evil's 9 of 49 on Sects & Violets is the lowest (Trouble Brewing 14 of 44).
@@ -380,3 +380,60 @@ character, and v17 games replay identically (`tests/test_replay.py`).
     checked, and whether a Witch's curse outlives the Witch.
   - The referee is told that "I am really the Sage, my other claim was a bluff" keeps a Sage madness, and that preferring a night
     kill to an execution is no hint of being the Mutant: two of the 12 rulings of "broke" in those 48 games were wrong that way.
+- **bmr-4, sv-6, ecp-4, cat-6, ext-5**: each day is shorter than the last: four rounds of conversations on day 1, then three, two, two,
+  and one from day 5. That is a common Storyteller's rule: Ben Burns, who runs games for the publisher, aims for three or four
+  private chats a player on day 1, then two or three, then two, then one or two
+  ([time management](https://sites.google.com/view/bakerybytheclocktower/advice/time-management-cw)).
+  - Why: good won 15 of 16 again on sv-5 (new deals), 30 of 32 with sv-4-talk, against 36 of 48 with whispers. On bmr-3 it won 11 of
+    the first 13. Eight readers went through the 16 sv-5 games asking why evil lost. They put it down to evil's own play first
+    (41%), then good's (25%), the way the table is run (12%), Storyteller choices (12%) and luck. The table feature nearly all of them
+    named was that every day was as long as the first with the dead talking throughout, so late in a game the dead did most of the
+    solving at leisure.
+  - The result: the 16 sv-5 deals again on sv-6. Eight blind readers found the shorter days fresher in 14 of 16 deals and more human in
+    11; 12 of 16 games had the right pace, against none of the sv-5 ones. A game costs 29% less. It did not help evil: good won
+    15 of 16 again. So on this script and this model conversations favour good (45 of 48, on 32 deals), and that is not yet
+    explained or corrected.
+  - Not conversations in general: 16 Trouble Brewing deals played this way (a test; rated games keep whispers) went 10 to 6 for
+    good, against 9 to 7 with whispers. Each game cost 18% less.
+  - Looked at and left alone: a quiet night when the Pit-Hag turns one Demon into another, which readers said helps good. It is
+    the official advice, meant as a clue.
+- **bmr-5, sv-7, ecp-5, cat-7, ext-6**: two changes that help evil, the same in every game and whoever is ahead.
+  - *Lies back up evil's story.* When an ability gives a false answer (drunk, poisoned, Vortox), 80% of the time
+    (`lie_backs_evil`) it is what that ability would have shown in a false world where every evil player is the good
+    character they claim to be and some good players are the evil team. Trouble Brewing's Storyteller always lied from one
+    such world; the newer scripts mostly drew a random wrong answer, which often pointed at evil. Each night the referee
+    notes who evil players have claimed to be, in town and in whispers to good players; until they claim anything, they are
+    taken to be the Demon's bluffs. The other lies stay random, so that being cleared proves nothing. Players are told that
+    lies are made believable. Yes/no answers have only one lie, so they don't change.
+  - *Not everyone comments before a vote.* A third of the table, drawn at random from those other than the nominator and
+    nominee, dead or alive, gets a comment. Everyone used to, which gave good a full cross-examination before each vote.
+  - Why: official advice is that the Storyteller helps evil's bluffs to hold up, and the readers of sv-5 found lies that gave evil away.
+
+## v18: one engine for every script (Dec 28, 2026)
+Trouble Brewing now plays by the same rules as the newer scripts, and one version covers them all. Games on it can't be
+pooled with v16 and v17, so it starts a new fit.
+- **One way to run a day.** Trouble Brewing gets conversations, shorter days, a few comments before a vote and a second try at a
+  choice that couldn't be made. The rounds of single whispers are gone from the code.
+- **One rule for information.** Each ability that learns something is one function, read off the real Grimoire or a false one
+  (`roles/info.py`). Trouble Brewing's cards had their own version of this, where the false world's Minions could be the real
+  ones and evil players were shown as bluffs, not as whom they claimed to be. A Drunk's Washerwoman, Chef or other one-off
+  information is now a lie whenever it can be.
+- **One rule for bluffs.** One learns something, and half the time one is an Outsider. In v17 that was exactly when the Drunk was in
+  play, and on the newer scripts none had to learn anything.
+- **Player notes come from the characters.** Rulings, night order and output fields were written out per script, with much
+  repeated. Now each line belongs to the characters it is about, and the night order is printed from the engine's own.
+- **Dropped weights:** `false_vouch_evil`, `false_grandchild_evil` and `bluff_drunk`, which only the old special cases used.
+
+## v19: what the readers of v18 found (Dec 28, 2026)
+Readers went through every v18 game. They found no broken rules, and these faults:
+- A Drunk Librarian at a table of 12 was told there were zero Outsiders, which the setup's count rules out. Now that is only ever
+  a lie at a table whose count allows it.
+- The referee took a result someone reported ("I saw a Soldier") for a claim to be the Soldier, and read whispers to teammates who
+  had since changed sides. It is told the difference, and each night it is shown only what players who were good heard that day.
+- Someone asked a question by name in an accusation or a defense often wasn't drawn to comment. Whoever was just named now
+  goes first, and the number of comments stays the same.
+- A Dreamer poisoned for several nights got clashing answers about one player. Asked about the same player again, the Storyteller
+  now repeats the lie.
+- Players are told that dead Townsfolk count as the No Dashii's neighbours.
+- A Sage was shown the Demon beside a player who had been dead since day 2, which gave the Demon away. The other name is now a
+  living player whenever there is one.

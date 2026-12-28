@@ -16,7 +16,7 @@ POLICY = {
     # impaired players
     'drunk_truthful': 0.2,    # per game: the Drunk gets true information (else from their false world)
     'poisoned_false': 0.8,    # per night: a poisoned player's information comes from a false world (else true)
-    'false_vouch_evil': 0.7,  # a misinformed Washerwoman's pair includes an evil player (else any player)
+    'lie_backs_evil': 0.8,    # a wrong answer is what would be true if evil were who they claim to be (else just wrong)
     # registration (weighted toward evil, as a Storyteller balancing the game would)
     'spy_evil': 0.1,          # the Spy registers as evil
     'recluse_evil': 0.5,      # the Recluse registers as evil
@@ -29,7 +29,7 @@ POLICY = {
     # setup and other
     'drunk_info_weight': 3,   # the Drunk believes they are an information role, 3x as likely as another
     'bluff_drunk_role': 0.05, # the Drunk's apparent character may be among the Demon's bluffs (else kept out)
-    'bluff_drunk': 0.05,      # the Drunk may be among the Demon's bluffs (else kept out)
+    'bluff_outsider': 0.5,    # one of the Demon's bluffs is an Outsider
     'herring_townsfolk': 0.85,  # the red herring is a Townsfolk other than the Fortune Teller (else any good player)
     'pair_partner_good': 0.9, # an Investigator's second player is a good player (else anyone)
     'mayor_bounce': 0.5,      # an attack on the Mayor kills someone else
@@ -37,11 +37,9 @@ POLICY = {
 
     # Bad Moon Rising. A pair (first, again) is for something that should happen about once a game: the
     # chance until it has happened, then the chance after that.
-    'bluff_outsider': 0.5,       # one of the Demon's bluffs is an Outsider (the Godfather blurs their number)
     'lunatic_same_demon': 0.7,   # the Lunatic believes they are the Demon that is in play (else another)
     'lunatic_minion_good': 0.8,  # each of the Lunatic's false Minions is a good player (else a real Minion)
     'grandchild_townsfolk': 0.8, # the Grandmother's grandchild is a Townsfolk (else any good player)
-    'false_grandchild_evil': 0.7,  # a misinformed Grandmother is shown an evil player (else a good one, wrongly)
     'sailor_drunk_good': 0.5,    # the Sailor chose a good player: the Sailor is the drunk one (else their choice)
     'sailor_drunk_evil': 0.25,   # the Sailor chose an evil player: the Sailor is the drunk one
     'innkeeper_drunk_evil': 0.5, # how likely the Innkeeper's evil choice is to be the drunk one, against 1 for a good one
@@ -53,7 +51,6 @@ POLICY = {
     'sweetheart_townsfolk': 0.85,  # a dead Sweetheart makes a living Townsfolk drunk (else anyone)
     'twin_townsfolk': 0.8,       # the Evil Twin's twin is a Townsfolk (else any good player)
     'false_evil_in_play': 0.85,  # the Dreamer's wrong evil character is one in play (else any), as the official advice has it
-    'dreamer_shows_claim': 0.5,  # an evil player the Dreamer checks is shown as the character they claim in town (else mostly a bluff)
     'overhear': 0.25,            # the Storyteller overhears a given whisper from a "mad" player
     'mad_executed': 0.6,         # a good player caught breaking madness is executed
     'mad_executed_evil': 0.2,    # an evil one (rarely, so that evil can't use it as a shield)

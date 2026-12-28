@@ -1,72 +1,19 @@
 """Sects & Violets' cards, and the Storyteller choices behind them (weights in storyteller.POLICY).
 
-Almost everyone here learns something, and almost everything they learn can be false, so all of it goes through
-`inform`, which knows the three cases: a working ability gives a true answer, a drunk or poisoned one gives a
-false one (usually) and, while a working Vortox is in play, a Townsfolk's is always false.
-"""
+Almost everyone here learns something, and almost everything they learn can be false (roles/info.py)."""
 from __future__ import annotations
 import random
 from itertools import combinations
 
 from ..characters import card, kind
 from ..state import ROLES
-from ..storyteller import POLICY, Choice, norm, _key
+from ..storyteller import POLICY, Choice
 from . import Ask, Role
 from .bmr import names
+from .info import inform, number, vortox, yes_no
 
 
 # ---- information ---------------------------------------------------------------------------------
-
-def vortox(g):
-    return any(q.ability == 'Vortox' and g.works(q, 'Vortox') for q in g.players)
-
-
-def answers(game, p, name, truths, everything, true, false):
-    """The Storyteller's choice of what p's ability tells them. `truths` are the values a working ability can
-    give and `everything` all it could ever say; `true(r)` and `false(r)` pick one the way a person would."""
-    g = game.g
-    truths, everything = [norm(v) for v in truths], [norm(v) for v in everything]
-    keys = {_key(v) for v in truths}
-    wrong = [v for v in everything if _key(v) not in keys]
-    always_false = wrong and p.acting in g.script.townsfolk and vortox(g)
-
-    def lie(r):
-        for _ in range(50):
-            v = norm(false(r))
-            if _key(v) not in keys:
-                return v
-        return r.choice(wrong or everything)
-
-    if always_false:
-        return Choice(f'{name}:{p.name}', wrong, lie)
-    if g.impaired(p):
-        return Choice(f'{name}:{p.name}', everything, lambda r: lie(r) if g.misled(p, r) else true(r))
-    return Choice(f'{name}:{p.name}', truths, true)
-
-
-def inform(game, p, name, truths, everything, true=None, false=None, target=None):
-    """Tell p what their ability learned, and note it if another ability made it wrong (for the Mathematician)."""
-    truths, everything = list(truths), list(everything)
-    choice = answers(game, p, name, truths, everything, true or (lambda r: r.choice(truths)),
-                     false or (lambda r: r.choice(everything)))
-    value = game.learn(p, choice, target, value=True)
-    if _key(value) not in {_key(v) for v in truths}:
-        game.failed(p)
-    return value
-
-
-def yes_no(game, p, name, truth, target=None, possible=True):
-    """With `possible` false everyone knows the answer is no, so only a Vortox has the Storyteller say yes."""
-    inform(game, p, name, [{'yes': truth}], [{'yes': True}, {'yes': False}] if possible or vortox(game.g) else [{'yes': False}], target=target)
-
-
-def count(game, p, name, truth, most, target=None, span=0, true=None):
-    """A number: a false one is a near miss more often than a wild one. With a `span`, a working ability could give
-    anything from `truth` to that much more (someone may misregister), and `true(r)` picks."""
-    inform(game, p, name, [{'number': truth + k} for k in range(span + 1)], [{'number': x} for x in range(most + 1)],
-           true=true if span else None,
-           false=lambda r: {'number': max(0, min(most, truth + r.choice((-1, -1, 1, 1, 2))))}, target=target)
-
 
 def steps(g, a, b):
     d = abs(a.seat - b.seat)
@@ -84,7 +31,7 @@ def minions(g):
 def a_false_good(g, p, q, r):
     """A good character to show wrongly for q: for an evil player often a Demon bluff, for a good one never."""
     if q.evil:
-        return q.shown if q.deluded and q.shown != p.shown else g.fake_good(r, avoid=(p.shown,))
+        return q.shown if q.deluded and q.shown != p.shown else g.fake_good(r, avoid=(p.shown,), of=q)
     free = [c for c in g.script.good if c not in (q.character, p.shown) and c not in g.bluffs]
     return r.choice([c for c in free if c not in g.in_play()] or free)
 
@@ -119,18 +66,17 @@ class Clockmaker(Role):
     def inform(self, game, p, n):
         g = game.g
         # the Spy may not register as a Minion, and the Recluse may register as one
-        real = [q for q in minions(g) if q.ability != 'Spy' or g.is_poisoned(q)]
+        real = [q for q in minions(g) if not g.misregisters(q, 'Spy')]
         maybe = [q for q in g.players if q not in real and 'Minion' in {kind(c) for c in g.registers_as(q)}]
         nearest = lambda ms: {min(steps(g, d, m) for m in ms if m is not d) for d in demons(g) if ms}
         truths = set().union(*(nearest(real + list(some)) for k in range(len(maybe) + 1) for some in combinations(maybe, k)))
         most = len(g.players) // 2
 
-        def true(r):
-            seen = nearest(real + [q for q in maybe if kind(g.sample_character(q, r)) == 'Minion'])
-            return {'number': r.choice(sorted(seen or truths))}
+        def read(r):
+            seen = nearest([q for q in g.players if kind(g.sample_character(q, r)) == 'Minion'])
+            return r.choice(sorted(seen or truths))
         if truths:
-            inform(game, p, 'Clockmaker', [{'number': x} for x in sorted(truths)], [{'number': x} for x in range(1, most + 1)],
-                   true=true if maybe else None, false=lambda r: {'number': max(1, min(most, min(truths) + r.choice((-1, 1, 1, 2))))})
+            game.learn(p, number(g, p, 'Clockmaker', truths, most, read, least=1))
 
     def tell(self, value, target):
         k = value['number']
@@ -144,35 +90,25 @@ class Dreamer(Role):
         return Ask('Choose a player (not yourself): you learn one good and one evil character, and one of the two is '
                    'theirs.', options=game.others(p))
 
-    async def act(self, game, p, targets, character, n):
-        """The character an evil player claims is what the official advice would show with their real one."""
-        t = game.g[targets[0]]
-        said = game.speech_before(t) if t.evil else []
-        p.memory['claim'] = await game.referee.claimed(t, said, game) if said else None
-
     def inform(self, game, p, n):
         if not game.chosen.get(p.name):
             return
         g, t = game.g, game.g[game.chosen[p.name][0]]
-        claim = p.memory.get('claim')
         good, evil = g.script.good, g.script.evil
-        mine = t.character in good
         seen = g.registers_as(t)
         truths = [{'characters': [c, e]} for c in good for e in evil if c in seen or e in seen]
 
-        def true(r):
+        def read(r):
             as_ = g.sample_character(t, r)
             if as_ != t.character:  # the Spy as a good character, or the Recluse as an evil one
                 return {'characters': [as_, a_false_evil(g, t, r)] if as_ in good else [a_false_good(g, p, t, r), as_]}
-            if mine:
+            if t.character in good:
                 return {'characters': [t.character, a_false_evil(g, t, r)]}
-            if claim in good and claim != p.shown and r.random() < POLICY['dreamer_shows_claim']:
-                return {'characters': [claim, t.character]}
             return {'characters': [a_false_good(g, p, t, r), t.character]}
 
         def false(r):
             return {'characters': [a_false_good(g, p, t, r), a_false_evil(g, t, r)]}
-        inform(game, p, 'Dreamer', truths, [{'characters': [c, e]} for c in good for e in evil], true, false, t.name)
+        inform(game, p, 'Dreamer', truths, [{'characters': [c, e]} for c in good for e in evil], read, false, target=t.name, about=t.name)
 
     def tell(self, value, target):
         good, evil = value['characters']
@@ -202,7 +138,8 @@ class Mathematician(Role):
     name = 'Mathematician'
 
     def inform(self, game, p, n):
-        count(game, p, 'Mathematician', len(game.abnormal - {p.name}), max(3, len(game.abnormal)))
+        wrong = len(game.abnormal - {p.name})  # (in the false world, nobody's ability is)
+        game.learn(p, number(game.g, p, 'Mathematician', {wrong}, max(3, wrong), lambda r: 0, true=lambda r: wrong))
 
     def tell(self, value, target):
         k = value['number']
@@ -243,8 +180,10 @@ class Oracle(Role):
         if dead:
             unsure = [q for q in dead if len(game.g.registers_evil(q)) > 1]
             least = sum(q.evil for q in dead if q not in unsure)
-            count(game, p, 'Oracle', least, len(dead), span=len(unsure),
-                  true=lambda r: {'number': sum(q.name in game.g.sample_evil(r) for q in dead)})
+            def read(r):
+                evil = game.g.sample_evil(r)
+                return sum(q.name in evil for q in dead)
+            game.learn(p, number(game.g, p, 'Oracle', range(least, least + len(unsure) + 1), len(dead), read))
 
     def tell(self, value, target):
         k = value['number']
@@ -253,67 +192,68 @@ class Oracle(Role):
 
 def statements(game, p, r):
     """Things the Storyteller might say to a Savant: about as strong as what other Townsfolk learn, never naming
-    the Demon outright. Each is a template that draws an instance and says whether it is true."""
+    the Demon outright. Each is a template that draws an instance and gives a function saying whether it is true, which
+    can also be asked of a false world (Grimoire.imagined)."""
     g = game.g
     others = [q for q in g.players if q is not p]
     living = [q for q in others if q.alive]
-    demon = demons(g) or [q for q in g.players if g.is_demon(q)]
+    now = lambda: demons(g) or [q for q in g.players if g.is_demon(q)]
+    demon = now()
     pick = lambda k, pool=others: r.sample(pool, k)
 
     def same_team():
         a, b = pick(2)
-        return f'{a.name} and {b.name} are on the same team.', a.evil == b.evil
+        return f'{a.name} and {b.name} are on the same team.', lambda: a.evil == b.evil
 
     def one_of_three():
         trio = pick(3)
-        return f'Exactly one of {names(q.name for q in trio)} is evil.', sum(q.evil for q in trio) == 1
+        return f'Exactly one of {names(q.name for q in trio)} is evil.', lambda: sum(q.evil for q in trio) == 1
 
     def demon_among():
         if len(living) < 5:  # (half of so few would all but name them)
             return same_team()
         some = pick(max(3, len(living) // 2), living)
-        return f'The Demon is one of {names(sorted(q.name for q in some))}.', any(q in some for q in demon)
+        return f'The Demon is one of {names(sorted(q.name for q in some))}.', lambda: any(q in some for q in now())
 
     def in_play():
         c = r.choice([c for c in g.script.good + g.script.minions if c != p.shown])
-        return f'The {c} is in play.', any(q.character == c for q in g.players)
+        return f'The {c} is in play.', lambda: any(q.character == c for q in g.players)
 
     def beside():
-        return 'The Demon and a Minion are sitting next to each other.', any(
-            steps(g, d, m) == 1 for d in demon for m in minions(g) if m is not d)
+        return 'The Demon and a Minion are sitting next to each other.', lambda: any(
+            steps(g, d, m) == 1 for d in now() for m in minions(g) if m is not d)
 
     def which_demon():
         a, b = r.sample(g.script.demons, 2)
-        return f'The Demon is the {a} or the {b}.', any(d.character in (a, b) for d in demon)
+        return f'The Demon is the {a} or the {b}.', lambda: any(d.character in (a, b) for d in now())
 
     def closer():
         if not demon:  # (turned into something else, with the Evil Twin keeping the game going)
             return same_team()
         a, b = pick(2)
-        near = [min(steps(g, x, d) for d in demon) for x in (a, b)]
-        return f'{a.name} is sitting closer to the Demon than {b.name} is.', near[0] < near[1]
+        near = lambda x: min(steps(g, x, d) for d in now())
+        return f'{a.name} is sitting closer to the Demon than {b.name} is.', lambda: near(a) < near(b)
 
     def outsider():
         a, b, c = pick(3)
         return (f'At least one of {names(q.name for q in (a, b, c))} is an Outsider.',
-                any(q.character in g.script.outsiders for q in (a, b, c)))
+                lambda: any(q.character in g.script.outsiders for q in (a, b, c)))
 
     def evil_side():
         a, b = pick(2)
         if (b.seat - a.seat) % len(g.players) > len(g.players) // 2:  # (all the way round would be true of any table)
             a, b = b, a
         between = [q for q in g.players if (q.seat - a.seat) % len(g.players) < (b.seat - a.seat) % len(g.players) and q is not a]
-        k = sum(q.evil for q in between)
-        return (f'Going clockwise from {a.name} to {b.name}, there is at least one evil player between them.', k > 0) if between else same_team()
+        return (f'Going clockwise from {a.name} to {b.name}, there is at least one evil player between them.', lambda: any(q.evil for q in between)) if between else same_team()
 
     def changed():
         if game.day < 2:  # (after one night, almost surely not)
             return one_of_three()
-        return "Someone's character has changed since the game began.", any(c['character'] for c in game.changes)
+        return "Someone's character has changed since the game began.", lambda: any(c['character'] for c in game.changes)
 
     def evil_dead():
         dead = [q for q in g.players if not q.alive]
-        return ('At least one dead player is evil.', any(q.evil for q in dead)) if dead else one_of_three()
+        return ('At least one dead player is evil.', lambda: any(q.evil for q in dead)) if dead else one_of_three()
 
     return [same_team, one_of_three, demon_among, in_play, beside, which_demon, closer, outsider, evil_side, changed, evil_dead]
 
@@ -324,18 +264,29 @@ class Savant(Role):
 
     def morning(self, game, p, n):
         r = random.Random(f'{game.seed}-savant-{n}-{p.name}')
-        pools = {True: {}, False: {}}  # truth -> template -> statement
+        pools, backing = {True: {}, False: {}}, set()  # truth -> template -> statement, and the lies that back up evil's story
         said = p.memory.setdefault('said', [])
         for template in statements(game, p, r):
             for _ in range(20):
                 text, truth = template()
-                if text not in said:
-                    pools[bool(truth)].setdefault(template.__name__, text)
+                if text in said:
+                    continue
+                real = bool(truth())
+                with game.g.imagined(p, r):
+                    backs = not real and truth()
+                if backs and pools[False].get(template.__name__) not in backing:
+                    backing.add(text)
+                    pools[False][template.__name__] = text
+                pools[real].setdefault(template.__name__, text)
         def pairs(x, y):
             return [{'statements': [s, t]} for a, s in pools[x].items() for b, t in pools[y].items() if a != b]
         mixed = pairs(True, False) + pairs(False, True)
+        def chosen(r, options):
+            lies = lambda v: sum(s in backing for s in v['statements'])
+            best = max(map(lies, options))
+            return r.choice([v for v in options if lies(v) == best] if r.random() < POLICY['lie_backs_evil'] else options)
         value = inform(game, p, 'Savant', mixed, mixed + pairs(False, False) + ([] if vortox(game.g) else pairs(True, True)),
-                       false=lambda r: r.choice(pairs(False, False)))
+                       true=lambda r: chosen(r, mixed), false=lambda r: chosen(r, pairs(False, False)))
         said += value['statements']
 
     def tell(self, value, target):
@@ -429,12 +380,15 @@ class Juggler(Role):
         if not guesses or not speaker.alive or speaker.memory.get('juggled'):
             return
         speaker.memory['juggled'] = (game.day, sum(g[x].character == c for x, c in guesses.items()), len(guesses))
+        speaker.memory['guesses'] = {x: (c, g[x].character == c) for x, c in guesses.items()}
         game.emit('juggle', {'speaker': speaker.name, 'guesses': guesses})
 
     def inform(self, game, p, n):
         day, right, of = p.memory.get('juggled') or (None, 0, 0)
         if day == n - 1 and day == p.memory.get('new', 1):
-            count(game, p, 'Juggler', right, of, of)
+            g = game.g
+            read = lambda r: sum((not g[x].evil and ok) or c == g[x].character for x, (c, ok) in p.memory['guesses'].items())
+            game.learn(p, number(g, p, 'Juggler', {right}, of, read, true=lambda r: right), of)
 
     def tell(self, value, target):
         return f'you got {value["number"]} of your {target} guess{"" if target == 1 else "es"} right.'
@@ -454,12 +408,14 @@ class Sage(Role):
         others = [x for x in game.names if x != p.name]
         everything = [{'players': list(c)} for c in combinations(others, 2)]
 
-        def pair(r, first):
-            both = [first, r.choice([x for x in others if x != first and not g[x].evil])]
+        def pair(r, first):  # (the other half is alive if it can be: a dead player would point straight at the Demon)
+            good = [x for x in others if x != first and not g[x].evil]
+            both = [first, r.choice([x for x in good if g[x].alive] or good)]
             r.shuffle(both)
             return {'players': both}
         inform(game, p, 'Sage', [v for v in everything if killer in v['players']], everything,
-               lambda r: pair(r, killer), lambda r: pair(r, r.choice([x for x in others if x != killer])))
+               true=lambda r: pair(r, killer), false=lambda r: pair(r, r.choice([x for x in others if x != killer and g[x].alive]
+                                                                           or [x for x in others if x != killer])))
 
     def tell(self, value, target):
         return f'the Demon killed you, and it is either {value["players"][0]} or {value["players"][1]}.'

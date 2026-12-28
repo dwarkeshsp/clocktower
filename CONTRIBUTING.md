@@ -46,7 +46,7 @@ python -m clocktower ratings --no-page --out /tmp/f2.json && cmp /tmp/f2.json do
 
 ## Changing the rules (the protocol)
 
-The rules are versioned (`PROTOCOL` in `clocktower/cli.py`, currently v17) and **frozen per batch**: every game in a
+The rules are versioned (`PROTOCOL` in `clocktower/cli.py`, currently v19, for every script) and **frozen per batch**: every game in a
 batch, and every game behind a published rating, is played under the same version. Ratings compare models only
 because they played the same game; a change to prompts, word limits, turn order, Storyteller weights, retries or
 anything else that affects play would make new games incomparable with old ones. Even "fixes" shift balance:

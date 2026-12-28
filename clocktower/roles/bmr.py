@@ -5,6 +5,7 @@ from itertools import combinations
 from ..state import ROLES
 from ..storyteller import POLICY, Choice, yes_choice
 from . import Ask, Role
+from .info import answers, inform
 
 
 def names(xs):
@@ -19,21 +20,6 @@ def paced(p, key):
 
 
 # ---- Storyteller choices ----------------------------------------------------------------------
-
-def bluffs(game):
-    """Three good characters not in play, for the Demon: at most one Outsider, and never the Lunatic or the
-    Drunk (who would be claiming to have thought they were someone else)."""
-    script, in_play = game.g.script, game.g.in_play()
-    options = [c for c in script.good if c not in in_play]
-
-    def style(r):
-        townsfolk = [c for c in options if c in script.townsfolk]
-        outsiders = [c for c in options if c in script.outsiders and c not in ('Lunatic', 'Drunk')]
-        picks = [r.choice(outsiders)] if outsiders and r.random() < POLICY['bluff_outsider'] else []
-        return {'characters': picks + r.sample(townsfolk, 3 - len(picks)) if len(townsfolk) >= 3 - len(picks)
-                else r.sample(options, 3)}
-    return Choice('bluffs', [{'characters': list(c)} for c in combinations(options, 3)], style)
-
 
 def lunatic_demon_choice(g):
     demons, real = g.script.demons, g.demon().character if g.demon() else None
@@ -62,50 +48,36 @@ def lunatic_bluffs_choice(g):
 
 
 def grandchild_choice(g, p):
-    """A good player and their character. False information is false: usually an evil player with a character
-    they might claim, else a good player with a character that is not theirs (nor a Demon bluff)."""
-    others = [q for q in g.players if q is not p]
-    good = [q for q in others if not q.evil]
-    impaired = g.impaired(p)
-    spy = next((q for q in others if q.ability == 'Spy' and not g.is_poisoned(q)), None)
-    truths = [{'players': [q.name], 'character': q.character} for q in good] + [
-        {'players': [spy.name], 'character': c} for c in g.script.good if spy]
-    values = [{'players': [q.name], 'character': c} for q in others for c in g.script.good if impaired] or truths
+    """A good player and their character."""
+    others, good = [q for q in g.players if q is not p], g.script.good
+    spies = lambda: [q for q in others if g.misregisters(q, 'Spy')]  # who may register as good
+    truths = [{'players': [q.name], 'character': q.character} for q in others if not q.evil] + [
+        {'players': [q.name], 'character': c} for q in spies() for c in good]
 
-    def style(r):
-        if g.misled(p, r):
-            q = r.choice([q for q in others if q.evil] if r.random() < POLICY['false_grandchild_evil'] else good)
-            if q.evil:
-                return {'players': [q.name], 'character': g.fake_good(r, avoid=(p.shown,))}
-            free = [c for c in g.script.townsfolk if c != q.character and c != p.shown and c not in g.bluffs]
-            return {'players': [q.name], 'character': r.choice([c for c in free if c not in g.in_play()] or free)}
-        if spy and r.random() < POLICY['spy_grandchild']:
-            return {'players': [spy.name], 'character': g.fake_good(r, avoid=(p.shown,))}
-        townsfolk = [q for q in good if q.character in g.script.townsfolk]
-        q = r.choice(townsfolk if townsfolk and r.random() < POLICY['grandchild_townsfolk'] else good)
+    def read(r):
+        if (spy := spies()) and r.random() < POLICY['spy_grandchild']:
+            return {'players': [spy[0].name], 'character': g.fake_good(r, avoid=(p.shown,), of=spy[0])}
+        real = [q for q in others if not q.evil and q.character != p.shown]
+        townsfolk = [q for q in real if q.character in g.script.townsfolk]
+        q = r.choice(townsfolk if townsfolk and r.random() < POLICY['grandchild_townsfolk'] else real)
         return {'players': [q.name], 'character': q.character}
-    return Choice(f'Grandmother:{p.name}', values, style, truths)
+
+    def false(r):
+        q = r.choice(others)
+        return {'players': [q.name], 'character': g.fake_good(r, avoid=(p.shown, q.character), bluffs=q.evil)}
+    return answers(g, p, 'Grandmother', truths, [{'players': [q.name], 'character': c} for q in others for c in good], read, false)
 
 
 def outsiders_choice(g, p):
     """The Outsiders in play, for the Godfather. False ones still make a count a Godfather's game can have."""
     outsiders = g.script.outsiders
     true = {q.character for q in g.players if q.character in outsiders}
-    sets = [set(c) for k in range(len(outsiders) + 1) for c in combinations(outsiders, k)] if g.impaired(p) else [true]
+    fits = [set(c) for k in range(len(outsiders) + 1) for c in combinations(outsiders, k) if abs(k - len(true)) in (0, 2)]
 
-    def style(r):
-        if r.random() >= POLICY['poisoned_false']:
-            return {'characters': sorted(true)}
-        fits = [s for s in sets if s != true and len(s) in (len(true), len(true) - 2, len(true) + 2)]
-        size = r.choice(sorted({len(s) for s in fits}))
+    def false(r):
+        size = r.choice(sorted({len(s) for s in fits if s != true}))
         return {'characters': sorted(r.choice([s for s in fits if len(s) == size]))}
-    return Choice(f'Godfather:{p.name}', [{'characters': sorted(s)} for s in sets], style)
-
-
-def woke_choice(g, p, true, most=2):
-    numbers = range(most + 1) if g.impaired(p) else [true]
-    return Choice(f'Chambermaid:{p.name}', [{'number': x} for x in numbers], lambda r: {
-        'number': r.choice([x for x in numbers if x != true]) if r.random() < POLICY['poisoned_false'] else true})
+    return answers(g, p, 'Godfather', [{'characters': sorted(true)}], [{'characters': sorted(s)} for s in fits], false=false)
 
 
 def drunk_one_choice(p, chances):
@@ -185,7 +157,8 @@ class Chambermaid(Role):
     def inform(self, game, p, n):
         if p.name in game.chosen:
             targets = game.chosen[p.name]
-            game.learn(p, woke_choice(game.g, p, sum(t in game.woke for t in targets)), targets)
+            inform(game, p, 'Chambermaid', [{'number': sum(t in game.woke for t in targets)}], [{'number': x} for x in range(3)],
+                   target=targets)
 
     def tell(self, value, target):
         return f'of {names(target)}, {value["number"]} woke tonight because of their own ability.'

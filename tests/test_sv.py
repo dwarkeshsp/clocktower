@@ -1,6 +1,8 @@
 """Sects & Violets: rule tests on forced setups, and random games as an engine check."""
 import random
+import re
 import unittest
+from unittest import mock
 from collections import Counter
 
 from clocktower.agents import RandomSeat, ScriptedStoryteller
@@ -192,7 +194,62 @@ class InformationTests(unittest.TestCase):
             g.st = ScriptedStoryteller(random.Random(seed))
             play(g, 1, 'day', 2)
             shown += 'Gray is either the Juggler or the Vigormortis' in heard(g, A)
-        self.assertTrue(12 <= shown <= 34, shown)
+        self.assertTrue(24 <= shown <= 39, shown)  # (0.8 of the time: POLICY['lie_backs_evil'])
+
+    def test_a_lie_backs_up_who_evil_players_claim_to_be(self):
+        """Three guesses are right; had the evil players been who they claim, five would have been."""
+        told = []
+        for seed in range(40):
+            g = table(['Juggler', 'Oracle', 'Town Crier', 'Sage', 'Artist', 'Witch', 'Vigormortis'], {2: {G: at(D)}},
+                      day={A: {'juggle': [{'player': B, 'character': 'Oracle'}, {'player': C, 'character': 'Town Crier'},
+                                          {'player': E, 'character': 'Artist'}, {'player': F, 'character': 'Dreamer'},
+                                          {'player': G, 'character': 'Flowergirl'}]},
+                           F: {'say': "I'm the Dreamer"}, G: {'say': "I'm the Flowergirl"}})
+            g.st = ScriptedStoryteller(random.Random(seed))
+            play(g, 1, 'day')
+            g.g.add_effect('poisoned', A)
+            real = [(p.character, p.team) for p in g.g.players]
+            run(g.night(2))
+            self.assertEqual([(p.character, p.team) for p in g.g.players], real)  # the false world was only imagined
+            self.assertEqual({F: g.g.covers[F], G: g.g.covers[G]}, {F: 'Dreamer', G: 'Flowergirl'})
+            told.append(int(re.search(r'Night 2 — Juggler: .*?(\d)', heard(g, A))[1]))
+        self.assertGreaterEqual(sum(k > 3 for k in told), 20, told)
+
+
+    def test_the_sage_is_not_shown_a_dead_player_beside_the_demon(self):
+        for seed in range(20):
+            g = table(['Sage', 'Oracle', 'Town Crier', 'Juggler', 'Artist', 'Witch', 'Vigormortis'], {2: {G: at(A)}})
+            g.st = ScriptedStoryteller(random.Random(seed))
+
+            async def go():
+                await g.setup()
+                await g.night(1)
+                for x in (B, C, D):
+                    g.g[x].alive = False
+                await g.night(2)
+            run(go())
+            told = next(t for t in heard(g, A).split('\n') if 'the Demon killed you' in t)
+            self.assertIn(E, told)
+            self.assertIn(G, told)
+
+    def test_asking_about_the_same_player_again_gets_the_same_lie(self):
+        for seed in range(20):
+            g = table(['Dreamer', 'Oracle', 'Town Crier', 'Sage', 'Artist', 'Witch', 'Vigormortis'],
+                      {1: {A: at(B)}, 2: {A: at(B), G: at(D)}, 3: {A: at(B), G: at(E)}})
+            g.st = ScriptedStoryteller(random.Random(seed))
+            lies = []
+            learn = g.learn
+            g.learn = lambda p, choice, *a, **kw: (lies.append(learn(p, choice, *a, **kw)) if p.name == A else learn(p, choice, *a, **kw)) or lies[-1]
+            with mock.patch.dict(POLICY, poisoned_false=1):
+                async def go():
+                    await g.setup()
+                    g.g.add_effect('poisoned', A)
+                    for n in (1, 2, 3):
+                        await g.night(n)
+                run(go())
+            self.assertEqual(len(lies), 3)
+            self.assertEqual(lies[0], lies[1])
+            self.assertEqual(lies[1], lies[2])
 
 
 class ChangeTests(unittest.TestCase):

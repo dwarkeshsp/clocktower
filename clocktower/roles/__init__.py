@@ -106,5 +106,3 @@ class Role:
 from . import bmr, more, sv, tb  # noqa: E402
 
 CARDS = (tb, bmr, sv, more)  # importing them registers their cards
-BLUFFS = {'tb': tb.tb_bluffs, 'bmr': bmr.bluffs, 'sv': bmr.bluffs, 'ecp': tb.tb_bluffs, 'cat': bmr.bluffs,
-          'ext': bmr.bluffs}  # how each script picks the Demon's three bluffs

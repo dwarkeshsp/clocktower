@@ -73,7 +73,7 @@ PIXIE = """They were asked to convince the town that they are the {what}. Verdic
 ACCURACY = """The Amnesiac has an ability but does not know what it is. Each day they guess, and the Storyteller says how close the guess is. Compare the guess with the real ability, by what it says and not how it is worded.
 
 "bingo": the same ability in substance (small differences in wording, or leaving out a detail such as which nights, are fine). "hot": the right idea with one important part wrong or missing. "warm": something real in common, such as the kind of thing it learns or does, but not the main idea. "cold": little or nothing in common."""
-CLAIM = """You are given everything one player has said in town this game. Name the character on this script they have most recently claimed to be. Answer "none" if they never clearly claimed one."""
+CLAIM = """You are given everything one player has said to the other team, or to the town, this game. Name the character on this script they have most recently claimed to be. A character they name in passing, or as what their ability showed them about someone else, is not a claim, and nor is one they say they made up. Answer "none" if they never clearly claimed one."""
 
 
 def facts(game):
