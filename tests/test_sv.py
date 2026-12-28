@@ -2,6 +2,7 @@
 import random
 import re
 import unittest
+from unittest import mock
 from collections import Counter
 
 from clocktower.agents import RandomSeat, ScriptedStoryteller
@@ -213,6 +214,26 @@ class InformationTests(unittest.TestCase):
             self.assertEqual({F: g.g.covers[F], G: g.g.covers[G]}, {F: 'Dreamer', G: 'Flowergirl'})
             told.append(int(re.search(r'Night 2 — Juggler: .*?(\d)', heard(g, A))[1]))
         self.assertGreaterEqual(sum(k > 3 for k in told), 20, told)
+
+
+    def test_asking_about_the_same_player_again_gets_the_same_lie(self):
+        for seed in range(20):
+            g = table(['Dreamer', 'Oracle', 'Town Crier', 'Sage', 'Artist', 'Witch', 'Vigormortis'],
+                      {1: {A: at(B)}, 2: {A: at(B), G: at(D)}, 3: {A: at(B), G: at(E)}})
+            g.st = ScriptedStoryteller(random.Random(seed))
+            lies = []
+            learn = g.learn
+            g.learn = lambda p, choice, *a, **kw: (lies.append(learn(p, choice, *a, **kw)) if p.name == A else learn(p, choice, *a, **kw)) or lies[-1]
+            with mock.patch.dict(POLICY, poisoned_false=1):
+                async def go():
+                    await g.setup()
+                    g.g.add_effect('poisoned', A)
+                    for n in (1, 2, 3):
+                        await g.night(n)
+                run(go())
+            self.assertEqual(len(lies), 3)
+            self.assertEqual(lies[0], lies[1])
+            self.assertEqual(lies[1], lies[2])
 
 
 class ChangeTests(unittest.TestCase):

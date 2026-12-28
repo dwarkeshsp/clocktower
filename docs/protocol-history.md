@@ -423,3 +423,15 @@ pooled with v16 and v17, so it starts a new fit.
 - **Player notes come from the characters.** Rulings, night order and output fields were written out per script, with much
   repeated. Now each line belongs to the characters it is about, and the night order is printed from the engine's own.
 - **Dropped weights:** `false_vouch_evil`, `false_grandchild_evil` and `bluff_drunk`, which only the old special cases used.
+
+## v19: what the readers of v18 found (Dec 28, 2026)
+Readers went through every v18 game. They found no broken rules, and these faults:
+- A Drunk Librarian at a table of 12 was told there were zero Outsiders, which the setup's count rules out. Now that is only ever
+  a lie at a table whose count allows it.
+- The referee took a result someone reported ("I saw a Soldier") for a claim to be the Soldier, and read whispers to teammates who
+  had since changed sides. It is told the difference, and each night it is shown only what players who were good heard that day.
+- Someone asked a question by name in an accusation or a defense often wasn't drawn to comment. Whoever was just named now
+  goes first, and the number of comments stays the same.
+- A Dreamer poisoned for several nights got clashing answers about one player. Asked about the same player again, the Storyteller
+  now repeats the lie.
+- Players are told that dead Townsfolk count as the No Dashii's neighbours.

@@ -2,7 +2,7 @@
 from __future__ import annotations
 from itertools import combinations, product
 
-from ..characters import INFO_ROLES
+from ..characters import INFO_ROLES, SETUPS
 from ..state import ROLES
 from ..storyteller import POLICY, Choice, norm, yes_choice
 from . import Ask, Role
@@ -70,7 +70,9 @@ def pair_choice(g, p, ability):
     truths = [v for v in pairs if any(v['character'] in g.registers_as(g[x]) for x in v['players'])]
     if not any(g.registers_as(q) <= set(group) for q in others):
         truths.append(none)  # (no Minion is left when a Scarlet Woman has become the Demon)
-    everything = pairs + [none] if ability != 'Investigator' or none in truths else pairs
+    # "Zero Outsiders" is a lie only at a table whose setup has none: anywhere else the count gives it away
+    fits = none in truths or (ability == 'Librarian' and not SETUPS[len(g.players)][1])
+    everything = pairs + [none] if fits else pairs
 
     def read(r):
         real = [(q.name, q.character) for q in others if q.character in group and q.character != p.shown]

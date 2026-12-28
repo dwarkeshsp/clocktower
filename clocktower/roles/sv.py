@@ -108,7 +108,7 @@ class Dreamer(Role):
 
         def false(r):
             return {'characters': [a_false_good(g, p, t, r), a_false_evil(g, t, r)]}
-        inform(game, p, 'Dreamer', truths, [{'characters': [c, e]} for c in good for e in evil], read, false, target=t.name)
+        inform(game, p, 'Dreamer', truths, [{'characters': [c, e]} for c in good for e in evil], read, false, target=t.name, about=t.name)
 
     def tell(self, value, target):
         good, evil = value['characters']

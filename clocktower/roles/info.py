@@ -17,15 +17,22 @@ def vortox(g):
     return any(q.ability == 'Vortox' and g.works(q, 'Vortox') for q in g.players)
 
 
-def answers(g, p, name, truths, everything, read=None, false=None, true=None):
+def answers(g, p, name, truths, everything, read=None, false=None, true=None, about=None):
     """The Storyteller's choice of what p's ability tells them. `truths` are the values a working ability can give and
-    `everything` all it could ever say. A working ability shows `true(r)` if that is not simply `read(r)`."""
+    `everything` all it could ever say. A working ability shows `true(r)` if that is not simply `read(r)`.
+    Someone who asks `about` the same player again is told the same lie, while it still is one."""
     truths, everything = [norm(v) for v in truths], [norm(v) for v in everything]
     keys, legal = {_key(v) for v in truths}, {_key(v) for v in everything}
     wrong = [v for v in everything if _key(v) not in keys]
     true, false = true or read or (lambda r: r.choice(truths)), false or (lambda r: r.choice(everything))
 
     def lie(r):
+        v = g.told.get((p.name, name, about))
+        if about is None or v is None or _key(v) not in legal - keys:
+            v = g.told[p.name, name, about] = invent(r)
+        return v
+
+    def invent(r):
         v = g.lie(p, r, read, legal, keys) if read and wrong else None
         for _ in range(50):
             if v is not None:
@@ -42,9 +49,9 @@ def answers(g, p, name, truths, everything, read=None, false=None, true=None):
     return Choice(f'{name}:{p.name}', truths, true, truths)
 
 
-def inform(game, p, name, truths, everything, read=None, false=None, true=None, target=None):
+def inform(game, p, name, truths, everything, read=None, false=None, true=None, target=None, about=None):
     """Tell p what their ability learned."""
-    return game.learn(p, answers(game.g, p, name, list(truths), list(everything), read, false, true), target, value=True)
+    return game.learn(p, answers(game.g, p, name, list(truths), list(everything), read, false, true, about), target, value=True)
 
 
 def yes_no(game, p, name, truth, target=None, possible=True):

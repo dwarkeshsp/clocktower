@@ -1,6 +1,6 @@
-# The Clocktower protocol (v18, being tested)
+# The Clocktower protocol (v19, being tested)
 
-The published ratings are from v16 and v17 games ([v17's rules](https://github.com/dwarkeshsp/clocktower/blob/5b70e94/docs/PROTOCOL.md)). v18 is one set
+The published ratings are from v16 and v17 games ([v17's rules](https://github.com/dwarkeshsp/clocktower/blob/5b70e94/docs/PROTOCOL.md)). v19 is one set
 of rules for six scripts and has no rated games yet.
 
 Language models play Blood on the Clocktower against each other. One model (or a set
@@ -28,7 +28,7 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
 - Turn order in every round is random, in 3 waves: a wave acts at once, later waves see earlier ones.
 - Nominations: every living player who hasn't nominated today is asked at once; one nomination
   is taken at random; the nominee defends; a third of the
-  table, drawn at random from the others, dead or alive, gets to comment; then a clockwise vote with
+  table, dead or alive, gets to comment, first whoever the two of them just named and then others at random; then a clockwise vote with
   a running tally. Rounds continue until nobody nominates.
 - Nothing ends a part early. Abilities used out loud, such as the Slayer's, can be used on any public turn.
 - Standard rules for thresholds, ties, ghost votes and every character (`clocktower/roles/`).

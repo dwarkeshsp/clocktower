@@ -167,6 +167,23 @@ class DayTests(unittest.TestCase):
         self.assertEqual(len(asked), 3)
         self.assertFalse({C, D} & set(asked))
 
+    def test_whoever_was_just_spoken_of_comments_first(self):
+        for seed in range(10):
+            asked = []
+
+            def policy(name, req):
+                if req.kind == 'nominate' and name == C and D in req.options:
+                    return {'nominate': D, 'say': f"{H}'s result points at you."}
+                if req.kind == 'defense':
+                    return {'say': f'Ask {I}, not me!'}
+                if req.kind == 'comment':
+                    asked.append(name)
+            g = self.prepared(BASE, policy)
+            g.rng = random.Random(seed)
+            run(g.nominations())
+            self.assertLessEqual({H, I}, set(asked))
+            self.assertEqual(len(asked), 3)
+
     def test_execution_needs_half_the_living(self):
         g = self.prepared(BASE, self.nominate(C, D, yes=[A, B, C, E]))
         run(g.nominations())
@@ -447,6 +464,13 @@ class ScriptedStorytellerTests(unittest.TestCase):
         g = Grimoire(NAMES, chars)
         seen = {bool(pair_choice(g, g[D], 'Librarian').options(random.Random(s))['players']) for s in range(200)}
         self.assertEqual(seen, {True, False})  # "zero" is reachable, not only the Spy
+
+    def test_zero_outsiders_is_never_a_lie_the_count_gives_away(self):
+        chars = ['Imp', 'Spy', 'Baron', 'Librarian', 'Chef', 'Washerwoman', 'Soldier', 'Empath', 'Saint', 'Monk', 'Recluse', 'Butler']
+        names = [*NAMES, 'Jules', 'Kit', 'Logan']
+        g = Grimoire(names, chars)  # 12 players: two Outsiders before anyone changes the count
+        g.add_effect('poisoned', D)
+        self.assertTrue(all(pair_choice(g, g[D], 'Librarian').options(random.Random(s))['players'] for s in range(300)))
 
     def test_ravenkeeper_who_picks_themselves_sees_what_they_think_they_are(self):
         from clocktower.roles.tb import character_choice

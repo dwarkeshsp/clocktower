@@ -152,7 +152,9 @@ class Grimoire:
         self.decoys = {}            # impaired player -> their false world (decoy)
         self.framed = ()            # who is framed, while an ability is read off a false world (imagined)
         self.covers = {}            # evil player -> the good character they claim to be
-        self.heard = {}             # evil player -> how much they had said when their claim was last noted
+        self.heard = 0              # how many events had happened when evil's claims were last noted
+        self.said = {}              # player -> what they have said to the town or to a good player
+        self.told = {}              # (player, ability, about whom) -> the lie they were told
         self.truthful = {}          # Drunk -> whether their information is true this game
         self.winner = None
         self.reason = None

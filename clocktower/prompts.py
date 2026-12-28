@@ -46,6 +46,7 @@ RULINGS = [
     (('Fortune Teller',), 'The Fortune Teller\'s red herring registers as a Demon to the Fortune Teller.'),
     (('Vortox',), 'While a Vortox is in play everything Townsfolk learn from their abilities is false, drunk and poisoned ones too.'),
     (None, 'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, or is drunk or poisoned themselves.'),
+    (('No Dashii',), 'The No Dashii poisons the nearest Townsfolk on each side, dead or alive.'),
     (('Sweetheart', 'Puzzlemaster'), 'But whoever the {who} makes drunk stays drunk.'),
     (('Witch',), "A Witch's curse ends with the Witch."),
     (('Chambermaid',), 'A player who is woken to use an ability counts as having woken (for the Chambermaid) even if they choose nobody.'),
@@ -204,7 +205,7 @@ HOW THIS TABLE WORKS
 Each day has two parts.
 First, private time: rounds of private conversations, {DAYS}. As at a real table, you can be in only one conversation at a time. On your turn, if you are still free, you are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. If someone else gets to them first your whisper is not sent, and you may get another try. Whoever was approached can answer, and whoever started the conversation has the last word. With so few rounds you cannot talk to everyone, so choose carefully. A conversation is completely private: nobody else hears the words, or even that you talked. No one can address the whole town during private time.
 Then the town square: everything said is heard by everyone, and there is no whispering. Each player gets three turns to speak, in a random order, a few players at a time: those in a group speak at the same moment, and you see everything said before your turn. Then the Storyteller opens nominations, which are public too. Every day runs this way.
-Nominations go in rounds. Each round, every living player who has not yet nominated today is asked at once whether to nominate; if several do, one of them is taken at random (the others can try again next round). The nominator's accusation is heard, the nominee defends, about a third of the others, drawn at random and dead or alive, get to comment, and then the vote. Nominations end when a round brings no nomination.
+Nominations go in rounds. Each round, every living player who has not yet nominated today is asked at once whether to nominate; if several do, one of them is taken at random (the others can try again next round). The nominator's accusation is heard, the nominee defends, about a third of the table, dead or alive, get to comment (first whoever the two of them just named, then others at random), and then the vote. Nominations end when a round brings no nomination.
 Each turn you get everything that happened since your last turn, then a short prompt saying what is being asked of you.
 
 THINGS EXPERIENCED PLAYERS KNOW

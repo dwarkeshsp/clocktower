@@ -681,17 +681,20 @@ class Game:
     SAID = {'say': 'speaker', 'nomination': 'nominator', 'defense': 'nominee', 'vote': 'voter'}  # who is talking, by kind of event
 
     async def hear_claims(self):
-        """Note who each evil player claims to be, from all they have said to good players: the Storyteller runs the evil
+        """Note who each evil player claims to be, from what they have said to good players: the Storyteller runs the evil
         team's game too, and when they have to lie, the lie usually fits (POLICY['lie_backs_evil'])."""
-        g = self.g
-        evil = [p for p in g.players if p.evil and not p.deluded]
-        said = {p.name: [e['data']['text'] for e in self.events if e['data'].get('text') and (
-            (e['kind'] in self.SAID and e['data'].get(self.SAID[e['kind']]) == p.name) or
-            (e['kind'] == 'whisper' and e['data']['from'] == p.name and any(not g[x].evil for x in e['data']['to'])))] for p in evil}
-        talked = [p for p in evil if len(said[p.name]) > g.heard.get(p.name, 0)]
-        g.heard.update({p.name: len(said[p.name]) for p in talked})
-        claims = await asyncio.gather(*(self.referee.claimed(p, said[p.name], self) for p in talked))
-        g.covers = {**{p.name: g.covers[p.name] for p in evil if p.name in g.covers},
+        g, news = self.g, {}
+        for e in self.events[g.heard:]:  # (before tonight's changes: whoever was good when they heard it)
+            d = e['data']
+            who = d.get('from') if e['kind'] == 'whisper' else d.get(self.SAID.get(e['kind']))
+            if who and d.get('text') and (e['kind'] != 'whisper' or any(not g[x].evil for x in d['to'])):
+                news.setdefault(who, []).append(d['text'])
+        g.heard = len(self.events)
+        for x, lines in news.items():
+            g.said.setdefault(x, []).extend(lines)
+        talked = [p for p in g.players if p.evil and not p.deluded and p.name in news]
+        claims = await asyncio.gather(*(self.referee.claimed(p, g.said[p.name], self) for p in talked))
+        g.covers = {**{x: c for x, c in g.covers.items() if g[x].evil},
                     **{p.name: c for p, c in zip(talked, claims) if c in g.script.good}}
 
     def speech_before(self, p):
@@ -853,8 +856,10 @@ class Game:
             d = await self.ask(nominee, Request('defense', f'Day {n}: {"you have nominated yourself" if nominator == nominee else nominator + " has nominated you"}. '
                                                            'Give your defense in `say`.', n))
             self.emit('defense', {'nominee': nominee, 'text': clip(d.get('say'), WORDS['defense'])})
-            # not everyone gets a word in before a vote: a third of the table, dead or alive
-            order = self.rng.sample([x for x in self.names if x not in (nominator, nominee)], math.ceil(len(self.names) / 3))
+            # not everyone gets a word in before a vote: a third of the table, dead or alive, those just spoken of first
+            others = self.rng.sample([x for x in self.names if x not in (nominator, nominee)], len(self.names) - len({nominator, nominee}))
+            spoken_of = set(re.findall(r'\w+', f"{accusation} {d.get('say') or ''}"))
+            order = sorted(others, key=lambda x: x not in spoken_of)[:math.ceil(len(self.names) / 3)]
             await self.turns(n, order, 'comment', f'Day {n}, comments on the nomination of {nominee}',
                              'You are one of the few who get a word in. Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.', WORDS['comment'])
             if g.winner:
