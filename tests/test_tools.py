@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from clocktower.characters import MINIONS
+from clocktower.characters import MINIONS, SCRIPTS
 from clocktower.ratings import fit, load, ratings
 from clocktower.tournament import assign_minions, commands, make_plan
 
@@ -53,6 +53,16 @@ class MinionTests(unittest.TestCase):
         full = minion_flags(plan)
         for name, cmd in commands(plan, per_game=True):
             self.assertEqual(cmd[cmd.index('--minions') + 1].split(','), full[name.split('/')[0]])
+
+    def test_a_plan_can_name_its_script_and_seating(self):
+        plan = {**make_plan(['a', 'b', 'c'], pairs=4, out='x'), 'script': 'sv', 'seating': 'decoy'}
+        plan['matchups'][2]['script'] = 'tb'
+        cmds = dict(commands(plan))
+        self.assertEqual(sorted(minion_flags(plan)['a-v-b']), sorted(SCRIPTS['sv'].minions))
+        self.assertEqual(sorted(minion_flags(plan)['b-v-c']), sorted(MINIONS))
+        flag = lambda name, f: cmds[name][cmds[name].index(f) + 1]
+        self.assertEqual([flag('a-v-b', '--script'), flag('b-v-c', '--script'), flag('a-v-b', '--seating')], ['sv', 'tb', 'decoy'])
+        self.assertNotIn('--script', dict(commands(make_plan(['a', 'b'], out='x')))['a-v-b'])
 
     def test_forced_setups_get_no_minion(self):
         plan = make_plan(['a', 'b'], out='x')
@@ -116,6 +126,32 @@ class FitTests(unittest.TestCase):
             self.assertEqual([g['pair'] for g in gs], ['f2-a-v-b/game-01', 'f3-a-v-b/game-01', 'f3-a-v-b/game-01'])
             self.assertEqual(gs[1]['minions'], [True, False, True])
             self.assertEqual((gs[1]['players'], gs[0]['players']), (11, 10))
+
+    def test_load_leaves_out_games_with_a_claude_code_seat(self):
+        with tempfile.TemporaryDirectory() as root:
+            def game(n, **config):
+                d = Path(root, f'v17/f3-a-v-b/game-{n:02}'); d.mkdir(parents=True)
+                (d / 'config.json').write_text(json.dumps({'good_model': 'a', 'evil_model': 'b', **config}))
+                (d / 'result.json').write_text(json.dumps({'winner': 'good'}))
+                (d / 'events.jsonl').write_text(json.dumps(
+                    {'kind': 'setup', 'data': {'seats': [{'character': 'Imp'}] * 10}}) + '\n')
+            game(1, seat_models=['good:openrouter:x/y:1'])
+            game(2, good_model='cc:a')
+            game(3, evil_model='b, cc:a')
+            game(4, seat_models=['Imp:cc:b'])  # the team's model is the API one: only the override says cc:
+            game(5, seat_models=['good:cc:a:2'])
+            self.assertEqual([g['pair'] for g in load(root)], ['f3-a-v-b/game-01'])
+
+
+class SuperviseTests(unittest.TestCase):
+    def test_spend_counts_money_and_not_subscription_list_prices(self):
+        from clocktower.supervise import scan
+        with tempfile.TemporaryDirectory() as root:
+            d = Path(root, 'x', 'game-01'); d.mkdir(parents=True)
+            calls = [{'cost': 1.0}, {'cost': 2.0, 'billing': 'api'}, {'cost': 4.0, 'billing': 'subscription'}]
+            (d / 'calls.jsonl').write_text(''.join(
+                json.dumps({'model': 'm', 'stop': 'end_turn', **c}) + '\n' for c in calls))
+            self.assertEqual(scan([str(d.parent)])['cost'], 3.0)
 
 
 class MixedRatingTests(unittest.TestCase):

@@ -20,7 +20,7 @@ class CommandLineTests(unittest.TestCase):
     def test_a_random_bot_game_runs_end_to_end_and_writes_its_logs(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / 'game'
-            quiet(cli.main, ['run', '--model', 'random', '--seed', '7', '--out', str(out), '--no-probes'])
+            quiet(cli.main, ['run', '--model', 'random', '--seed', '7', '--out', str(out)])
             result = json.loads((out / 'result.json').read_text())
             config = json.loads((out / 'config.json').read_text())
             self.assertIn(result['winner'], ('good', 'evil'))

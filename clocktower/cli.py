@@ -36,7 +36,7 @@ from . import seating
 from .agents import ModelSeat, RandomSeat
 from .characters import SCRIPTS
 from .game import ALL_NAMES, Game
-from .llm import MODEL, Ledger, conversation, limiter, make_client, spec
+from .llm import CLAUDE_CODE_PREFIX, MODEL, Ledger, conversation, limiter, make_client, spec
 from .prompts import player_system
 from .referee import REFEREE, ModelReferee
 from .schema import player_schema
@@ -45,7 +45,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GAMES = ROOT / 'games'
 PROTOCOL = 'v17'  # frozen (docs/PROTOCOL.md); a change that affects play bumps it and adds to docs/protocol-history.md
 RUNS = GAMES / PROTOCOL  # new games go here by default
-PROTOCOLS = {'tb': PROTOCOL, 'bmr': 'bmr-1', 'sv': 'sv-1', 'ecp': 'ecp-1', 'cat': 'cat-1', 'ext': 'ext-1'}  # each script's own protocol; only Trouble Brewing's is frozen and rated
+PROTOCOLS = {'tb': PROTOCOL, 'bmr': 'bmr-1', 'sv': 'sv-2', 'ecp': 'ecp-1', 'cat': 'cat-2', 'ext': 'ext-1'}  # each script's own protocol; only Trouble Brewing's is frozen and rated
 
 
 @dataclass
@@ -54,6 +54,29 @@ class Shared:
     client: object
     ledger: Ledger
     semaphore: object  # an asyncio.Semaphore, or llm.NoLimit
+
+
+def uses_claude_code(args):
+    """Whether a seat of this run may play a cc: model (llm_claude_code.py): a team's model or a per-seat override."""
+    teams = [args.good_model or args.model, args.evil_model or args.model]
+    return (any(m.strip().startswith(CLAUDE_CODE_PREFIX) for t in teams for m in t.split(','))
+            or any(f':{CLAUDE_CODE_PREFIX}' in s for s in getattr(args, 'seat_model', None) or []))
+
+
+def check_claude_code_login(args):
+    """Before anything is spent or written: cc: seats run under Claude Code's saved login, so the run starts only if
+    that login bills as asked (a subscription; the API with --claude-code-api-billing). Each start checks again with
+    the option as given then. Without cc: seats the option means nothing and is ignored."""
+    api = getattr(args, 'claude_code_api_billing', False)
+    if not uses_claude_code(args):
+        if api:
+            print('--claude-code-api-billing ignored: no seat of this run plays a cc: model', file=sys.stderr)
+        return
+    from .llm_claude_code import LoginError, login
+    try:
+        login(api)
+    except LoginError as e:
+        raise SystemExit(str(e)) from None
 
 
 def shared(args):
@@ -158,9 +181,11 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
         if model == 'random':
             return random_seat(name, bots, names, script)
         system = player_system(len(names), spec(model)['memory'], args.private_beats, script)
+        billing = {'api_billing': getattr(args, 'claude_code_api_billing', False)} if model.startswith(
+            CLAUDE_CODE_PREFIX) else {}
         c = conversation(env.client, system, player_schema(names, script), label=name, ledger=env.ledger,
                          semaphore=env.semaphore, on_call=game.record_call, model=model, effort=effort,
-                         max_tokens=args.max_output, ttl=ttl, flex=args.flex)
+                         max_tokens=args.max_output, ttl=ttl, flex=args.flex, **billing)
         convs.append((name, c))
         return ModelSeat(c)
 
@@ -179,6 +204,10 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
               'openai_tier': 'flex' if args.flex else 'default',
               'players': len(names), 'players_arg': str(args.players),
               'player_prompt_sha': hashlib.sha256(player_system(len(names), private_beats=args.private_beats, script=script).encode()).hexdigest()[:12]}
+    if uses_claude_code(args):  # what `cost` means in this game's logs: this start's billing (run_batch checked it)
+        from .llm_claude_code import login
+        checked = login(getattr(args, 'claude_code_api_billing', False))
+        config.update(claude_code_billing=checked['billing'], claude_code_login=checked['login'])
     (out / 'config.json').write_text(json.dumps(config, indent=2))
     return game, convs
 
@@ -214,6 +243,7 @@ async def play_one(args, seed, out, env, humans=None, serve=None, minion=None, d
 
 
 async def run_batch(args):
+    check_claude_code_login(args)
     env = shared(args)
     base = args.seed if args.seed is not None else random.randrange(2 ** 32)
     stamp = time.strftime('%Y%m%d-%H%M%S')
@@ -304,14 +334,18 @@ def main(argv=None):
     pl.add_argument('--within', type=int, help='only pairs at most this many places apart (default: all pairs)')
     pl.add_argument('--pairs', type=int, default=1, help='side-swapped pairs per matchup')
     pl.add_argument('--seed', type=int, default=80000)
-    pl.add_argument('--out', default=f'games/{PROTOCOL}/f1')
+    pl.add_argument('--out', help="default: games/<the script's protocol>/f1")
     pl.add_argument('--players', default='10-12')
+    pl.add_argument('--script', choices=tuple(SCRIPTS), help='the script to play (default: Trouble Brewing)')
+    pl.add_argument('--seating', choices=seating.RULES, help='who sits where (seating.py; default: teams)')
     tp = sub.add_parser('tournament', help='run every matchup of a plan at once (resumable)')
     tp.add_argument('plan')
     tp.add_argument('--dry-run', action='store_true', help='print the commands instead')
     tp.add_argument('--only', help='comma-separated matchup names: run just these (same seeds as in the full plan)')
     tp.add_argument('--resume-stopped', action='store_true',
                     help='relaunch, one process each, every game that stopped (seat failed, budget, halted) and is not running')
+    tp.add_argument('--claude-code-api-billing', action='store_true',
+                    help='pass --claude-code-api-billing to every run the plan launches')
     ra = sub.add_parser('ratings', help='the 2026 Bradley-Terry fit (docs/plans/f2-ratings.json) and its pages')
     ra.add_argument('--games', default=str(GAMES), help='folder holding v16/ and v17/ game logs (events.jsonl needed)')
     ra.add_argument('--models', default=str(ROOT / 'experiments/models-2026.json'))
@@ -373,12 +407,17 @@ def main(argv=None):
                                 'rate limits are handled by retries)')
             p.add_argument('--flex', action='store_true',
                            help='OpenAI Flex tier (half price, but throttled under load: calls can take minutes)')
-            p.add_argument('--no-probes', dest='probes', action='store_false',
-                           help='skip the out-of-game belief probes (probes.jsonl)')
+            p.add_argument('--probes', action=argparse.BooleanOptionalAction, default=False,
+                           help='also ask the out-of-game belief probes (probes.jsonl): who each seat suspects. They leave '
+                                'the game unchanged and add about 12%% to its cost, so they are off unless asked for')
             p.add_argument('--workspace', default=os.environ.get('ANTHROPIC_WORKSPACE_ID', ''),
                            help='Anthropic workspace id sent with every request (default: $ANTHROPIC_WORKSPACE_ID; '
                                 'only needed if your organisation requires one)')
         if name == 'run':
+            p.add_argument('--claude-code-api-billing', action='store_true',
+                           help='cc: models: play through Claude Code on API billing (ANTHROPIC_API_KEY, or a Console '
+                                'login) instead of a Claude subscription; the run starts only if Claude Code reports '
+                                'that billing')
             p.add_argument('--parallel', type=int, default=0, help='games at once in a batch (0 = all)')
             p.add_argument('--only', help='run just these game numbers of the batch, e.g. 13,14,16-20')
             p.add_argument('--side', choices=('both', 'normal', 'swap'), default='both',
@@ -415,7 +454,10 @@ def main(argv=None):
     elif args.command == 'plan':
         from .tournament import make_plan
         models = json.loads(Path(args.models).read_text())
-        print(json.dumps(make_plan(models, args.within, args.pairs, args.seed, args.out, args.players), indent=1))
+        plan = make_plan(models, args.within, args.pairs, args.seed,
+                         args.out or f'games/{PROTOCOLS[args.script or "tb"]}/f1', args.players)
+        plan.update({k: v for k, v in (('script', args.script), ('seating', args.seating)) if v})
+        print(json.dumps(plan, indent=1))
     elif args.command == 'tournament':
         from .tournament import run as tournament, stopped
         only = set(args.only.split(',')) if args.only else None
@@ -425,7 +467,8 @@ def main(argv=None):
             if not names:
                 return
             only = set(names)
-        raise SystemExit(tournament(args.plan, args.dry_run, only))
+        extra = ['--claude-code-api-billing'] if args.claude_code_api_billing else []
+        raise SystemExit(tournament(args.plan, args.dry_run, only, extra))
     elif args.command == 'ratings':
         from .ratings import main as ratings
         ratings(args.games, args.out, args.models, args.boot, args.page, args.lab_trends)
