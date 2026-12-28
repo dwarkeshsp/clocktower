@@ -104,7 +104,7 @@ class FitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             def game(path, good, evil, winner, chars):
                 d = Path(root, path); d.mkdir(parents=True)
-                (d / 'config.json').write_text(json.dumps({'good_model': good, 'evil_model': evil, 'players': len(chars)}))
+                (d / 'config.json').write_text(json.dumps({'protocol': 'v17', 'good_model': good, 'evil_model': evil, 'players': len(chars)}))
                 (d / 'result.json').write_text(json.dumps({'winner': winner}))
                 seats = [{'character': c} for c in chars]
                 (d / 'events.jsonl').write_text(json.dumps({'kind': 'setup', 'data': {'seats': seats}}) + '\n')
@@ -124,7 +124,7 @@ class FitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             def game(n, **config):
                 d = Path(root, f'v17/f3-a-v-b/game-{n:02}'); d.mkdir(parents=True)
-                (d / 'config.json').write_text(json.dumps({'good_model': 'a', 'evil_model': 'b', **config}))
+                (d / 'config.json').write_text(json.dumps({'protocol': 'v17', 'good_model': 'a', 'evil_model': 'b', **config}))
                 (d / 'result.json').write_text(json.dumps({'winner': 'good'}))
                 (d / 'events.jsonl').write_text(json.dumps(
                     {'kind': 'setup', 'data': {'seats': [{'character': 'Imp'}] * 10}}) + '\n')
@@ -180,7 +180,7 @@ class MixedRatingTests(unittest.TestCase):
             for path, good, evil in (('v17/b2-mixA/game-01', 'claude-opus-5-5,gpt-5.6-sol', 'x'),
                                      ('v17/b2-mixB/game-01-swap', 'x', 'gpt-5.6-sol,claude-opus-5-5')):
                 d = Path(root, path); d.mkdir(parents=True)
-                (d / 'config.json').write_text(json.dumps({'good_model': good, 'evil_model': evil, 'players': 10}))
+                (d / 'config.json').write_text(json.dumps({'protocol': 'v17', 'good_model': good, 'evil_model': evil, 'players': 10}))
                 (d / 'result.json').write_text(json.dumps({'winner': 'good'}))
                 (d / 'events.jsonl').write_text(json.dumps({'kind': 'setup', 'data': {'seats': [{'character': c} for c in chars]}}) + '\n')
             gs = sorted(mixed.rating_games(root, ['v17/b2-*']), key=lambda g: g['good'])

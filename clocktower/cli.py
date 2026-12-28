@@ -32,6 +32,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import benchmark
 from .agents import ModelSeat, RandomSeat
 from .characters import MINIONS
 from .game import ALL_NAMES, Game
@@ -209,7 +210,10 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None):
         from .llm_codex import login
         checked = login()
         config.update(codex_billing=checked['billing'], codex_login=checked['login'], codex_version=checked['version'])
-    (out / 'config.json').write_text(json.dumps(config, indent=2))
+    path = out / 'config.json'
+    before = json.loads(path.read_text()).get('engines', []) if path.exists() else []
+    config['engines'] = sorted({*before, benchmark.engine()})  # which games may be rated: benchmark.py
+    path.write_text(json.dumps(config, indent=2))
     return game, convs
 
 
