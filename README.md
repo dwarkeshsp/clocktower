@@ -130,6 +130,14 @@ keeps each seat's conversation in its own folder (`~/.claude/projects/`); those 
 address, so the game folder gets no copy, and a stopped game resumes from Claude Code's files (same machine, account
 and `CLOCKTOWER_CLAUDE_CWD`). Details and limits: [`clocktower/llm_claude_code.py`](clocktower/llm_claude_code.py).
 
+On a ChatGPT subscription instead of an OpenAI key: put `codex:` before an OpenAI model (`--model codex:gpt-6.1-sol`)
+and its seats are played through the Codex command-line program, `codex exec`, under its saved login (`codex login`,
+signed in with ChatGPT; a game starts on no other login, and `OPENAI_*` variables are not passed on). The prompts, the
+reply schema and effort are the benchmark's; Codex adds one unused tool (about 400 tokens on a seat's first turn) and
+cannot enforce the per-turn output limit, so a longer turn is only marked (`over_ceiling` in `calls.jsonl`). These games
+too are left out of the ratings and of `--budget`. When the plan's allowance runs out the game stops, and the same
+command resumes it from its last nightfall. Details and limits: [`clocktower/llm_codex.py`](clocktower/llm_codex.py).
+
 ## Running a matchup or a tournament
 
 ```sh
@@ -231,6 +239,7 @@ alternative. See [`docs/hosting.md`](docs/hosting.md).
 | `clocktower/prompts.py`, `schema.py` | The player system prompt and the fixed output schema ([full prompt](docs/player-prompt.md)) |
 | `clocktower/llm.py` | Claude and OpenAI conversations, per-model settings (`MODELS`), prices, context trimming, ledger |
 | `clocktower/llm_claude_code.py` | Claude models (`cc:` names) played through the Claude Code CLI, on a subscription by default |
+| `clocktower/llm_codex.py` | OpenAI models (`codex:` names) played through the Codex CLI, on a ChatGPT subscription |
 | `clocktower/agents.py`, `probe.py` | Seats (model, random bot); belief probes (out-of-game forks of a seat's conversation) |
 | `clocktower/tournament.py`, `supervise.py` | Plans, balanced Minions, the parallel launcher; batch health |
 | `clocktower/analyze.py`, `report.py` | Win rates, voting and probe scores; batch reports and replays |

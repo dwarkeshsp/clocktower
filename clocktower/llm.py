@@ -120,11 +120,13 @@ MODELS = {
 # subscription unless API billing is asked for (llm_claude_code.py). It takes the settings and the API list price of
 # the model it names, so its logs read as for an API game (on a subscription the cost is an API-equivalent figure).
 CLAUDE_CODE_PREFIX = 'cc:'
+CODEX_PREFIX = 'codex:'  # likewise an OpenAI model through the Codex CLI, on a ChatGPT subscription (llm_codex.py)
+CLI_PREFIXES = (CLAUDE_CODE_PREFIX, CODEX_PREFIX)
 
 
 def base_model(model):
     """The model a name stands for: 'cc:claude-haiku-4-5' -> 'claude-haiku-4-5'; other names unchanged."""
-    return model[len(CLAUDE_CODE_PREFIX):] if model.startswith(CLAUDE_CODE_PREFIX) else model
+    return model.partition(':')[2] if model.startswith(CLI_PREFIXES) else model
 
 
 def spec(model):
@@ -171,6 +173,10 @@ TLS = ssl.create_default_context()  # one context for every request: loading the
 
 class BudgetExceeded(RuntimeError):
     pass
+
+
+class LoginError(RuntimeError):
+    """A command-line program's login does not bill as asked, or cannot be read: no game starts."""
 
 
 class SeatFailed(RuntimeError):
@@ -759,12 +765,18 @@ def list_gemini_models(key=None):
 
 def conversation(client, system, schema, *, model, **kw):
     """A Claude, OpenAI, Gemini or OpenRouter conversation, by model name; 'cc:MODEL' plays a Claude model
-    through the Claude Code CLI, on a Claude subscription by default (llm_claude_code.py)."""
+    through the Claude Code CLI, on a Claude subscription by default (llm_claude_code.py), and 'codex:MODEL' an
+    OpenAI model through the Codex CLI, on a ChatGPT subscription (llm_codex.py)."""
     if model.startswith(CLAUDE_CODE_PREFIX):
         from .llm_claude_code import ClaudeCodeConversation
         kw.pop('ttl', None)  # Claude Code sets its own cache lifetime
         kw.pop('flex', None)
         return ClaudeCodeConversation(system, schema, model=model, **kw)
+    if model.startswith(CODEX_PREFIX):
+        from .llm_codex import CodexConversation
+        kw.pop('ttl', None)
+        kw.pop('flex', None)
+        return CodexConversation(system, schema, model=model, **kw)
     if model.startswith(GEMINI_PREFIXES):
         kw.pop('ttl', None)
         kw.pop('flex', None)

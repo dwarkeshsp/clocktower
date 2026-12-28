@@ -130,6 +130,7 @@ class FitTests(unittest.TestCase):
             game(3, evil_model='b, cc:a')
             game(4, seat_models=['Imp:cc:b'])  # the team's model is the API one: only the override says cc:
             game(5, seat_models=['good:cc:a:2'])
+            game(6, good_model='codex:a')
             self.assertEqual([g['pair'] for g in load(root)], ['f3-a-v-b/game-01'])
 
 

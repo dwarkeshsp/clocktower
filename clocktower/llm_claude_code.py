@@ -62,7 +62,7 @@ import time
 import uuid
 from pathlib import Path
 
-from .llm import NO_LIMIT, PRICES, Reply, SeatFailed, _Base, base_model, cost, spec
+from .llm import NO_LIMIT, PRICES, LoginError, Reply, SeatFailed, _Base, base_model, cost, spec
 
 CALL_TIMEOUT = 900          # seconds for one CLI call, as the API client's timeout
 RETRY_SECONDS = (5, 20, 60)  # pause before retrying a failed call (attempts 2, 3, 4)
@@ -107,10 +107,6 @@ def claude_command(command=None):
     if not shutil.which(cmd[0]):
         raise LoginError(f'Claude Code CLI not found: {cmd[0]} (install it, or set CLOCKTOWER_CLAUDE_BIN)')
     return cmd
-
-
-class LoginError(RuntimeError):
-    """Claude Code's login does not bill as asked, or cannot be read: no game starts."""
 
 
 LOGINS = {}  # (command, api_billing) -> login(): checked once per process
