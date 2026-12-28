@@ -5,7 +5,7 @@ every game's config.json records the fingerprint of the code that decides how a 
 on, if it was resumed), and a game counts only if
 
 - no seat was a person or played through a subscription program (`cc:`, `codex:`);
-- its settings are the standard ones (SETTINGS): a flag such as --private-beats changes play but not the protocol's name;
+- its settings are the standard ones (SETTINGS, and the script's private time): a flag such as --private-beats changes play but not the protocol's name;
 - its protocol is in FINAL and lists every engine the game ran on.
 
 Finalising a protocol means adding its fingerprint (`python -m clocktower.benchmark` prints it) to FINAL. Games already
@@ -20,13 +20,14 @@ import hashlib
 from pathlib import Path
 
 from .llm import CLI_PREFIXES
+from .prompts import private_time
 
 HERE = Path(__file__).resolve().parent
 ENGINE = ('agents.py', 'characters.py', 'game.py', 'prompts.py', 'referee.py', 'roles/*.py', 'schema.py', 'state.py',
           'storyteller.py')  # not llm.py or cli.py, which change with every new model and flag: config.json has the settings
 UNMARKED = ('v16', 'v17')
 SETTINGS = {'player_effort': 'high', 'good_effort': 'high', 'evil_effort': 'high', 'max_output_tokens': 8000,
-            'private_beats': 6, 'public_beats': 3, 'waves': 3, 'max_days': 15, 'characters': None}
+            'public_beats': 3, 'waves': 3, 'max_days': 15, 'characters': None}
 FINAL = {'v17': ('ce0551612dd2',)}
 
 
@@ -54,7 +55,9 @@ def why_not(config):
     protocol, engines = config.get('protocol'), config.get('engines')
     if not engines:
         return '' if protocol in UNMARKED else 'no engine recorded'
-    if changed := [k for k, v in SETTINGS.items() if config.get(k, v) != v]:
+    rounds, talk = private_time(config.get('script') or 'tb')
+    standard = {**SETTINGS, 'private_beats': rounds, 'conversations': talk}
+    if changed := [k for k, v in standard.items() if config.get(k, v) != v]:
         return 'non-standard ' + ', '.join(changed)
     if protocol not in FINAL:
         return f'protocol {protocol} is not final'
