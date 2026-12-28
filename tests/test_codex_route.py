@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from clocktower import cli, llm, llm_codex
+from clocktower import cli, llm_codex
 from clocktower.llm import NO_LIMIT, Ledger, LoginError, SeatFailed, conversation
 
 FAKE = r'''#!PYTHON
