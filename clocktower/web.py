@@ -45,7 +45,7 @@ from .agents import HumanSeat
 from .characters import ABILITY, SCRIPTS, SETUPS, kind
 from .game import WORDS, plain
 from .llm import OPENAI_PREFIXES, TLS, BudgetExceeded, Ledger, limiter, make_client
-from .prompts import player_system
+from .prompts import player_system, private_time
 from .referee import REFEREE
 from .render import render, visible
 
@@ -779,7 +779,8 @@ class Table:
             kind, asked, open_ = (a['key'] or (None,))[0], len(a['asked']), set(a['open'])
         if kind not in OPEN_KINDS or not open_:
             return None
-        every = kind in ('beat', 'comment')  # everyone gets one turn, a few seats at a time
+        talks = a['key'][3] == 'private' and self.game and self.game.conversations  # (only those free, or spoken to, are asked)
+        every = kind in ('beat', 'comment') and not talks  # everyone gets one turn, a few seats at a time
         return {'kind': kind, 'waiting': len(open_), 'you': seat in open_, 'done': asked - len(open_),
                 'of': n if every else asked, 'groups': every}
 
@@ -1020,7 +1021,7 @@ class Table:
                 'deadline': human.deadline, 'words': WORDS['vote' if req.kind == 'vote' else
                                                            'defense' if req.kind == 'defense' else 'beat'],
                 'whisper_words': WORDS['whisper']},
-            'script': self.config['script'], 'waiting': req is None and not over, 'timer': self.config['timer'],
+            'script': self.config['script'], 'rounds': private_time(self.config['script'], self.args.private_beats)[0], 'waiting': req is None and not over, 'timer': self.config['timer'],
             'progress': self.progress(seat, len(players)) if game and not over else None,
             'spent': spent, 'paid_by': self.paid_by, 'over': over, 'error': self.error, 'host': p['host'], 'home': HOME,
         }

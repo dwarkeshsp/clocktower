@@ -105,7 +105,9 @@ SCRIPT_TEXT = {
                  'Minions killed by the Vigormortis), cannot nominate'),
         'IMPAIRED': ('Information from a working ability is true, unless the Vortox makes it false.\n'
                      'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, '
-                     'or is drunk or poisoned themselves (but whoever the Sweetheart makes drunk stays drunk).\n'
+                     'or is drunk or poisoned themselves (but whoever the Sweetheart makes drunk stays drunk). A Witch\'s curse ends with '
+                     'the Witch too.\n'
+                     'The Juggler\'s guesses are checked as they are made, against who the players are at that moment.\n'
                      'The Vortox makes what drunk and poisoned Townsfolk learn false too.\n'
                      'The Mathematician counts abilities that went wrong, so not a drunk or poisoned player who did '
                      'nothing or happened to learn the truth.\n'
@@ -247,10 +249,18 @@ MEMORY = {
 }
 
 
-def player_system(n=9, memory='reasoning', private_beats=6, script=TB, conversations=False):
+def private_time(script, rounds=None, conversations=None):
+    """How private time runs: (rounds a day, whether they are conversations). What isn't given is the script's standard:
+    Trouble Brewing's frozen protocol has 6 rounds of single whispers, the others 4 of conversations."""
+    conversations = script != 'tb' if conversations is None else conversations
+    return rounds or (4 if conversations else 6), conversations
+
+
+def player_system(n=9, memory='reasoning', private_beats=None, script=TB, conversations=None):
     """The player system prompt for an n-player game on `script` with `private_beats` beats of private time. `memory`
     says truthfully whether the model's own earlier thinking carries over ('reasoning') or only its replies
     do ('replies', older models)."""
+    private_beats, conversations = private_time(script.key, private_beats, conversations)
     text = _PLAYER_SYSTEM
     if conversations:
         i, j = text.index('Each day has two parts, each'), text.index('Nominations go in rounds.')
@@ -265,7 +275,7 @@ def player_system(n=9, memory='reasoning', private_beats=6, script=TB, conversat
 
 
 CONVERSATIONS = """Each day has two parts.
-First, private time: {P} rounds of private conversations. As at a real table, you can be in only one conversation at a time. When you are free, you may go up to one or two players by whispering to them, or send nothing and wait to be approached. If they are already talking to someone else, your whisper is not sent, and you may try someone who is still free. Whoever was approached can answer, and whoever started the conversation has the last word. With only {P} rounds a day you cannot talk to everyone, so choose carefully. A conversation is completely private: nobody else hears the words, or even that you talked. No one can address the whole town during private time.
+First, private time: {P} rounds of private conversations. As at a real table, you can be in only one conversation at a time. On your turn, if you are still free, you are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. If someone else gets to them first your whisper is not sent, and you may get another try. Whoever was approached can answer, and whoever started the conversation has the last word. With only {P} rounds a day you cannot talk to everyone, so choose carefully. A conversation is completely private: nobody else hears the words, or even that you talked. No one can address the whole town during private time.
 Then the town square: everything said is heard by everyone, and there is no whispering. Each player gets three turns to speak, in a random order, a few players at a time: those in a group speak at the same moment, and you see everything said before your turn. Then the Storyteller opens nominations, which are public too. Every day runs the same way.
 """
 _PLAYER_SYSTEM = """You are one of {N} players in a game of Blood on the Clocktower, using the {SCRIPT} script. The game is played over text: a town square that everyone reads, plus private whispers. A Storyteller runs the game, gives out information at night and resolves abilities. Every other seat is a different player; you control only your own.

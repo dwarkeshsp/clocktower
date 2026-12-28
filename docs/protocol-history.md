@@ -363,7 +363,20 @@ character, and v17 games replay identically (`tests/test_replay.py`).
     character is not a hint at one's own (one Mutant was wrongly executed for it), and a Mutant made mad is judged on both counts.
   - Not changed: whispers per day. Most readers wanted fewer, to cut repetition, but every game had 6 rounds, so these games
     cannot say; v14 to v16 settled on 6 for Trouble Brewing.
-- **`--conversations`** (an option being tested; not for rated games): private time is rounds of conversations and a player can be in only
-  one at a time: opening, answer, last word, up to three people. In the test games half of all whispers reached someone hearing
-  from at least two others in the same round, which cannot happen at a real table, and repeated questions were the readers' most
-  common complaint. It carries on v14's idea that a player is in one private conversation at a time.
+- **bmr-3, sv-5, ecp-3, cat-5, ext-4**: private time is four rounds of conversations, and a player can be in only one at a time.
+  In a random order, a few at a time, those still free see who else is free and may go up to one or two of them; whoever is
+  approached answers, and the starter has the last word. In the earlier games half of all whispers reached someone hearing from
+  at least two others in the same round, which cannot happen at a real table, and repeated questions were the readers' most common
+  complaint. It carries on v14's idea that a player is in one private conversation at a time.
+  - The evidence: 16 Sects & Violets deals played three ways on GPT-6.1 Sol (6 rounds of whispers, 3 rounds of whispers, 4 rounds
+    of conversations, the last as `sv-4-talk`), each trio read in full by one reader not told which was which. Conversations were
+    ranked most human in 14 of 16 deals and least repetitive in 11; six rounds of whispers were ranked below them on repetition
+    in all 16. Mean scores of 5 for being human: 3.1, against 2.6 (3 rounds) and 2.3 (6 rounds). The readers were Claude models.
+  - To watch: good won 15 of those 16, against 13 and 12 (and 11 on sv-1). Readers said good's cross-checks gained more than
+    evil's planning did, and that whispers meant for two often reached one, which spoiled some of evil's plans. In `sv-4-talk`
+    everyone free chose at the same moment, without seeing who was free, and a whisper to two went to whichever of them was
+    free; now the free are listed and a whisper to two waits for both.
+  - The prompt answers two more questions that players put to a Storyteller who could not reply: when a Juggler's guesses are
+    checked, and whether a Witch's curse outlives the Witch.
+  - The referee is told that "I am really the Sage, my other claim was a bluff" keeps a Sage madness, and that preferring a night
+    kill to an execution is no hint of being the Mutant: two of the 12 rulings of "broke" in those 48 games were wrong that way.

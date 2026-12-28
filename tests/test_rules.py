@@ -271,8 +271,13 @@ class DayTests(unittest.TestCase):
 
     def conversations(self, wants):
         """One round: everyone whispers to whoever `wants` says, and answers whatever they are asked."""
-        g = self.prepared(BASE, lambda name, req: {'whispers': [{'to': wants.get(name, [A]), 'text': f'{name} speaks'}]
-                                                   if 'answer' in req.prompt.lower() or name in wants else []})
+        asked = self.asked = []
+
+        def act(name, req):
+            asked.append((name, req.prompt))
+            return {'whispers': [{'to': wants.get(name, [A]), 'text': f'{name} speaks'}]
+                    if 'answer' in req.prompt.lower() or name in wants else []}
+        g = self.prepared(BASE, act)
         run(g.talk(1, 1))
         return g, [(e['data']['from'], e['data']['to']) for e in g.events if e['kind'] == 'whisper']
 
@@ -282,8 +287,24 @@ class DayTests(unittest.TestCase):
         (first, _), (second, _), (third, _) = said
         self.assertEqual((second, third), (A, first))
         for x in {B, C, D, E, F} - {first}:
-            self.assertIn(f'({A} is busy talking to someone else, so your whisper was not sent.)', g.buf[x])
+            self.assertIn(f'({A} is already talking to someone else, so your whisper was not sent.)', g.buf[x])
             self.assertFalse(any('speaks' in t for t in g.buf[x]))
+
+    def test_the_free_are_told_who_else_is_free_and_the_busy_are_not_asked(self):
+        g, said = self.conversations({x: [y for y in (A, B, C, D, E, F, G) if y != x][:2] for x in (A, B, C, D, E, F, G)})
+        busy = set()
+        for name, prompt in self.asked:
+            if 'you are free' in prompt:
+                self.assertNotIn(name, prompt.partition('Also free: ')[2].partition('.')[0].split(', '))
+        starters = [(x, to) for x, to in said if not busy & {x, *to} and not busy.update((x, *to))]
+        self.assertTrue(starters)
+        for x, to in said:  # nobody speaks outside the one conversation they are in
+            self.assertIn({x, *to}, [{y, *t} for y, t in starters])
+
+    def test_a_whisper_to_two_waits_until_both_are_free(self):
+        g, said = self.conversations({B: [C], C: [B], D: [C, E]})
+        for x, to in said:
+            self.assertFalse(x == D and to != [C, E])
 
     def test_a_conversation_of_three_is_heard_by_all_three_and_nobody_else(self):
         g, said = self.conversations({B: [C, D]})

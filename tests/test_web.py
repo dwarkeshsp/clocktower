@@ -46,7 +46,7 @@ KEY = 'sk-ant-api03-' + 'Zq7' * 20  # a fake own key: it must never reach a file
 
 
 def args(out=None, model='random'):
-    return argparse.Namespace(model=model, good_model=None, evil_model=None, seed=7, private_beats=6,
+    return argparse.Namespace(model=model, good_model=None, evil_model=None, seed=7, private_beats=None,
                               public_beats=3, waves=3, days=15, effort='high', good_effort=None, evil_effort=None,
                               max_output=8000, flex=False, concurrency=0, workspace='x', out=out, cap=None,
                               minions=None, players='10', host='127.0.0.1', port=0)
@@ -690,6 +690,19 @@ const flush = () => new Promise((r) => setImmediate(r));
             await poll(state(4, [whisper('Bo')], 0));
             return [kept, cleared, both, T.filter, shown().length];""")
         self.assertEqual(got, ['Bo', None, 2, 'all', 3])
+
+    def test_answering_someone_goes_to_the_whole_conversation(self):
+        got = self.page("""
+            const ask = (turn, options, n_targets) => { const s = state(1, [], turn); Object.assign(s.pending, { options, n_targets }); s.rounds = 4; return s; };
+            await poll(ask(1, ['Cy'], 2));
+            const free = [T.form.pickable, T.form.picks, $('dock').innerHTML.includes('Whisper to')];
+            draft('Cy', 'for Cy only');
+            await poll(ask(2, ['Bo'], 0));
+            const reply = [T.form.picks, T.form.text, $('dock').innerHTML.includes('one or two players'), track().length];
+            let sent; const post = api; api = (path, body) => { if (path === 'act') sent = body; return post(path); };
+            T.form.text = 'hello'; replies = [state(1, [], 0)]; submit(false);
+            return [free, reply, sent.action.whispers];""")
+        self.assertEqual(got, [[['Cy'], [], True], [['Bo'], '', False, 9], [{'to': ['Bo'], 'text': 'hello'}]])
 
     def test_whisper_kept_when_the_turn_passes(self):
         got = self.page("""
