@@ -26,7 +26,6 @@ import threading
 from pathlib import Path
 
 from .characters import MINIONS
-from .llm import CLI_PREFIXES
 
 SEEDS_PER_MATCHUP = 100  # matchup i uses seeds seed + 100*i onwards, unless it sets its own `seed`
 UPLOAD_EVERY = 1800  # seconds between snapshots of the plan's games to the Hugging Face dataset
@@ -35,6 +34,7 @@ UPLOAD_EVERY = 1800  # seconds between snapshots of the plan's games to the Hugg
 def upload(plan):
     """Snapshot the plan's game folders (finished games, and checkpoints of unfinished ones) to the log
     dataset, so a replaced machine loses nothing: `fetch` them back and rerun `tournament` to resume."""
+    from .llm import CLI_PREFIXES
     if any(p in json.dumps(plan['matchups']) for p in CLI_PREFIXES):
         print('not uploaded: games on a subscription (cc: or codex:) are for testing, not the benchmark', flush=True)
         return
