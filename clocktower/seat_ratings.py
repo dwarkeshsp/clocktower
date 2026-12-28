@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 
 from .characters import EVERY_EVIL
+from .ratings import uses_claude_code
 
 K = 400 / math.log(10)      # logits -> Elo points
 RATING_SD, TERM_SD = 1.5, 3  # priors, in logits, as in ratings.py
@@ -39,7 +40,7 @@ def load(paths, final=False):
         if not (d / 'result.json').exists():
             continue
         r, c = json.loads((d / 'result.json').read_text()), json.loads((d / 'config.json').read_text())
-        if r.get('winner') not in ('good', 'evil') or 'human' in r.get('models', {}).values():
+        if r.get('winner') not in ('good', 'evil') or 'human' in r.get('models', {}).values() or uses_claude_code(c):
             continue
         evil = {x for x, ch in r['starting'].items() if ch in EVERY_EVIL}
         if final:

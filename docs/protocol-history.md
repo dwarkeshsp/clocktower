@@ -337,3 +337,13 @@ releases gain ~645 Elo a year (90% CI 530 to 820); detection +634, deception +69
 GPT-6 Astra 1858, GPT-6.1 Sol 1729; Anthropic's best Fable 5.1 1595; lowest Opus 4.8 1194. Setup effects
 (Elo toward good vs Poisoner): Spy +67, Scarlet Woman -67, Baron +80; 12 players +68. Ratings: `python -m clocktower ratings`
 (docs/plans/f2-ratings.json; the current fit, 386 games with f4 and f5, is in the README).
+
+## Other scripts (Dec 2026, in development)
+Each script has its own protocol (`cli.PROTOCOLS`). Trouble Brewing stays v17: the engine was rebuilt with one card per
+character, and v17 games replay identically (`tests/test_replay.py`).
+- **bmr-1, sv-1, ecp-1, cat-1, ext-1**: the first versions. With one model on both sides, evil won 7 of 16 Trouble Brewing
+  games on GPT-6.1 Sol, 8 of 22 on Bad Moon Rising, 7 of 24 on Sects & Violets and 6 of 12 on the three mixed scripts.
+  Over every test game so far, evil's 9 of 49 on Sects & Violets is the lowest (Trouble Brewing 14 of 44).
+- **sv-2, cat-2**: a "mad" player's claim from an earlier day stands until they take it back. The referee saw only the day's
+  words and called silence a break, which had a player executed after four days of keeping it. Asked again about 55 saved
+  rulings, the new wording changed that one only.

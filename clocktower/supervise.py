@@ -40,7 +40,7 @@ def scan(roots):
         s['last_call'] = max(s['last_call'], calls.stat().st_mtime)
         for line in calls.read_text().splitlines():
             c = json.loads(line)
-            s['cost'] += c.get('cost', 0)
+            s['cost'] += 0 if c.get('billing') == 'subscription' else c.get('cost', 0)  # money, as in the ledger
             if c.get('kind') == 'probe':
                 continue
             m = c['model']
