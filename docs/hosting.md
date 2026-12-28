@@ -95,7 +95,7 @@ and pages are served with a strict Content-Security-Policy (scripts from the ser
 ## How long a game takes
 
 A day is a long chain of waits, each as long as its slowest AI seat: rounds of
-conversations (four on day 1, fewer later), then three in the town square, each taken by three groups one after another
+conversations (four on day 1, fewer later), then three in the town square (two on later days), each taken by three groups one after another
 (a group answers at once, and the next group sees what it said), then for every nomination one call to all, the defense, a
 few comments and the votes one seat at a time. That is about 70 waits on day 1 with three nominations at a table of 10. A person is in one
 group of each round: the AI seats in their group think while they do, the later groups wait for them.

@@ -437,3 +437,7 @@ Readers went through every v18 game. They found no broken rules, and these fault
 - Players are told that dead Townsfolk count as the No Dashii's neighbours.
 - A Sage was shown the Demon beside a player who had been dead since day 2, which gave the Demon away. The other name is now a
   living player whenever there is one.
+- The most common request, in 8 of 38 reports, was for fewer turns in the town square once day 1 is over, because later rounds
+  mostly repeat. It has three rounds on day 1 and now two on later days.
+- The night order put the Amnesiac before the Demon without saying that they learn their answer after it, and a town used the
+  missing answer as evidence against an honest Amnesiac. Their note now says so.

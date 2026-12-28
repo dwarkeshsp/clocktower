@@ -24,7 +24,7 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
 - Private time: rounds of conversations, four on day 1, then three, two, two, and one from day 5. A player (the dead too)
   is in one conversation at a time. Those still free, a few at a time, see who else is free and may whisper to one or two of
   them; whoever is approached can answer, and whoever started it has the last word. Nobody else learns that they talked.
-- Town square: 3 rounds of public speech; no whispers.
+- Town square: three rounds of public speech on day 1, two on later days; no whispers.
 - Turn order in every round is random, in 3 waves: a wave acts at once, later waves see earlier ones.
 - Nominations: every living player who hasn't nominated today is asked at once; one nomination
   is taken at random; the nominee defends; a third of the

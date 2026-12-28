@@ -1021,7 +1021,8 @@ class Table:
                 'deadline': human.deadline, 'words': WORDS['vote' if req.kind == 'vote' else
                                                            'defense' if req.kind == 'defense' else 'beat'],
                 'whisper_words': WORDS['whisper']},
-            'script': self.config['script'], 'rounds': game.private_rounds(max(day, 1)) if game else None, 'waiting': req is None and not over, 'timer': self.config['timer'],
+            'script': self.config['script'], 'rounds': game.private_rounds(max(day, 1)) if game else None,
+            'squares': game.public_rounds(max(day, 1)) if game else None, 'waiting': req is None and not over, 'timer': self.config['timer'],
             'progress': self.progress(seat, len(players)) if game and not over else None,
             'spent': spent, 'paid_by': self.paid_by, 'over': over, 'error': self.error, 'host': p['host'], 'home': HOME,
         }

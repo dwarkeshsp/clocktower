@@ -402,7 +402,7 @@ def main(argv=None):
         p.add_argument('--demons', help='comma-separated Demon for game 1, 2, ... (scripts with several; default: in rotation)')
         p.add_argument('--minions', help='comma-separated guaranteed Minion for game 1, 2, ... (tournament passes a balanced choice; '
                                             'default for a bare run: by seed)')
-        p.add_argument('--public-beats', type=int, default=3, help='town-square beats before nominations')
+        p.add_argument('--public-beats', type=int, default=3, help='town-square beats on day 1 (one fewer on later days)')
         p.add_argument('--waves', type=int, default=3, help='groups per beat; later groups see earlier ones')
         p.add_argument('--days', type=int, default=15, help='stop after this many days')
         p.add_argument('--players', default='10-12', metavar='N or A-B',

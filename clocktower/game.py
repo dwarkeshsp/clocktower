@@ -27,7 +27,7 @@ from .llm import BudgetExceeded, SeatFailed
 class Halted(RuntimeError):
     """An operator asked this one game to stop (a STOP file in its folder); it resumes from its checkpoint."""
 from . import probe
-from .prompts import dawn_narration, private_rounds
+from .prompts import dawn_narration, private_rounds, public_rounds
 from .referee import PatternReferee
 from .render import render
 from .roles.tb import bluffs_choice
@@ -73,8 +73,8 @@ class Game:
         characters are dealt (so, for example, the evil team can use a different model). `probes` asks
         seats that support it for their beliefs at dawn of day 1 and before each day's nominations,
         outside the game (probe.py). Day 1 has
-        `private_beats` rounds of private conversations, and later days fewer (prompts.private_rounds); every day has
-        `public_beats` of town square. `minion` forces the Minion
+        `private_beats` rounds of private conversations, and later days fewer (prompts.private_rounds), then
+        `public_beats` rounds of town square, and one fewer on later days. `minion` forces the Minion
         character of a random setup (batches rotate it so every Minion is covered), `demon` its Demon.
         `script` is a key of characters.SCRIPTS. The Storyteller defaults to the scripted one
         (storyteller.POLICY).
@@ -579,12 +579,16 @@ class Game:
         self.rng.shuffle(order)
         self.emit('header', {'text': f'Day {n} · town square {k}'})
         tail = 'Say something to the town, or nothing. No whispering now.'
-        if k == self.public_beats:
+        total = self.public_rounds(n)
+        if k == total:
             tail += ' This is the last chance to speak before nominations.'
-        await self.turns(n, order, 'beat', f'Day {n}, town square {k} of {self.public_beats}', tail, WORDS['beat'], beat=k)
+        await self.turns(n, order, 'beat', f'Day {n}, town square {k} of {total}', tail, WORDS['beat'], beat=k)
 
     def private_rounds(self, day):
         return private_rounds(day, self.private_beats)
+
+    def public_rounds(self, day):
+        return public_rounds(day, self.public_beats)
 
     async def talk(self, n, k):
         """One round of private conversations. A player is in one at a time, as at a real table: in a random order, a few at
@@ -897,7 +901,7 @@ class Game:
     async def daytime(self, n):
         g = self.g
         g.executed_death, self.executed_today = None, False
-        for private, total in ((True, self.private_rounds(n)), (False, self.public_beats)):
+        for private, total in ((True, self.private_rounds(n)), (False, self.public_rounds(n))):
             for k in range(1, total + 1):
                 await (self.talk(n, k) if private else self.beat(n, k))
                 if g.winner:

@@ -65,7 +65,8 @@ RULINGS = [
                                         'asked or told things.'),
     (('Cannibal',), 'The Cannibal is not told whose ability they have, or that they are poisoned. If the executed player was evil, the '
                     'Storyteller pretends.'),
-    (('Amnesiac',), 'The Amnesiac may guess their ability once a day: the answer is cold, warm, hot or bingo.'),
+    (('Amnesiac',), 'The Amnesiac may guess their ability once a day: the answer is cold, warm, hot or bingo. They may be asked to choose '
+                    'early in the night, but learn anything only after the Demon has acted.'),
     (('Cerenovus', 'Mutant'), 'Madness. A player who is "mad" that they are a character must sincerely try to convince the town of it, and a '
                               'Mutant must not let on that they are an Outsider. The Storyteller judges whether they really try, hears '
                               'everything said in town and sometimes overhears a whisper, and might execute a player who breaks their '
@@ -172,6 +173,11 @@ def private_rounds(day, first=4):
     return max(1, first - (0, 1, 2, 2, 3)[min(day, 5) - 1])
 
 
+def public_rounds(day, first=3):
+    """Rounds of the town square on this day: `first` on day 1 and one fewer after it, when there is less new to say."""
+    return first if day == 1 else max(min(first, 1), first - 1)
+
+
 def player_system(n=9, memory='reasoning', private_beats=4, script=TB):
     """The player system prompt for an n-player game on `script` with `private_beats` rounds of private time on day 1. `memory`
     says truthfully whether the model's own earlier thinking carries over ('reasoning') or only its replies
@@ -204,7 +210,7 @@ CHARACTERS
 HOW THIS TABLE WORKS
 Each day has two parts.
 First, private time: rounds of private conversations, {DAYS}. As at a real table, you can be in only one conversation at a time. On your turn, if you are still free, you are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. If someone else gets to them first your whisper is not sent, and you may get another try. Whoever was approached can answer, and whoever started the conversation has the last word. With so few rounds you cannot talk to everyone, so choose carefully. A conversation is completely private: nobody else hears the words, or even that you talked. No one can address the whole town during private time.
-Then the town square: everything said is heard by everyone, and there is no whispering. Each player gets three turns to speak, in a random order, a few players at a time: those in a group speak at the same moment, and you see everything said before your turn. Then the Storyteller opens nominations, which are public too. Every day runs this way.
+Then the town square: everything said is heard by everyone, and there is no whispering. Each player gets three turns to speak on day 1 and two on later days, in a random order, a few players at a time: those in a group speak at the same moment, and you see everything said before your turn. Then the Storyteller opens nominations, which are public too. Every day runs this way.
 Nominations go in rounds. Each round, every living player who has not yet nominated today is asked at once whether to nominate; if several do, one of them is taken at random (the others can try again next round). The nominator's accusation is heard, the nominee defends, about a third of the table, dead or alive, get to comment (first whoever the two of them just named, then others at random), and then the vote. Nominations end when a round brings no nomination.
 Each turn you get everything that happened since your last turn, then a short prompt saying what is being asked of you.
 

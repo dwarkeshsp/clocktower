@@ -347,6 +347,7 @@ async function pollState() {
   if (T.script !== S.script) { T.script = S.script; rules = null; loadRules().catch(() => {}); }
   T.players = S.players; T.me = S.me; T.over = S.over; T.reveal = S.reveal; T.spent = S.spent; T.host = S.host;
   T.rounds = S.rounds;
+  T.squares = S.squares;
   T.progress = S.progress || null;
   const feed = $('feed'), stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 160;
   const first = !asked;
@@ -409,7 +410,8 @@ function processEvent(ev) {
 
 // ---------------------------------------------------------------- the phase band: when we are, and whose move it is
 const rounds = () => T.rounds || 4;  // of private time a day: each script's own
-const track = () => [['night', 'Night'], ...Array.from({ length: rounds() }, (_, i) => ['private', `Whispers ${i + 1}`]), ...[1, 2, 3].map((i) => ['public', `Town square ${i}`]), ['noms', 'Nominations']];
+const squares = () => T.squares || 3;  // of the town square
+const track = () => [['night', 'Night'], ...Array.from({ length: rounds() }, (_, i) => ['private', `Whispers ${i + 1}`]), ...Array.from({ length: squares() }, (_, i) => ['public', `Town square ${i + 1}`]), ['noms', 'Nominations']];
 
 function phaseInfo() {
   const h = T.head || '';
@@ -417,10 +419,10 @@ function phaseInfo() {
   if (T.over || T.stage === 'over') return { key: 'over', title: 'Game over', sub: T.reveal && T.reveal.winner ? `${T.reveal.winner === 'good' ? 'Good' : 'Evil'} wins` : '', pos: -1, icon: ICON.bell };
   if (T.stage === 'night') return { key: 'night', title: h || 'Night', sub: 'The town sleeps', pos: 0, icon: ICON.moon };
   if (m) return { key: 'private', title: `Day ${day}`, sub: `Whispers ${m[1]} of ${rounds()}`, pos: +m[1], icon: ICON.quill };
-  if (q) return { key: 'public', title: `Day ${day}`, sub: `Town square ${q[1]} of 3`, pos: rounds() + +q[1], icon: ICON.bell };
+  if (q) return { key: 'public', title: `Day ${day}`, sub: `Town square ${q[1]} of ${squares()}`, pos: rounds() + +q[1], icon: ICON.bell };
   if (T.stage === 'nominations') {
     const sub = T.nominee ? `On trial: ${T.nominee}` : T.block ? `${T.block.name} on the block · ${T.block.votes}` : 'Nominations';
-    return { key: T.nominee ? 'vote' : 'noms', title: `Day ${day}`, sub, pos: rounds() + 4, icon: T.nominee ? ICON.hand : ICON.arrow };
+    return { key: T.nominee ? 'vote' : 'noms', title: `Day ${day}`, sub, pos: rounds() + squares() + 1, icon: T.nominee ? ICON.hand : ICON.arrow };
   }
   if (T.stage === 'dawn') return { key: 'dawn', title: `Day ${day}`, sub: 'Dawn', pos: 0.5, icon: ICON.sun };
   return { key: 'dawn', title: h || 'The town gathers', sub: '', pos: -1, icon: ICON.sun };
@@ -490,12 +492,12 @@ function seatClicked(name) {
 }
 
 function dial() {
-  // 12 ticks: six for private time (its rounds spread over them), three in the town square, nominations, and two for the night.
+  // 12 ticks: six for private time (its rounds spread over them), three for the town square, nominations, and two for the night.
   let pos = 0;
   const m = T.head.match(/private time (\d+)/), q = T.head.match(/town square (\d+)/);
   if (T.stage === 'night') pos = 10.5;
   else if (m) pos = Math.round(+m[1] * 6 / rounds()) - 1;
-  else if (q) pos = 5 + +q[1];
+  else if (q) pos = 5 + Math.round(+q[1] * 3 / squares());
   else if (T.stage === 'nominations') pos = 9;
   else pos = -0.5;
   let ticks = '';
@@ -634,7 +636,7 @@ function addEvent(ev, quiet) {
       const big = /^(Night|Day) \d+$/.test(d.text), night = /^Night/.test(d.text);
       const kind = night ? 'night' : /private/.test(d.text) ? 'private' : /town square/.test(d.text) ? 'public' : 'day';
       const icon = { night: ICON.moon, private: ICON.quill, public: ICON.bell, day: ICON.sun }[kind];
-      const label = d.text.replace(/^Day \d+ · /, '').replace(/^private time (\d+)$/, `Whispers $1 of ${rounds()}`).replace(/^town square (\d+)$/, 'Town square $1 of 3');
+      const label = d.text.replace(/^Day \d+ · /, '').replace(/^private time (\d+)$/, `Whispers $1 of ${rounds()}`).replace(/^town square (\d+)$/, `Town square $1 of ${squares()}`);
       el.className += ` divider ${kind}${big ? ' big' : ''}`;
       el.innerHTML = `<span class="rule"></span>${icon}<span class="lbl">${esc(label)}</span><span class="rule"></span>`;
       break;
