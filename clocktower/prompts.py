@@ -73,6 +73,11 @@ SCRIPT_TEXT = {
         'REVEAL': 'their character stays secret. If a player is brought back to life, that is announced at dawn.',
         'DEAD': 'they have no ability (except the Moonchild, whose ability is about their own death), cannot nominate',
         'IMPAIRED': ('Information from a working ability is true.\n'
+                     'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, '
+                     'or is drunk or poisoned themselves.\n'
+                     'A player who is woken to use an ability counts as having woken (for the Chambermaid) even if they choose nobody.\n'
+                     'A Gossip needs to be sober and healthy when night comes, not when they speak.\n'
+                     'A Po who chose no-one gets three choices the next night even if they were drunk.\n'
                      'Some players cannot die, or are saved: the Storyteller then says that they were executed but did not die, '
                      'or simply announces no death, and never says why.\n'
                      'Two abilities are used out loud, and anyone can claim to use them: the Gossip\'s daily statement, and the '
@@ -99,6 +104,11 @@ SCRIPT_TEXT = {
         'DEAD': ('they have no ability (except the Barber, Klutz and Sweetheart, whose abilities are about their own death, and '
                  'Minions killed by the Vigormortis), cannot nominate'),
         'IMPAIRED': ('Information from a working ability is true, unless the Vortox makes it false.\n'
+                     'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, '
+                     'or is drunk or poisoned themselves (but whoever the Sweetheart makes drunk stays drunk).\n'
+                     'The Vortox makes what drunk and poisoned Townsfolk learn false too.\n'
+                     'The Mathematician counts abilities that went wrong, so not a drunk or poisoned player who did '
+                     'nothing or happened to learn the truth.\n'
                      'Characters and teams can change during the game. Whoever changes is told their new character and team at once; '
                      'nobody else is. You win or lose with the team you are on at the end.\n'
                      'Madness. A player who is "mad" that they are a character must sincerely try to convince the town of it, and the '
@@ -132,6 +142,8 @@ SCRIPT_TEXT = {
         'DEAD': 'they have no ability (except the Moonchild, whose ability is about their own death), cannot nominate',
         'IMPAIRED': ('Information from a working ability is true, except that the Spy and Recluse can register as something they '
                      "are not, and the Fortune Teller's red herring registers as a Demon to the Fortune Teller.\n"
+                     'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, '
+                     'or is drunk or poisoned themselves.\n'
                      'Someone who is executed may not die (the Fool, or a player the Devil\'s Advocate chose): the Storyteller says '
                      'that they did not, and never says why.\n'
                      "Two abilities are used out loud, and anyone can claim to use them: the Slayer's shot, and the Moonchild's choice "
@@ -159,6 +171,8 @@ SCRIPT_TEXT = {
                  'Vigormortis), cannot nominate'),
         'IMPAIRED': ("Information from a working ability is true, except that the Recluse can register as evil, and the Fortune Teller's "
                      'red herring registers as a Demon to the Fortune Teller.\n'
+                     'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, '
+                     'or is drunk or poisoned themselves (but whoever the Sweetheart makes drunk stays drunk).\n'
                      'Characters and teams can change during the game. Whoever changes is told their new character and team at once; '
                      'nobody else is. You win or lose with the team you are on at the end.\n'
                      'Some abilities are never named to the player who has them. The Cannibal is not told whose ability they have, or '
@@ -190,6 +204,10 @@ SCRIPT_TEXT = {
         'DEAD': 'they have no ability (except the Barber, whose ability is about their own death), cannot nominate',
         'IMPAIRED': ('Information from a working ability is true, except that the Spy and Recluse can register as something they are '
                      'not.\n'
+                     'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, '
+                     'or is drunk or poisoned themselves (but whoever the Puzzlemaster makes drunk stays drunk).\n'
+                     'The Mathematician counts abilities that went wrong, so not a drunk or poisoned player who did '
+                     'nothing or happened to learn the truth.\n'
                      'Characters can change during the game. Whoever changes is told their new character at once; nobody else is.\n'
                      'Some abilities are never named to the player who has them. The Cannibal is not told whose ability they have, or '
                      'that they are poisoned, and a Pixie is not told when they gain one: they are simply woken and asked or told '

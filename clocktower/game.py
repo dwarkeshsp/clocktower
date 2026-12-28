@@ -16,6 +16,7 @@ import math
 import random
 import re
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from .agents import Request, ScriptedStoryteller
@@ -245,6 +246,17 @@ class Game:
     def others(self, p):
         return [x for x in self.names if x != p.name]
 
+    def incomplete(self, action, request):
+        """The question to put again to someone who chose too few players, or one they cannot choose (such as one who
+        died earlier tonight), as a Storyteller shakes their head and waits. None if the choice will do."""
+        given = list(dict.fromkeys(action.get('targets') or []))
+        valid = [x for x in given if x in request.options]
+        if self.script.key == 'tb' or not request.n_targets or len(valid) >= request.n_targets or (request.optional and not given):
+            return None
+        bad = [x for x in given if x not in valid]
+        why = f'You cannot choose {" or ".join(bad)}. ' if bad else ''
+        return replace(request, prompt=f'{why}Please choose again: {request.n_targets} player{"" if request.n_targets == 1 else "s"}, in `targets`.')
+
     def targets(self, name, action, request):
         chosen = [x for x in dict.fromkeys(action.get('targets') or []) if x in request.options][:request.n_targets]
         if request.optional and not chosen:
@@ -257,7 +269,9 @@ class Game:
 
     async def ask_targets(self, p, kind, prompt, n=1, options=None, optional=False):
         request = Request(kind, prompt, self.day, n_targets=n, options=options or self.names, optional=optional)
-        return self.targets(p.name, await self.ask(p.name, request), request)
+        action = await self.ask(p.name, request)
+        again = self.incomplete(action, request)
+        return self.targets(p.name, await self.ask(p.name, again) if again else action, request)
 
     clip = staticmethod(clip)
 
@@ -406,6 +420,8 @@ class Game:
                 requests[p.name] = req
                 self.woke.add(p.name)
         acts = await self.ask_many(requests)
+        again = {name: retry for name, req in requests.items() if (retry := self.incomplete(acts[name], req))}
+        acts |= await self.ask_many(again)
         named, picked = {}, {}
         for name, req in requests.items():
             self.chosen[name] = picked[name] = self.targets(name, acts[name], req)
@@ -594,11 +610,13 @@ class Game:
         for p in g.living():
             told = next((e.detail for e in g.effects if e.kind == 'mad' and e.target == p.name and g._sourced(e)
                          and e.source not in g.impaired_names()), None)
-            must = (told, True) if told else ROLES[p.ability].mad(self, p)
+            must = [m for m in ((told, True) if told else None, ROLES[p.ability].mad(self, p)) if m]
             if not must or p.name in self.today.setdefault('judged', []):
                 continue
-            speech = self.speech(p)
-            if await self.referee.broke_madness(p, *must, speech, self, earlier=self.speech_before(p) if must[1] else ()):
+            speech, broke = self.speech(p), False
+            for what, claim in must:  # (a Mutant can be mad in both ways at once)
+                broke = broke or await self.referee.broke_madness(p, what, claim, speech, self, earlier=self.speech_before(p) if claim else ())
+            if broke:
                 self.today['judged'].append(p.name)  # one decision a day: caught and spared is spared
                 if self.decide(yes_choice(f'madness:{p.name}', POLICY['mad_executed_evil' if p.evil else 'mad_executed']))['yes']:
                     self.execute(p.name, by='storyteller')

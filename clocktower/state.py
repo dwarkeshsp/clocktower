@@ -394,5 +394,9 @@ class Grimoire:
             if not self.held(winner):
                 self.winner, self.reason = winner, reason
         if not self.winner and self.alive_count() <= 2 and not self.held('evil'):
-            self.winner, self.reason = 'evil', 'Only two players remain alive.'
+            left = self.alive_count()
+            self.winner, self.reason = 'evil', ('Only two players remain alive.' if left == 2 or self.script.key == 'tb' else
+                                                'Only one player remains alive.' if left == 1 else 'Nobody remains alive.')
+        if not self.winner and self.script.key != 'tb' and self.demon() and all(p.evil for p in self.living()) and not self.held('evil'):
+            self.winner, self.reason = 'evil', 'No good player remains alive, so the Storyteller calls the game.'
         return self.winner

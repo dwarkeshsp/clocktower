@@ -350,3 +350,16 @@ character, and v17 games replay identically (`tests/test_replay.py`).
 - **sv-3, cat-3, ext-2**: the Dreamer's wrong evil character is now usually one in play (85%, else any). It was drawn evenly from
   the script, so the Demon's own character was shown for one good player in eight but for the Demon every time, while the
   wrong good character for an evil player was already a likely one. The official advice is to show in-play characters.
+- **bmr-2, sv-4, ecp-2, cat-4, ext-3**: fixes from 30 readers going through all 133 test games on these scripts and 12 of Trouble
+  Brewing in full, whispers included, without knowing the models.
+  - Bugs: an Amnesiac who guessed on day 1 never had another guess answered (7 of the 7 who guessed); the Pukka's last victim died before
+    the new one was poisoned, which mattered with a Goon or a Tea Lady; the Spy's and Widow's Grimoire called every protection
+    the Monk's and left out the grandchild and most spent abilities.
+  - The Storyteller does what one at a table would: asks again when a choice cannot be made (it used to pick for the player);
+    calls the game when no good player is alive; never tells a poisoned Flowergirl or Town Crier of votes or nominations nobody
+    made; gives the Marionette a Townsfolk token; shows the Dreamer the character an evil player claims in town half the time
+    (official advice); pairs a new Evil Twin with someone alive; and no longer gives the Savant statements true of any table.
+  - Rules questions players asked and got no answer to are in the prompt. The referee is told that talk about someone else's
+    character is not a hint at one's own (one Mutant was wrongly executed for it), and a Mutant made mad is judged on both counts.
+  - Not changed: whispers per day. Most readers wanted fewer, but within a model the number of whispers did not go with how
+    human a game read (correlations -0.17 to 0.33), and v14 to v16 tested it on Trouble Brewing.

@@ -174,6 +174,26 @@ class InformationTests(unittest.TestCase):
         self.assertIn("1 player's ability has", heard(g, A))
         self.assertEqual(g.g[G].character, 'Vigormortis')
 
+    def test_a_poisoned_flowergirl_is_not_told_of_votes_nobody_cast(self):
+        for seed in range(30):
+            g = table(['Flowergirl', 'Oracle', 'Town Crier', 'Sage', 'Artist', 'Witch', 'Vigormortis'], {2: {G: at(D)}})
+            g.st = ScriptedStoryteller(random.Random(seed))
+            play(g, 1)
+            g.g.add_effect('poisoned', A)
+            run(g.night(2))
+            self.assertIn('a Demon did not vote today', heard(g, A))
+            self.assertIn('a Minion did not nominate today', heard(g, C))
+
+    def test_the_dreamer_is_shown_what_an_evil_player_claims(self):
+        shown = 0
+        for seed in range(40):
+            g = table(['Dreamer', 'Oracle', 'Town Crier', 'Sage', 'Artist', 'Witch', 'Vigormortis'], {2: {A: at(G), G: at(D)}},
+                      day={G: {'say': "I'm the Juggler"}})
+            g.st = ScriptedStoryteller(random.Random(seed))
+            play(g, 1, 'day', 2)
+            shown += 'Gray is either the Juggler or the Vigormortis' in heard(g, A)
+        self.assertTrue(12 <= shown <= 34, shown)
+
 
 class ChangeTests(unittest.TestCase):
     def test_snake_charmer_swaps_with_the_demon(self):

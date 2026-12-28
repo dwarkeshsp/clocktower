@@ -313,10 +313,10 @@ class Amnesiac(Role):
 
     async def confide(self, game, speaker, act):
         text = game.clip(act.get('ask_storyteller'), 60)
-        if not text or not speaker.alive or ROLES[speaker.acting].slot != 'Amnesiac' or speaker.memory.get('guessed') in (game.day, True):
+        if not text or not speaker.alive or ROLES[speaker.acting].slot != 'Amnesiac' or speaker.memory.get('guessed') in (game.day, 'bingo'):
             return
         verdict = await game.referee.accuracy(text, ROLES[speaker.acting].text, game) or 'cold'
-        speaker.memory['guessed'] = True if verdict == 'bingo' else game.day
+        speaker.memory['guessed'] = 'bingo' if verdict == 'bingo' else game.day
         game.emit('info', {'text': f'Day {game.day} — {speaker.shown}: you guessed that your ability is "{text}" The Storyteller says: '
                                    + {'cold': 'cold.', 'warm': 'warm.', 'hot': 'hot.', 'bingo': 'BINGO! That is your ability.'}[verdict]},
                   [speaker.name])
@@ -433,16 +433,12 @@ class Marionette(Role):
         self.disguise(game, p)
 
     def disguise(self, game, p):
-        """The good character they think they are: one not in play. Not the Damsel, whom the Minions would have been
-        told of, nor the Huntsman without one."""
-        script, in_play = game.g.script, game.g.in_play()
-        options = [c for c in script.good if c not in in_play and c not in ('Damsel', 'Huntsman')]
-        townsfolk, outsiders = ([c for c in options if c in group] for group in (script.townsfolk, script.outsiders))
+        """The good character they think they are: a Townsfolk not in play, as the official rules set it up (the number
+        of Outsiders is known, so one too many would give it away). Not the Huntsman, who would add a Damsel."""
+        options = [c for c in game.g.script.townsfolk if c not in game.g.in_play() and c != 'Huntsman']
 
         def style(r):
-            if outsiders and r.random() < POLICY['marionette_outsider']:
-                return {'character': r.choice(outsiders)}
-            return {'character': r.choices(townsfolk, [POLICY['drunk_info_weight'] if c in INFO_ROLES else 1 for c in townsfolk])[0]}
+            return {'character': r.choices(options, [POLICY['drunk_info_weight'] if c in INFO_ROLES else 1 for c in options])[0]}
         p.shown = game.decide(Choice('marionette_as', [{'character': c} for c in options], style))['character']
 
     def begin(self, game, p):
