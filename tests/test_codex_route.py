@@ -29,6 +29,8 @@ if args[:2] == ['debug', 'models']:
     print(json.dumps({'models': [{'slug': 'gpt-6.1-sol', 'tool_mode': 'code_mode_only', 'context_window': 500000,
           'experimental_supported_tools': ['clock'],
           'supported_reasoning_levels': [{'effort': 'low'}, {'effort': 'high'}]}]})); sys.exit(0)
+if args == ['exec', '--help']:
+    print((state / 'help').read_text()); sys.exit(0)
 if args == ['--version']:
     print('codex-cli 0.0.0-fake'); sys.exit(0)
 prompt = sys.stdin.read()
@@ -79,6 +81,7 @@ class CodexRouteTest(unittest.TestCase):
         self.state = self.root / 'state'
         self.state.mkdir()
         (self.state / 'login').write_text('Logged in using ChatGPT')
+        (self.state / 'help').write_text(' '.join(llm_codex.NEEDED))
         fake = self.root / 'codex'
         fake.write_text(FAKE.replace('#!PYTHON', '#!' + sys.executable, 1))
         fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
@@ -177,6 +180,11 @@ class CodexRouteTest(unittest.TestCase):
             with self.assertRaises(LoginError) as e:
                 llm_codex.login()
             self.assertNotIn('sk-', str(e.exception))
+
+    def test_an_older_codex_is_refused_before_anything_starts(self):
+        (self.state / 'help').write_text('--output-schema')
+        with self.assertRaisesRegex(LoginError, 'too old.*--effort'):
+            llm_codex.login()
 
     def test_models_and_efforts_codex_lacks_are_refused(self):
         for kw in ({'model': 'codex:gpt-6-sol'}, {'model': 'codex:gpt-9'}, {'effort': 'max'}):

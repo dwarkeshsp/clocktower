@@ -56,6 +56,7 @@ from .llm_claude_code import private
 CALL_TIMEOUT = 900           # seconds for one CLI call, as the API client's timeout
 RETRY_SECONDS = (5, 20, 60)  # pause before retrying a failed call (attempts 2, 3, 4)
 STATUS_TIMEOUT = 30
+NEEDED = ('--ignore-user-config', '--web-search', '--effort', '--reasoning-summary', '--verbosity', '--output-schema')
 LINE_LIMIT = 64 * 2 ** 20
 LONG_CONTEXT = 272_000       # input tokens past which OpenAI's list price is x2 in, x1.5 out (as OpenAIConversation)
 USAGE_LIMIT = 'usage limit'  # in Codex's message when the plan's allowance is spent
@@ -107,6 +108,10 @@ def login(command=None):
     key = tuple(cmd)
     if key in LOGINS:
         return LOGINS[key]
+    flags = _run(cmd, 'exec', '--help').stdout
+    if missing := [f for f in NEEDED if f not in flags]:
+        raise LoginError(f'This Codex is too old for codex: models (`codex exec` has no {", ".join(missing)}); no game '
+                         'started. Update it, or point CLOCKTOWER_CODEX_BIN at a newer one (0.180.0 is known to work).')
     done = _run(cmd, 'login', 'status')
     said = (done.stdout + done.stderr).lower()
     if 'logged in using chatgpt' not in said:
