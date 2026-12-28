@@ -88,6 +88,13 @@ def a_false_good(g, p, q, r):
     return r.choice([c for c in free if c not in g.in_play()] or free)
 
 
+def a_false_evil(g, q, r):
+    """An evil character to show wrongly for q: usually one that is in play, so that it could be true."""
+    free = [c for c in g.script.evil if c != q.character]
+    mine = [p.character for p in g.players if p.evil and p.character in free]
+    return r.choice(mine if mine and r.random() < POLICY['false_evil_in_play'] else free)
+
+
 # ---- changes ---------------------------------------------------------------------------------------
 
 def transform(game, p, character, cause, team=None):
@@ -148,13 +155,13 @@ class Dreamer(Role):
         def true(r):
             as_ = g.sample_character(t, r)
             if as_ != t.character:  # the Spy as a good character, or the Recluse as an evil one
-                return {'characters': [as_, r.choice(evil)] if as_ in good else [a_false_good(g, p, t, r), as_]}
+                return {'characters': [as_, a_false_evil(g, t, r)] if as_ in good else [a_false_good(g, p, t, r), as_]}
             if mine:
-                return {'characters': [t.character, r.choice(evil)]}
+                return {'characters': [t.character, a_false_evil(g, t, r)]}
             return {'characters': [a_false_good(g, p, t, r), t.character]}
 
         def false(r):
-            return {'characters': [a_false_good(g, p, t, r), r.choice([e for e in evil if e != t.character])]}
+            return {'characters': [a_false_good(g, p, t, r), a_false_evil(g, t, r)]}
         inform(game, p, 'Dreamer', truths, [{'characters': [c, e]} for c in good for e in evil], true, false, t.name)
 
     def tell(self, value, target):

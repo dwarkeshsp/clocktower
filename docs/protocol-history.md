@@ -347,3 +347,6 @@ character, and v17 games replay identically (`tests/test_replay.py`).
 - **sv-2, cat-2**: a "mad" player's claim from an earlier day stands until they take it back. The referee saw only the day's
   words and called silence a break, which had a player executed after four days of keeping it. Asked again about 55 saved
   rulings, the new wording changed that one only.
+- **sv-3, cat-3, ext-2**: the Dreamer's wrong evil character is now usually one in play (85%, else any). It was drawn evenly from
+  the script, so the Demon's own character was shown for one good player in eight but for the Demon every time, while the
+  wrong good character for an evil player was already a likely one. The official advice is to show in-play characters.

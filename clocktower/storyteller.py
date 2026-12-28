@@ -52,6 +52,7 @@ POLICY = {
     # Sects & Violets
     'sweetheart_townsfolk': 0.85,  # a dead Sweetheart makes a living Townsfolk drunk (else anyone)
     'twin_townsfolk': 0.8,       # the Evil Twin's twin is a Townsfolk (else any good player)
+    'false_evil_in_play': 0.85,  # the Dreamer's wrong evil character is one in play (else any), as the official advice has it
     'overhear': 0.25,            # the Storyteller overhears a given whisper from a "mad" player
     'mad_executed': 0.6,         # a good player caught breaking madness is executed
     'mad_executed_evil': 0.2,    # an evil one (rarely, so that evil can't use it as a shield)

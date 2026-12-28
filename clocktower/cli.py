@@ -45,7 +45,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GAMES = ROOT / 'games'
 PROTOCOL = 'v17'  # frozen (docs/PROTOCOL.md); a change that affects play bumps it and adds to docs/protocol-history.md
 RUNS = GAMES / PROTOCOL  # new games go here by default
-PROTOCOLS = {'tb': PROTOCOL, 'bmr': 'bmr-1', 'sv': 'sv-2', 'ecp': 'ecp-1', 'cat': 'cat-2', 'ext': 'ext-1'}  # each script's own protocol; only Trouble Brewing's is frozen and rated
+PROTOCOLS = {'tb': PROTOCOL, 'bmr': 'bmr-1', 'sv': 'sv-3', 'ecp': 'ecp-1', 'cat': 'cat-3', 'ext': 'ext-2'}  # each script's own protocol; only Trouble Brewing's is frozen and rated
 
 
 @dataclass

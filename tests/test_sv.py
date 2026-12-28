@@ -1,6 +1,7 @@
 """Sects & Violets: rule tests on forced setups, and random games as an engine check."""
 import random
 import unittest
+from collections import Counter
 
 from clocktower.agents import RandomSeat, ScriptedStoryteller
 from clocktower.characters import SV, TB, BMR
@@ -8,7 +9,7 @@ from clocktower.game import ALL_NAMES, Game
 from clocktower.llm import Reply
 from clocktower.prompts import player_system
 from clocktower.referee import ModelReferee, PatternReferee
-from clocktower.roles.sv import vortox
+from clocktower.roles.sv import a_false_evil, vortox
 from clocktower.schema import player_schema
 from clocktower.state import random_setup, setup_error
 from clocktower.storyteller import POLICY
@@ -274,6 +275,17 @@ class DayTests(unittest.TestCase):
         for say, lives in (("I'm the Klutz.", False), ("I'm the Sage.", True)):
             g = play(table(mutant, decisions=yes, day={A: {'say': say}}), 1, 'day')
             self.assertEqual(A in alive(g), lives, say)
+
+    def test_the_dreamers_wrong_evil_character_is_usually_in_play(self):
+        started, shown = play(table(seven('Dreamer', 'Witch', 'Vigormortis')), 1), Counter()
+        for seed in range(300):
+            g = started.g
+            r = random.Random(seed)
+            shown[a_false_evil(g, g[B], r)] += 1
+            self.assertNotEqual(a_false_evil(g, g[F], r), 'Witch')  # never what they really are
+        self.assertEqual(set(shown), set(g.script.evil))  # any is possible
+        self.assertGreater(shown['Witch'] + shown['Vigormortis'], 230)
+        self.assertGreater(shown['Vigormortis'], 90)  # so the Demon's own character proves nothing
 
     def test_sweetheart_leaves_someone_drunk_for_good(self):
         g = play(table(['Sweetheart', *FILL, 'Witch', 'Fang Gu'], decisions={'Sweetheart:Alex': {'players': [B]}}), 1, A, 2, 3)
