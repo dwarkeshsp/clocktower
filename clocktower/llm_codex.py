@@ -14,7 +14,11 @@ may have them used by Codex beyond the allowance: this route cannot see or preve
 
 The request is stripped of Codex's own context: the player system prompt replaces Codex's (`model_instructions_file`),
 the user's config, rules, skills, apps, web search, project files and environment notes are left out, and a copy of
-Codex's model catalog without the tool settings (`model_catalog_json`) removes its shell and code tools. What Codex
+Codex's model catalog without the tool settings (`model_catalog_json`) removes its shell and code tools. Games run in
+a Codex home of their own (`game_home`), which holds only links to the login: Codex always reads the AGENTS.md of its
+home, and no setting stops it, so in the user's own home their personal instructions would reach every player. As a
+check, `outside_text` reads what Codex recorded for each turn, and a message that is neither the player prompt nor the
+turn's text stops the game. What Codex
 0.180.0 still adds, seen by pointing it at a local server: one inert tool (`request_user_input`, about 400 tokens, on
 the thread's first turn). Reasoning effort, all-turn reasoning context and the strict reply schema are sent as the API
 class sends them; reasoning summaries are 'concise' or 'auto' as there, and verbosity is the API's default (medium).
@@ -28,17 +32,19 @@ Differences from the API class that no setting removes:
 A thread is only ever continued at a seat's last committed reply. Codex can resume or fork a thread only at its end, so
 the reply records the session file's size there; when the file has grown since (a failed attempt, or a game restored
 from an earlier checkpoint), the turn runs on a branch: a new thread whose file is a copy of the first part. Codex's
-own files are never changed. A probe (`commit=False`) always runs on such a branch, which is deleted afterwards.
+earlier files are never changed. A probe (`commit=False`) always runs on such a branch, which is deleted afterwards.
 
-The game folder gets the same files as an API game. Codex's session files stay in its folder ($CODEX_HOME/sessions); a
-stopped game resumes from them on the same machine. Codex's own messages are logged without email addresses or the
+The game folder gets the same files as an API game. Codex's session files stay in the games' Codex home (its sessions/
+folder); a stopped game resumes from them on the same machine. Codex's own messages are logged without email addresses or the
 home directory.
 
 Environment: CLOCKTOWER_CODEX_BIN (the CLI to run, default `codex`), CLOCKTOWER_CODEX_DIR (where the prompt, schema and
-catalog files and the empty working directory go; default a folder in the system temp directory), CODEX_HOME.
+catalog files and the empty working directory go; default a folder in the system temp directory), CODEX_HOME (where
+the login is; default ~/.codex), CLOCKTOWER_CODEX_HOME (the games' Codex home; default ~/.clocktower/codex).
 """
 from __future__ import annotations
 import asyncio
+import contextlib
 import hashlib
 import json
 import os
@@ -74,8 +80,9 @@ USAGE_KEYS = ('input_tokens', 'cached_input_tokens', 'cache_write_input_tokens',
 
 
 def child_env():
-    """The user's environment without anything that would bill the API or change the login."""
-    return {k: v for k, v in os.environ.items() if k == 'CODEX_HOME' or not k.startswith(('OPENAI_', 'CODEX_'))}
+    """The user's environment without anything that would bill the API or change the login, in the games' home."""
+    return {**{k: v for k, v in os.environ.items() if not k.startswith(('OPENAI_', 'CODEX_'))},
+            'CODEX_HOME': str(game_home())}
 
 
 def codex_command(command=None):
@@ -86,8 +93,24 @@ def codex_command(command=None):
     return cmd
 
 
-def codex_home():
-    return Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex')
+def game_home():
+    """The Codex home games run in, made if missing: links to the user's login (Codex refreshes it through the link, so
+    both homes keep one login) and nothing else of theirs. A home holding instructions of its own is refused."""
+    home = Path(os.environ.get('CLOCKTOWER_CODEX_HOME') or Path.home() / '.clocktower' / 'codex').absolute()
+    user = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex').absolute()
+    if home == user:
+        raise LoginError('CLOCKTOWER_CODEX_HOME must not be your own Codex home: its AGENTS.md would reach the players.')
+    home.mkdir(parents=True, exist_ok=True)
+    for name in ('auth.json', 'auth.lock'):
+        link = home / name
+        if link.is_symlink() and Path(os.readlink(link)) != user / name:
+            link.unlink()
+        if not link.is_symlink() and not link.exists():
+            with contextlib.suppress(FileExistsError):  # another game made it meanwhile
+                link.symlink_to(user / name)
+    if found := [n for n in ('AGENTS.md', 'AGENTS.override.md') if (home / n).exists()]:
+        raise LoginError(f'{home} holds {found[0]}, which Codex would show to every player; remove it.')
+    return home
 
 
 def _run(cmd, *args):
@@ -237,7 +260,24 @@ class CodexConversation(_Base):
 
     @staticmethod
     def session_file(thread):
-        return next((codex_home() / 'sessions').rglob(f'rollout-*{thread}.jsonl'), None)
+        return next((game_home() / 'sessions').rglob(f'rollout-*{thread}.jsonl'), None)
+
+    def outside_text(self, path, start, prompt):
+        """What Codex recorded from byte `start` of a session file as input to the model, besides the player prompt and
+        this turn's text: '' when clean."""
+        with path.open('rb') as f:
+            f.seek(start)
+            lines = f.read().splitlines()
+        for line in lines:
+            e = json.loads(line)
+            item = e.get('payload') or {}
+            if e.get('type') != 'response_item' or item.get('type') != 'message' or item.get('role') == 'assistant':
+                continue
+            for part in item.get('content') or []:
+                text = (part.get('text') or '').strip()
+                if text not in (self.system.strip(), prompt.strip()):
+                    return f'{item.get("role")} message of {len(text)} characters'
+        return ''
 
     def branch(self, point):
         """A new thread holding `point`'s thread up to that reply; returns its id."""
@@ -321,7 +361,7 @@ class CodexConversation(_Base):
                 source = self.session_file(point['thread'])
                 if source is None:
                     raise SeatFailed(f'{self.label} ({self.model}): Codex no longer has this seat\'s thread '
-                                     f'{point["thread"]} under {private(str(codex_home()))}/sessions')
+                                     f'{point["thread"]} under {private(str(game_home()))}/sessions')
                 at_tip = source.stat().st_size == point['size']
                 thread = point['thread'] if commit and at_tip else self.branch(point)
             start = time.monotonic()
@@ -334,15 +374,19 @@ class CodexConversation(_Base):
             saved = self.session_file(run.thread) if run.thread else None
             if ok and commit and saved is None:
                 ok, run.error = False, 'Codex kept no session file for the turn'
+            outside = self.outside_text(saved, point['size'] if point else 0, prompt) if ok and saved else ''
             extra = {'route': 'codex', 'billing': self.billing, 'codex': self.version, 'session': run.thread,
                      'forked': bool(thread and thread != point['thread']), 'text': '\n'.join(run.messages[:-1]),
                      'items': run.other, 'over_ceiling': usage.get('output_tokens', 0) > self.max_tokens,
-                     'error': '' if ok else run.message()}
+                     'outside_text': outside, 'error': '' if ok else run.message()}
             thinking = '\n\n'.join(filter(None, run.thoughts))
             self.record(meta, attempt, 'end_turn' if ok else 'error', start, spent, usage, thinking,
                         run.messages[-1] if run.messages else '', {k: v for k, v in extra.items() if v})
             if saved is not None and not commit:
                 saved.unlink()
+            if outside:
+                raise SeatFailed(f'{self.label} ({self.model}): Codex {self.version} put text of its own before the '
+                                 f'player ({outside}); the game stops rather than play with it')
             if ok:
                 if commit:
                     self.messages.append({'role': 'assistant', 'content': run.messages[-1], 'thinking': thinking,

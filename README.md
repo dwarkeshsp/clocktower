@@ -133,7 +133,8 @@ and `CLOCKTOWER_CLAUDE_CWD`). Details and limits: [`clocktower/llm_claude_code.p
 On a ChatGPT subscription instead of an OpenAI key: put `codex:` before an OpenAI model (`--model codex:gpt-6.1-sol`)
 and its seats are played through the Codex command-line program, `codex exec`, under its saved login (`codex login`,
 signed in with ChatGPT; a game starts on no other login, and `OPENAI_*` variables are not passed on). The prompts, the
-reply schema and effort are the benchmark's; Codex adds one unused tool (about 400 tokens on a seat's first turn) and
+reply schema and effort are the benchmark's; games run in a Codex home of their own (`~/.clocktower/codex`, linked to
+your login), so your `AGENTS.md`, settings and memories stay out, and a game stops if Codex adds text; Codex adds one unused tool (about 400 tokens on a seat's first turn) and
 cannot enforce the per-turn output limit, so a longer turn is only marked (`over_ceiling` in `calls.jsonl`). These games
 too are left out of the ratings and of `--budget`. When the plan's allowance runs out the game stops, and the same
 command resumes it from its last nightfall. Details and limits: [`clocktower/llm_codex.py`](clocktower/llm_codex.py).

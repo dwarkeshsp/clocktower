@@ -61,7 +61,13 @@ if kind in ('fail', 'limit'):
 say = 'Claim | none\nPlan | wait' if 'A survey from the game organisers' in prompt else f'{turns} turns, {failed} failed'
 reply = json.dumps({'say': say, 'whispers': [], 'nominate': None, 'vote': None, 'targets': [], 'slayer_shot': None})
 if kind == 'prose': reply = 'Here you go.'
-with path.open('a') as f: f.write(json.dumps({'type': 'turn', 'prompt': prompt}) + '\n')
+said = [('user', prompt)] + ([('user', 'EXTRA')] if (Path(os.environ['CODEX_HOME']) / 'AGENTS.md').exists()
+                             or kind == 'extra' else [])
+with path.open('a') as f:
+    for role, text in said:
+        f.write(json.dumps({'type': 'response_item', 'payload': {'type': 'message', 'role': role,
+                            'content': [{'type': 'input_text', 'text': text}]}}) + '\n')
+    f.write(json.dumps({'type': 'turn', 'prompt': prompt}) + '\n')
 n = turns + 1
 out({'type': 'item.completed', 'item': {'type': 'reasoning', 'text': f'Thinking {n}.'}})
 out({'type': 'item.completed', 'item': {'type': 'agent_message', 'text': reply}})
@@ -86,7 +92,7 @@ class CodexRouteTest(unittest.TestCase):
         fake.write_text(FAKE.replace('#!PYTHON', '#!' + sys.executable, 1))
         fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
         env = {'CLOCKTOWER_CODEX_BIN': str(fake), 'CLOCKTOWER_CODEX_DIR': str(self.root / 'work'),
-               'CODEX_HOME': str(self.root / 'home'), 'FAKE_CODEX_STATE': str(self.state),
+               'CODEX_HOME': str(self.root / 'home'), 'CLOCKTOWER_CODEX_HOME': str(self.root / 'games-home'), 'FAKE_CODEX_STATE': str(self.state),
                'OPENAI_API_KEY': 'sk-should-not-pass', 'CODEX_API_KEY': 'sk-should-not-pass'}
         for p in (mock.patch.dict(os.environ, env), mock.patch.dict(llm_codex.LOGINS, clear=True),
                   mock.patch.object(llm_codex, 'RETRY_SECONDS', (0, 0, 0))):
@@ -109,7 +115,7 @@ class CodexRouteTest(unittest.TestCase):
         return [json.loads(x) for x in (self.state / 'calls.jsonl').read_text().splitlines()]
 
     def sessions(self):
-        return list((self.root / 'home').rglob('*.jsonl'))
+        return list((self.root / 'games-home').rglob('*.jsonl'))
 
     def test_turns_resume_one_thread_and_record_their_own_tokens(self):
         c = self.conv()
@@ -162,6 +168,26 @@ class CodexRouteTest(unittest.TestCase):
         d.messages = saved
         self.assertEqual(self.send(d, 'two again').action['say'], '1 turns, 0 failed')
         self.assertEqual(self.send(c, 'three').action['say'], '2 turns, 0 failed')  # the first thread is untouched
+
+    def test_the_users_own_instructions_stay_out_and_the_login_is_shared(self):
+        home = self.root / 'home'
+        home.mkdir()
+        (home / 'AGENTS.md').write_text('personal notes')
+        (home / 'auth.json').write_text('{}')
+        self.send(self.conv(), 'one')
+        games = self.root / 'games-home'
+        self.assertEqual((games / 'auth.json').resolve(), (home / 'auth.json').resolve())
+        self.assertFalse((games / 'AGENTS.md').exists())
+        self.assertFalse((home / 'sessions').exists())
+        (games / 'AGENTS.md').write_text('x')
+        with self.assertRaisesRegex(LoginError, 'AGENTS.md'):
+            llm_codex.game_home()
+
+    def test_text_codex_adds_stops_the_game(self):
+        self.plan('extra')
+        with self.assertRaisesRegex(SeatFailed, 'text of its own'):
+            self.send(self.conv(), 'one')
+        self.assertIn('5 characters', self.records[0]['outside_text'])
 
     def test_the_usage_limit_stops_the_game_at_once(self):
         self.plan('limit')
