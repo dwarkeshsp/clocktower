@@ -361,5 +361,5 @@ character, and v17 games replay identically (`tests/test_replay.py`).
     (official advice); pairs a new Evil Twin with someone alive; and no longer gives the Savant statements true of any table.
   - Rules questions players asked and got no answer to are in the prompt. The referee is told that talk about someone else's
     character is not a hint at one's own (one Mutant was wrongly executed for it), and a Mutant made mad is judged on both counts.
-  - Not changed: whispers per day. Most readers wanted fewer, but within a model the number of whispers did not go with how
-    human a game read (correlations -0.17 to 0.33), and v14 to v16 tested it on Trouble Brewing.
+  - Not changed: whispers per day. Most readers wanted fewer, to cut repetition, but every game had 6 rounds, so these games
+    cannot say; v14 to v16 settled on 6 for Trouble Brewing.
