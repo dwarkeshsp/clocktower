@@ -214,6 +214,9 @@ class Game:
             for p in g.players:
                 if step in (p.character, p.shown):
                     ROLES[step].setup(self, p)
+        if script.key != 'tb':  # until they claim something, evil players are taken to be the bluffs
+            evil = [p.name for p in g.players if p.evil and not p.deluded]
+            g.covers = dict(zip(evil, random.Random(f'{self.seed}-covers').sample(g.bluffs, len(g.bluffs))))
         self.starting = {p.name: p.character for p in g.players}
         if self.seat_factory:
             self.seats = {p.name: self.seat_factory(p.name, 'evil' if p.evil else 'good') for p in g.players}
@@ -468,6 +471,8 @@ class Game:
         self.chosen, self.killed, self.woke = {}, [], set()
         self.emit('header', {'text': f'Night {n}'})
         seemed = {p.name: p.seems_alive for p in g.players}
+        if not first and script.key != 'tb':
+            await self.hear_claims()
         for p in g.players:
             ROLES[p.acting].nightfall(self, p)
         for roles in script.first if first else script.other:
@@ -694,6 +699,19 @@ class Game:
 
     SAID = {'say': 'speaker', 'nomination': 'nominator', 'defense': 'nominee', 'vote': 'voter'}  # who is talking, by kind of event
 
+    async def hear_claims(self):
+        """Note who each evil player claims to be, from all they have said to good players: the Storyteller runs the evil
+        team's game too, and when they have to lie, the lie usually fits (POLICY['lie_backs_evil'])."""
+        g = self.g
+        evil = [p for p in g.players if p.evil and not p.deluded]
+        said = {p.name: [e['data']['text'] for e in self.events if e['data'].get('text') and (
+            (e['kind'] in self.SAID and e['data'].get(self.SAID[e['kind']]) == p.name) or
+            (e['kind'] == 'whisper' and e['data']['from'] == p.name and any(not g[x].evil for x in e['data']['to'])))] for p in evil}
+        talked = [p for p in evil if said[p.name]]
+        claims = await asyncio.gather(*(self.referee.claimed(p, said[p.name], self) for p in talked))
+        g.covers = {**{p.name: g.covers[p.name] for p in evil if p.name in g.covers},
+                    **{p.name: c for p, c in zip(talked, claims) if c in g.script.good}}
+
     def speech_before(self, p):
         """What p has said to the whole town on earlier days."""
         return [e['data']['text'] for e in self.events if e['day'] < self.day and e['phase'] != 'night' and e['kind'] in self.SAID
@@ -829,7 +847,8 @@ class Game:
                       f'Nobody is on the block (an earlier vote tied at {top}).' if top else 'Nobody is on the block yet.')
             prompt = (f'Day {n}, nominations. {status} Already nominated today: {", ".join(sorted(nominees)) or "nobody"}. '
                       'You may nominate someone (set `nominate`; your `say` is the accusation), or pass. Only '
-                      'nominations are heard now: everyone can comment after the defense. No whispering now.')
+                      f'nominations are heard now: {"everyone" if self.script.key == "tb" else "a few players"} can comment after the defense. '
+                      'No whispering now.')
             acts = await self.ask_many({name: Request('nominate', prompt, n, options=options) for name in eligible})
             await self.claims(eligible, acts)
             if g.winner:
@@ -855,8 +874,12 @@ class Game:
             self.emit('defense', {'nominee': nominee, 'text': clip(d.get('say'), WORDS['defense'])})
             order = list(self.names)
             self.rng.shuffle(order)
+            few = ''
+            if self.script.key != 'tb':  # not everyone gets a word in before a vote
+                order = [x for x in order if x not in (nominator, nominee)][:math.ceil(len(order) / 3)]
+                few = 'You are one of the few who get a word in. '
             await self.turns(n, order, 'comment', f'Day {n}, comments on the nomination of {nominee}',
-                             'Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.', WORDS['comment'])
+                             few + 'Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.', WORDS['comment'])
             if g.winner:
                 return
             block, top = await self.vote(nominee, block, top)

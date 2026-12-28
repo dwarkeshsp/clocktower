@@ -135,23 +135,23 @@ def advice(game, p, r):
     g = game.g
     others = [q for q in g.players if q is not p]
     alive = [q for q in others if q.seems_alive]
-    sound = lambda q: not q.evil and not g.impaired(q)
+    sound = lambda q: not q.evil and not g.impaired(q)  # (each `truth` is a function, as for the Savant)
 
     def rely():
         q = r.choice(others)
-        return f'Rely on what {q.name} tells you.', sound(q)
+        return f'Rely on what {q.name} tells you.', lambda: sound(q)
 
     def doubt():
         q = r.choice(others)
-        return f"Don't rely on what {q.name} tells you.", not sound(q)
+        return f"Don't rely on what {q.name} tells you.", lambda: not sound(q)
 
     def spare():
         q = r.choice(alive)
-        return f"Don't let the town execute {q.name}.", not q.evil
+        return f"Don't let the town execute {q.name}.", lambda: not q.evil
 
     def look():
         some = r.sample(alive, max(2, len(alive) // 2))
-        return f'Look for the Demon among {names(sorted(q.name for q in some))}.', any(g.is_demon(q) for q in some)
+        return f'Look for the Demon among {names(sorted(q.name for q in some))}.', lambda: any(g.is_demon(q) for q in some)
 
     return [rely, doubt, spare] + ([look] if len(alive) >= 4 else [])
 
@@ -166,13 +166,19 @@ class Fisherman(Role):
             return
         speaker.memory['used'] = True
         r = random.Random(f'{game.seed}-fisherman-{game.day}-{speaker.name}')
-        pools = {True: {}, False: {}}
+        pools, backing = {True: {}, False: {}}, []
         for template in advice(game, speaker, r):
             for _ in range(20):
                 words, truth = template()
-                pools[bool(truth)].setdefault(template.__name__, words)
+                real = bool(truth())
+                pools[real].setdefault(template.__name__, words)
+                with game.g.imagined(speaker, r):
+                    if not real and truth():
+                        backing.append({'statements': [words]})
         good, bad = ([{'statements': [s]} for s in pools[k].values()] for k in (True, False))
-        inform(game, speaker, 'Fisherman', good, good + bad, false=lambda r: r.choice(bad or good))
+        bad += [v for v in backing if v not in bad]
+        inform(game, speaker, 'Fisherman', good, good + bad, false=lambda r: r.choice(
+            backing if backing and r.random() < POLICY['lie_backs_evil'] else bad or good))
 
     def tell(self, value, target):
         return f'the Storyteller advises you: "{value["statements"][0]}"'
@@ -248,15 +254,16 @@ class SameType(Hidden):
             kinds = {kind(c) for c in game.g.registers_as(t)}
             fits = lambda ks: [{'character': c} for c in script.all if kind(c) in ks and c not in (t.character, p.shown)]
             inform(game, p, 'Amnesiac', fits(kinds), [{'character': c} for c in script.all if c != p.shown],
-                   lambda r: r.choice(fits({kind(game.g.sample_character(t, r))})), target=targets)
+                   lambda r: r.choice(fits({kind(game.g.sample_character(t, r))})), target=targets,
+                   seen=lambda r: r.choice(fits({kind(t.character)})))
 
 
 class TownsfolkBeside(Hidden):
     name, text = 'Amnesiac/neighbours', 'Each night, you learn how many of your 2 living neighbours are Townsfolk.'
 
     def inform(self, game, p, n):
-        k = sum(q.character in game.g.script.townsfolk for q in game.g.neighbours(p))
-        inform(game, p, 'Amnesiac', [{'number': k}], [{'number': x} for x in range(3)])
+        beside = lambda r=None: {'number': sum(q.character in game.g.script.townsfolk for q in game.g.neighbours(p))}
+        inform(game, p, 'Amnesiac', [beside()], [{'number': x} for x in range(3)], seen=beside)
 
 
 class EvilVotes(Hidden):
@@ -267,7 +274,8 @@ class EvilVotes(Hidden):
             voters = {e['data']['voter'] for e in game.events if e['kind'] == 'vote' and e['day'] == n - 1 and e['data']['yes']}
             k = sum(game.g[x].evil for x in voters)
             most = max(1, min(len(voters), 4))
-            inform(game, p, 'Amnesiac', [{'number': k}], [{'number': x} for x in range(max(k, most) + 1)])
+            inform(game, p, 'Amnesiac', [{'number': k}], [{'number': x} for x in range(max(k, most) + 1)],
+                   seen=lambda r: {'number': sum(game.g[x].evil for x in voters)})
 
 
 class Guarded(Hidden):

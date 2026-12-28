@@ -1,5 +1,6 @@
 """Sects & Violets: rule tests on forced setups, and random games as an engine check."""
 import random
+import re
 import unittest
 from collections import Counter
 
@@ -192,7 +193,26 @@ class InformationTests(unittest.TestCase):
             g.st = ScriptedStoryteller(random.Random(seed))
             play(g, 1, 'day', 2)
             shown += 'Gray is either the Juggler or the Vigormortis' in heard(g, A)
-        self.assertTrue(12 <= shown <= 34, shown)
+        self.assertTrue(24 <= shown <= 39, shown)  # (0.8 of the time: POLICY['lie_backs_evil'])
+
+    def test_a_lie_backs_up_who_evil_players_claim_to_be(self):
+        """Three guesses are right; had the evil players been who they claim, five would have been."""
+        told = []
+        for seed in range(40):
+            g = table(['Juggler', 'Oracle', 'Town Crier', 'Sage', 'Artist', 'Witch', 'Vigormortis'], {2: {G: at(D)}},
+                      day={A: {'juggle': [{'player': B, 'character': 'Oracle'}, {'player': C, 'character': 'Town Crier'},
+                                          {'player': E, 'character': 'Artist'}, {'player': F, 'character': 'Dreamer'},
+                                          {'player': G, 'character': 'Flowergirl'}]},
+                           F: {'say': "I'm the Dreamer"}, G: {'say': "I'm the Flowergirl"}})
+            g.st = ScriptedStoryteller(random.Random(seed))
+            play(g, 1, 'day')
+            g.g.add_effect('poisoned', A)
+            real = [(p.character, p.team) for p in g.g.players]
+            run(g.night(2))
+            self.assertEqual([(p.character, p.team) for p in g.g.players], real)  # the false world was only imagined
+            self.assertEqual({F: g.g.covers[F], G: g.g.covers[G]}, {F: 'Dreamer', G: 'Flowergirl'})
+            told.append(int(re.search(r'Night 2 — Juggler: .*?(\d)', heard(g, A))[1]))
+        self.assertGreaterEqual(sum(k > 3 for k in told), 20, told)
 
 
 class ChangeTests(unittest.TestCase):

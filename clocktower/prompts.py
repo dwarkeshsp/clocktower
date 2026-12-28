@@ -275,6 +275,11 @@ def player_system(n=9, memory='reasoning', private_beats=None, script=TB, conver
         text = (text[:i] + CONVERSATIONS.replace('{DAYS}', shorter) + text[j:]).replace('at most one, during private time only; [] for none.',
                                                              'at most one, during private time only; [] for none. When you answer someone, it '
                                                              'goes to everyone in that conversation.')
+    if script.key != 'tb':
+        everyone, truth = 'everyone (dead players too) gets one turn to comment', 'false information (or true). '
+        assert everyone in text and truth in text
+        text = (text.replace(everyone, 'about a third of the others, drawn at random and dead or alive, get to comment')
+                .replace(truth, truth + 'A good Storyteller makes a lie believable: it often fits what evil players claim to be. '))
     for slot, words in SCRIPT_TEXT[script.key].items():
         text = text.replace('{%s}' % slot, words)
     return (text.replace('{SCRIPT}', script.name).replace('{CHARACTERS}', script_text(script))

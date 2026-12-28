@@ -76,11 +76,11 @@ def grandchild_choice(g, p):
         if g.misled(p, r):
             q = r.choice([q for q in others if q.evil] if r.random() < POLICY['false_grandchild_evil'] else good)
             if q.evil:
-                return {'players': [q.name], 'character': g.fake_good(r, avoid=(p.shown,))}
+                return {'players': [q.name], 'character': g.fake_good(r, avoid=(p.shown,), of=q)}
             free = [c for c in g.script.townsfolk if c != q.character and c != p.shown and c not in g.bluffs]
             return {'players': [q.name], 'character': r.choice([c for c in free if c not in g.in_play()] or free)}
         if spy and r.random() < POLICY['spy_grandchild']:
-            return {'players': [spy.name], 'character': g.fake_good(r, avoid=(p.shown,))}
+            return {'players': [spy.name], 'character': g.fake_good(r, avoid=(p.shown,), of=spy)}
         townsfolk = [q for q in good if q.character in g.script.townsfolk]
         q = r.choice(townsfolk if townsfolk and r.random() < POLICY['grandchild_townsfolk'] else good)
         return {'players': [q.name], 'character': q.character}

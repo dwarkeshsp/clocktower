@@ -16,6 +16,7 @@ POLICY = {
     # impaired players
     'drunk_truthful': 0.2,    # per game: the Drunk gets true information (else from their false world)
     'poisoned_false': 0.8,    # per night: a poisoned player's information comes from a false world (else true)
+    'lie_backs_evil': 0.8,    # (not in Trouble Brewing) a wrong answer is what would be true if evil were who they claim to be
     'false_vouch_evil': 0.7,  # a misinformed Washerwoman's pair includes an evil player (else any player)
     # registration (weighted toward evil, as a Storyteller balancing the game would)
     'spy_evil': 0.1,          # the Spy registers as evil
@@ -53,7 +54,6 @@ POLICY = {
     'sweetheart_townsfolk': 0.85,  # a dead Sweetheart makes a living Townsfolk drunk (else anyone)
     'twin_townsfolk': 0.8,       # the Evil Twin's twin is a Townsfolk (else any good player)
     'false_evil_in_play': 0.85,  # the Dreamer's wrong evil character is one in play (else any), as the official advice has it
-    'dreamer_shows_claim': 0.5,  # an evil player the Dreamer checks is shown as the character they claim in town (else mostly a bluff)
     'overhear': 0.25,            # the Storyteller overhears a given whisper from a "mad" player
     'mad_executed': 0.6,         # a good player caught breaking madness is executed
     'mad_executed_evil': 0.2,    # an evil one (rarely, so that evil can't use it as a shield)

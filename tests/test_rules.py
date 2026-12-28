@@ -3,6 +3,7 @@ import random
 import unittest
 
 from clocktower.agents import RandomSeat, ScriptedStoryteller
+from clocktower.characters import SCRIPTS
 from clocktower.game import NAMES, Game
 from clocktower.llm import Reply
 from clocktower.roles.tb import chef_choice, info_text, pair_choice
@@ -153,6 +154,22 @@ class DayTests(unittest.TestCase):
             if req.kind == 'vote':
                 return {'vote': name in yes}
         return policy
+
+    def test_only_a_few_comment_before_a_vote_on_the_newer_scripts(self):
+        for script, n in (('tb', 9), ('ecp', 3)):
+            asked = []
+            vote = self.nominate(C, D)
+
+            def policy(name, req):
+                if req.kind == 'comment':
+                    asked.append(name)
+                return vote(name, req)
+            g = self.prepared(BASE, policy)
+            g.script = SCRIPTS[script]
+            run(g.nominations())
+            self.assertEqual(len(asked), n)
+            if script != 'tb':
+                self.assertFalse({C, D} & set(asked))
 
     def test_execution_needs_half_the_living(self):
         g = self.prepared(BASE, self.nominate(C, D, yes=[A, B, C, E]))

@@ -96,12 +96,12 @@ def pair_choice(g, p, ability):
             evil = [q.name for q in g.players if q.evil and q is not p]
             if ability == 'Washerwoman':  # usually vouch for an evil player
                 shown = r.choice(evil) if evil and r.random() < POLICY['false_vouch_evil'] else r.choice(others)
-                return false_pair(r, shown, [g.fake_good(r, bluffs=g[shown].evil) for _ in range(6)])
+                return false_pair(r, shown, [g.fake_good(r, bluffs=g[shown].evil, of=g[shown]) for _ in range(6)])
             if ability == 'Librarian':
                 if not any(q.character in script.outsiders for q in g.players):
                     return {'players': [], 'character': None}  # the false world has no Outsiders either
                 shown = r.choice(evil + [framed])
-                return false_pair(r, shown, [g.fake_good(r, (script.outsiders,), bluffs=g[shown].evil) for _ in range(6)])
+                return false_pair(r, shown, [g.fake_good(r, (script.outsiders,), bluffs=g[shown].evil, of=g[shown]) for _ in range(6)])
             return false_pair(r, framed, g.minions_shown())  # frame a good player
         real = [(q.name, q.character) for q in g.players if q is not p and q.character in group]
         mis = []  # a misregistering Spy (as a Townsfolk or Outsider) or Recluse (as a Minion)
@@ -112,7 +112,7 @@ def pair_choice(g, p, ability):
             if not options:
                 continue
             if q.ability == 'Spy':  # never the recipient's own character (that would point at the Spy)
-                mis.append((q.name, g.fake_good(r, (group,), avoid=(p.shown,))))
+                mis.append((q.name, g.fake_good(r, (group,), avoid=(p.shown,), of=q)))
             else:
                 mis.append((q.name, r.choice(sorted(options & set(g.minions_shown())))))
         pool = mis if mis and r.random() < POLICY['misregister_pair'] else real  # with no real one: 'zero'
@@ -186,7 +186,7 @@ def character_choice(g, p, ability, target):
 
     def as_good(r):  # an evil player shown as a good character (usually a Demon bluff), never the recipient's
         for _ in range(30):
-            c = g.fake_good(r, (g.script.townsfolk, g.script.outsiders))
+            c = g.fake_good(r, (g.script.townsfolk, g.script.outsiders), of=t)
             if c != p.shown:
                 return c
         return c

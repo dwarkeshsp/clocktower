@@ -397,3 +397,14 @@ character, and v17 games replay identically (`tests/test_replay.py`).
     good, against 9 to 7 with whispers. Each game cost 18% less.
   - Looked at and left alone: a quiet night when the Pit-Hag turns one Demon into another, which readers said helps good. It is
     the official advice, meant as a clue.
+- **bmr-5, sv-7, ecp-5, cat-7, ext-6**: two changes that help evil, the same in every game and whoever is ahead.
+  - *Lies back up evil's story.* When an ability gives a false answer (drunk, poisoned, Vortox), 80% of the time
+    (`lie_backs_evil`) it is what that ability would have shown in a false world where every evil player is the good
+    character they claim to be and some good players are the evil team. Trouble Brewing's Storyteller always lied from one
+    such world; the newer scripts mostly drew a random wrong answer, which often pointed at evil. Each night the referee
+    notes who evil players have claimed to be, in town and in whispers to good players; until they claim anything, they are
+    taken to be the Demon's bluffs. The other lies stay random, so that being cleared proves nothing. Players are told that
+    lies are made believable. Yes/no answers have only one lie, so they don't change.
+  - *Not everyone comments before a vote.* A third of the table, drawn at random from those other than the nominator and
+    nominee, dead or alive, gets a comment. Everyone used to, which gave good a full cross-examination before each vote.
+  - Why: official advice is that the Storyteller helps evil's bluffs to hold up, and the readers of sv-5 found lies that gave evil away.

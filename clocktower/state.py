@@ -5,6 +5,7 @@ questions about it: who registers as what, who neighbours whom, whether an abili
 What each character does is its card in clocktower/roles/.
 """
 from __future__ import annotations
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from .characters import SETUPS, TB, is_evil_character, kind
@@ -149,6 +150,7 @@ class Grimoire:
         self.executed_death = None  # who died by execution today (Undertaker)
         self.alive_at_execution = 0  # players alive just before that execution
         self.decoys = {}            # impaired player -> the false picture their information follows
+        self.covers = {}            # evil player -> the good character they claim to be (never set in Trouble Brewing)
         self.truthful = {}          # Drunk -> whether their information is true this game
         self.winner = None
         self.reason = None
@@ -286,14 +288,34 @@ class Grimoire:
         players as the game has Minions are the Minions, and everyone else (the real Demon included)
         is good. Misinformed results are what
         a working ability would show in that world, so they look like real results: never inverted,
-        and sometimes true where the false world agrees with the real one."""
+        and sometimes true where the false world agrees with the real one. (On the newer scripts the Minions are good
+        players too: a lie there never points at anyone really evil.)"""
         if p.name not in self.decoys:
             others = [q for q in self.players if q is not p]
             framed = r.choice([q for q in others if not q.evil])
             minions = sum(1 for q in self.players if q.character in self.script.minions) or 1
-            partners = r.sample([q for q in others if q is not framed and not self.is_demon(q)], minions)
+            partners = [q for q in others if q is not framed and not (self.is_demon(q) if self.script.key == 'tb' else q.evil)]
+            partners = r.sample(partners, min(minions, len(partners)))
             self.decoys[p.name] = (framed.name, {framed.name, *(q.name for q in partners)})
         return self.decoys[p.name]
+
+    @contextmanager
+    def imagined(self, p, r):
+        """Within this, the Grimoire is p's false world: every evil player is the good character they claim to be, and the
+        framed players are the Demon and Minions. An ability read off it gives a lie that backs up evil's story."""
+        framed, evil = self.decoy(p, r)
+        real = {q.name: (q.character, q.team) for q in self.players}
+        minions = r.sample(self.script.minions, len(self.script.minions))
+        try:
+            for q in self.players:
+                if q.name in evil:
+                    q.character, q.team = (self.a_demon(r) if q.name == framed else minions.pop()), 'evil'
+                elif q.evil:
+                    q.character, q.team = q.shown if q.deluded else self.covers.get(q.name) or self.fake_good(r), 'good'
+            yield
+        finally:
+            for q in self.players:
+                q.character, q.team = real[q.name]
 
     def false_evil(self, p, r):
         """Who registers as evil in p's false world this time: its two evil players, plus the Recluse
@@ -348,9 +370,12 @@ class Grimoire:
                 out.add(q.name)
         return out
 
-    def fake_good(self, r, kinds=None, avoid=(), bluffs=True):
-        """A good character to show for an evil player: a Demon bluff, one in play, or another. With
+    def fake_good(self, r, kinds=None, avoid=(), bluffs=True, of=None):
+        """A good character to show for an evil player: usually the one they (`of`) claim, else a Demon bluff, one in play, or another. With
         bluffs=False (for a good player) never a Demon bluff: no good player can be one in any world."""
+        cover = self.covers.get(of.name) if of else None
+        if cover and cover not in avoid and any(cover in k for k in kinds or [self.script.good]) and r.random() < POLICY['lie_backs_evil']:
+            return cover
         kinds = kinds or (self.script.townsfolk,)
         pool = [c for k in kinds for c in k if c not in avoid and (bluffs or c not in self.bluffs)]
         bluffs = [c for c in pool if c in self.bluffs]
