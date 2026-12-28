@@ -408,12 +408,14 @@ class Sage(Role):
         others = [x for x in game.names if x != p.name]
         everything = [{'players': list(c)} for c in combinations(others, 2)]
 
-        def pair(r, first):
-            both = [first, r.choice([x for x in others if x != first and not g[x].evil])]
+        def pair(r, first):  # (the other half is alive if it can be: a dead player would point straight at the Demon)
+            good = [x for x in others if x != first and not g[x].evil]
+            both = [first, r.choice([x for x in good if g[x].alive] or good)]
             r.shuffle(both)
             return {'players': both}
         inform(game, p, 'Sage', [v for v in everything if killer in v['players']], everything,
-               true=lambda r: pair(r, killer), false=lambda r: pair(r, r.choice([x for x in others if x != killer])))
+               true=lambda r: pair(r, killer), false=lambda r: pair(r, r.choice([x for x in others if x != killer and g[x].alive]
+                                                                           or [x for x in others if x != killer])))
 
     def tell(self, value, target):
         return f'the Demon killed you, and it is either {value["players"][0]} or {value["players"][1]}.'

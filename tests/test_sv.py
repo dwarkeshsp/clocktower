@@ -216,6 +216,22 @@ class InformationTests(unittest.TestCase):
         self.assertGreaterEqual(sum(k > 3 for k in told), 20, told)
 
 
+    def test_the_sage_is_not_shown_a_dead_player_beside_the_demon(self):
+        for seed in range(20):
+            g = table(['Sage', 'Oracle', 'Town Crier', 'Juggler', 'Artist', 'Witch', 'Vigormortis'], {2: {G: at(A)}})
+            g.st = ScriptedStoryteller(random.Random(seed))
+
+            async def go():
+                await g.setup()
+                await g.night(1)
+                for x in (B, C, D):
+                    g.g[x].alive = False
+                await g.night(2)
+            run(go())
+            told = next(t for t in heard(g, A).split('\n') if 'the Demon killed you' in t)
+            self.assertIn(E, told)
+            self.assertIn(G, told)
+
     def test_asking_about_the_same_player_again_gets_the_same_lie(self):
         for seed in range(20):
             g = table(['Dreamer', 'Oracle', 'Town Crier', 'Sage', 'Artist', 'Witch', 'Vigormortis'],

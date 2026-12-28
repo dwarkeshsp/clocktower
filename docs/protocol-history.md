@@ -435,3 +435,5 @@ Readers went through every v18 game. They found no broken rules, and these fault
 - A Dreamer poisoned for several nights got clashing answers about one player. Asked about the same player again, the Storyteller
   now repeats the lie.
 - Players are told that dead Townsfolk count as the No Dashii's neighbours.
+- A Sage was shown the Demon beside a player who had been dead since day 2, which gave the Demon away. The other name is now a
+  living player whenever there is one.
