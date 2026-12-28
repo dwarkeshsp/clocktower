@@ -339,8 +339,8 @@ GPT-6 Astra 1858, GPT-6.1 Sol 1729; Anthropic's best Fable 5.1 1595; lowest Opus
 (docs/plans/f2-ratings.json; the current fit, 386 games with f4 and f5, is in the README).
 
 ## Other scripts (Dec 2026, in development)
-Each script has its own protocol (`cli.PROTOCOLS`). Trouble Brewing stays v17: the engine was rebuilt with one card per
-character, and v17 games replay identically (`tests/test_replay.py`).
+Until v18 each script had its own protocol. Trouble Brewing stayed v17: the engine was rebuilt with one card per
+character, and v17 games replayed identically.
 - **bmr-1, sv-1, ecp-1, cat-1, ext-1**: the first versions. With one model on both sides, evil won 7 of 16 Trouble Brewing
   games on GPT-6.1 Sol, 8 of 22 on Bad Moon Rising, 7 of 24 on Sects & Violets and 6 of 12 on the three mixed scripts.
   Over every test game so far, evil's 9 of 49 on Sects & Violets is the lowest (Trouble Brewing 14 of 44).
@@ -408,3 +408,18 @@ character, and v17 games replay identically (`tests/test_replay.py`).
   - *Not everyone comments before a vote.* A third of the table, drawn at random from those other than the nominator and
     nominee, dead or alive, gets a comment. Everyone used to, which gave good a full cross-examination before each vote.
   - Why: official advice is that the Storyteller helps evil's bluffs to hold up, and the readers of sv-5 found lies that gave evil away.
+
+## v18: one engine for every script (Dec 28, 2026)
+Trouble Brewing now plays by the same rules as the newer scripts, and one version covers them all. Games on it can't be
+pooled with v16 and v17, so it starts a new fit.
+- **One way to run a day.** Trouble Brewing gets conversations, shorter days, a few comments before a vote and a second try at a
+  choice that couldn't be made. The rounds of single whispers are gone from the code.
+- **One rule for information.** Each ability that learns something is one function, read off the real Grimoire or a false one
+  (`roles/info.py`). Trouble Brewing's cards had their own version of this, where the false world's Minions could be the real
+  ones and evil players were shown as bluffs, not as whom they claimed to be. A Drunk's Washerwoman, Chef or other one-off
+  information is now a lie whenever it can be.
+- **One rule for bluffs.** One learns something, and half the time one is an Outsider. In v17 that was exactly when the Drunk was in
+  play, and on the newer scripts none had to learn anything.
+- **Player notes come from the characters.** Rulings, night order and output fields were written out per script, with much
+  repeated. Now each line belongs to the characters it is about, and the night order is printed from the engine's own.
+- **Dropped weights:** `false_vouch_evil`, `false_grandchild_evil` and `bluff_drunk`, which only the old special cases used.

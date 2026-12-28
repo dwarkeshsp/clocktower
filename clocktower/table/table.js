@@ -408,7 +408,7 @@ function processEvent(ev) {
 }
 
 // ---------------------------------------------------------------- the phase band: when we are, and whose move it is
-const rounds = () => T.rounds || 6;  // of private time a day: each script's own
+const rounds = () => T.rounds || 4;  // of private time a day: each script's own
 const track = () => [['night', 'Night'], ...Array.from({ length: rounds() }, (_, i) => ['private', `Whispers ${i + 1}`]), ...[1, 2, 3].map((i) => ['public', `Town square ${i}`]), ['noms', 'Nominations']];
 
 function phaseInfo() {
@@ -490,11 +490,11 @@ function seatClicked(name) {
 }
 
 function dial() {
-  // 12 ticks: six private beats, three town-square beats, nominations, and two for the night.
+  // 12 ticks: six for private time (its rounds spread over them), three in the town square, nominations, and two for the night.
   let pos = 0;
   const m = T.head.match(/private time (\d+)/), q = T.head.match(/town square (\d+)/);
   if (T.stage === 'night') pos = 10.5;
-  else if (m) pos = +m[1] - 1;
+  else if (m) pos = Math.round(+m[1] * 6 / rounds()) - 1;
   else if (q) pos = 5 + +q[1];
   else if (T.stage === 'nominations') pos = 9;
   else pos = -0.5;

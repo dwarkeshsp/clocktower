@@ -8,7 +8,7 @@ the full logs (transcripts, events, every API call, probes) are in the Hugging F
 (`python -m clocktower fetch v17/f3-*`).
 
 The protocol is frozen per batch (see [`docs/PROTOCOL.md`](../docs/PROTOCOL.md) and
-[`docs/protocol-history.md`](../docs/protocol-history.md)): the current code plays v17 only. Plans for earlier
+[`docs/protocol-history.md`](../docs/protocol-history.md)): the current code plays v18 only. Plans for earlier
 versions record what was run; replaying them exactly needs the code as it was at that version.
 
 ## Plans
