@@ -615,9 +615,10 @@ class Game:
             if len(free) < 2:
                 break
             group, queue = queue[:size], queue[size:]
+            others = {x: [y for y in free if y != x] for x in group}
             acts = await self.private_turns(n, k, {
-                x: f'{head} — you are free. Also free: {", ".join(y for y in free if y != x)}. You may go up to one or two of them '
-                   'and whisper to them, or send nothing and wait to be approached.' for x in group})
+                x: f'{head} — you are free. Also free: {", ".join(others[x])}. You may go up to one or two of them '
+                   'and whisper to them, or send nothing and wait to be approached.' for x in group}, others, picks=2)
             for x in group:
                 for w in self.whispers(x, acts[x])[:1]:
                     gone = [t for t in w['to'] if t in busy]
@@ -641,7 +642,7 @@ class Game:
 
     async def reply(self, n, k, partners, prompts):
         """Each of these players may speak once more to the others in their conversation, all at the same moment. Returns who did."""
-        acts, spoke = await self.private_turns(n, k, prompts), set()
+        acts, spoke = await self.private_turns(n, k, prompts, partners), set()
         for x, who in partners.items():
             said = [w.get('text') for w in acts[x].get('whispers') or [] if isinstance(w, dict)] + [acts[x].get('say')]
             for msg in self.whispers(x, {'whispers': [{'to': who, 'text': next((t for t in said if t), '')}]}):
@@ -649,9 +650,12 @@ class Game:
                 spoke.add(x)
         return spoke
 
-    async def private_turns(self, n, k, prompts):
+    async def private_turns(self, n, k, prompts, to, picks=0):
+        """A private turn for each player in `prompts`. `to`: whom each may talk to, for a person's page: they pick up to
+        `picks` of them, or with 0 it goes to all of them (a reply)."""
         acts = await self.ask_many({x: Request('beat', prompt + ('' if self.g[x].seems_alive else ' (You are dead, but you can still whisper.)'),
-                                               n, beat=k, alive=self.g[x].seems_alive, mode='private') for x, prompt in prompts.items()})
+                                               n, beat=k, alive=self.g[x].seems_alive, mode='private', options=to[x], n_targets=picks)
+                                    for x, prompt in prompts.items()})
         for x in prompts:
             for role in self.script.all:
                 await ROLES[role].confide(self, self.g[x], acts[x])
