@@ -389,5 +389,9 @@ character, and v17 games replay identically (`tests/test_replay.py`).
     (41%), then good's (25%), the way the table is run (12%), Storyteller choices (12%) and luck. The table feature nearly all of them
     named was that every day was as long as the first with the dead talking throughout, so late in a game the dead did most of the
     solving at leisure.
+  - The result: the 16 sv-5 deals again on sv-6. Eight blind readers found the shorter days fresher in 14 of 16 deals and more human in
+    11; 12 of 16 games had the right pace, against none of the sv-5 ones. A game costs 29% less. It did not help evil: good won
+    15 of 16 again. So on this script and this model conversations favour good (45 of 48, on 32 deals), and that is not yet
+    explained or corrected.
   - Looked at and left alone: a quiet night when the Pit-Hag turns one Demon into another, which readers said helps good. It is
     the official advice, meant as a clue.
