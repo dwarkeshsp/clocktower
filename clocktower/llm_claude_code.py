@@ -17,7 +17,7 @@ in every call record and ledger line.
 
 The request is stripped of Claude Code's own context: the player system prompt replaces Claude Code's
 (`--system-prompt`), no tools (`--tools ""`), no MCP servers, skills, commands or settings files, and the
-process runs in an empty working directory. What Claude Code still adds: one line before the system prompt,
+process runs in an empty working directory with Claude Code's memory files off (`NO_CONTEXT`). What Claude Code still adds: one line before the system prompt,
 a first-turn block of reminders (environment, model name, date, account context with the account's email
 address), on each later turn the tool result that closes the previous reply with a short reminder in it, and the
 reply schema as a `StructuredOutput` tool the model must call.
@@ -62,7 +62,7 @@ import time
 import uuid
 from pathlib import Path
 
-from .llm import NO_LIMIT, PRICES, Reply, SeatFailed, _Base, base_model, cost, spec
+from .llm import NO_LIMIT, PRICES, LoginError, Reply, SeatFailed, _Base, base_model, cost, spec
 
 CALL_TIMEOUT = 900          # seconds for one CLI call, as the API client's timeout
 RETRY_SECONDS = (5, 20, 60)  # pause before retrying a failed call (attempts 2, 3, 4)
@@ -70,6 +70,9 @@ LINE_LIMIT = 64 * 2 ** 20   # one stream-json line can hold a long reply
 MAX_ARG = 100_000           # bytes; Linux refuses a single argument over 128 KiB
 CEILING_NOTE = 'Output token limit hit'  # Claude Code's message asking the model to carry on past the ceiling
 ENV_KEEP = ('CLAUDE_CODE_OAUTH_TOKEN',)  # a subscription login (`claude setup-token`) stays
+# The user's own memory: --setting-sources "" and an empty working directory do not stop Claude Code reading the
+# memory it keeps for that directory (seen in 2.1.335 with a planted file)
+NO_CONTEXT = ('AUTO_MEMORY', 'CLAUDE_MDS', 'ORG_MEMORY', 'ATTACHMENTS')
 AUTH_TIMEOUT = 20           # seconds for `claude auth status` (it takes about 0.1 s and calls no model)
 SUBSCRIPTION_LOGINS = ('claude.ai', 'oauth_token')  # authMethod values that mean a Claude subscription
 # The check reads no settings files, as the games' calls do not (--setting-sources ""): read, a key under "env" in
@@ -95,6 +98,7 @@ def child_env(max_tokens=None, api_billing=False):
            if k in keep or not (k.startswith(('ANTHROPIC_', 'CLAUDE_CODE_'))
                                 or k in ('CLAUDECODE', 'CLAUDE_PID', 'CLAUDE_EFFORT', 'AI_AGENT'))}
     env.update({'DISABLE_AUTO_COMPACT': '1', 'DISABLE_COMPACT': '1', 'DISABLE_AUTOUPDATER': '1'})
+    env.update({f'CLAUDE_CODE_DISABLE_{k}': '1' for k in NO_CONTEXT})
     if max_tokens:
         env['CLAUDE_CODE_MAX_OUTPUT_TOKENS'] = str(max_tokens)
     return env
@@ -107,10 +111,6 @@ def claude_command(command=None):
     if not shutil.which(cmd[0]):
         raise LoginError(f'Claude Code CLI not found: {cmd[0]} (install it, or set CLOCKTOWER_CLAUDE_BIN)')
     return cmd
-
-
-class LoginError(RuntimeError):
-    """Claude Code's login does not bill as asked, or cannot be read: no game starts."""
 
 
 LOGINS = {}  # (command, api_billing) -> login(): checked once per process

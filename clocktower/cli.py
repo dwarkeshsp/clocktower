@@ -32,10 +32,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import benchmark
 from .agents import ModelSeat, RandomSeat
 from .characters import MINIONS
 from .game import ALL_NAMES, Game
-from .llm import CLAUDE_CODE_PREFIX, MODEL, Ledger, conversation, limiter, make_client, spec
+from .llm import CLAUDE_CODE_PREFIX, CODEX_PREFIX, MODEL, Ledger, conversation, limiter, make_client, spec
 from .prompts import player_system
 from .schema import player_schema
 
@@ -53,11 +54,26 @@ class Shared:
     semaphore: object  # an asyncio.Semaphore, or llm.NoLimit
 
 
-def uses_claude_code(args):
-    """Whether a seat of this run may play a cc: model (llm_claude_code.py): a team's model or a per-seat override."""
+def uses(args, prefix):
+    """Whether a seat of this run may play a model with this prefix: a team's model or a per-seat override."""
     teams = [args.good_model or args.model, args.evil_model or args.model]
-    return (any(m.strip().startswith(CLAUDE_CODE_PREFIX) for t in teams for m in t.split(','))
-            or any(f':{CLAUDE_CODE_PREFIX}' in s for s in getattr(args, 'seat_model', None) or []))
+    return (any(m.strip().startswith(prefix) for t in teams for m in t.split(','))
+            or any(f':{prefix}' in s for s in getattr(args, 'seat_model', None) or []))
+
+
+def uses_claude_code(args):
+    """Whether a seat of this run may play a cc: model (llm_claude_code.py)."""
+    return uses(args, CLAUDE_CODE_PREFIX)
+
+
+def check_codex_login(args):
+    """Before anything is spent or written: codex: seats start only on a ChatGPT login (llm_codex.py)."""
+    if uses(args, CODEX_PREFIX):
+        from .llm_codex import LoginError, login
+        try:
+            login()
+        except LoginError as e:
+            raise SystemExit(str(e)) from None
 
 
 def check_claude_code_login(args):
@@ -119,7 +135,7 @@ def seat_models(g, args, seed):
     for override in getattr(args, 'seat_model', None) or []:
         who, _, rest = override.partition(':')
         if who in ('good', 'evil'):
-            model, _, n = rest.partition(':')
+            model, _, n = rest.rpartition(':') if rest.rpartition(':')[2].isdigit() else (rest, '', '')
             effort = {'good': args.good_effort, 'evil': args.evil_effort}[who] or args.effort
             seats = sorted(p.name for p in g.players if p.evil == (who == 'evil'))
             for name in rng.sample(seats, int(n or 1)):
@@ -190,7 +206,14 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None):
         from .llm_claude_code import login
         checked = login(getattr(args, 'claude_code_api_billing', False))
         config.update(claude_code_billing=checked['billing'], claude_code_login=checked['login'])
-    (out / 'config.json').write_text(json.dumps(config, indent=2))
+    if uses(args, CODEX_PREFIX):
+        from .llm_codex import login
+        checked = login()
+        config.update(codex_billing=checked['billing'], codex_login=checked['login'], codex_version=checked['version'])
+    path = out / 'config.json'
+    before = json.loads(path.read_text()).get('engines', []) if path.exists() else []
+    config['engines'] = sorted({*before, benchmark.engine()})  # which games may be rated: benchmark.py
+    path.write_text(json.dumps(config, indent=2))
     return game, convs
 
 
@@ -226,6 +249,7 @@ async def play_one(args, seed, out, env, humans=None, serve=None, minion=None):
 
 async def run_batch(args):
     check_claude_code_login(args)
+    check_codex_login(args)
     env = shared(args)
     base = args.seed if args.seed is not None else random.randrange(2 ** 32)
     stamp = time.strftime('%Y%m%d-%H%M%S')

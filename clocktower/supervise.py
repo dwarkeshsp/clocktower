@@ -59,7 +59,7 @@ def scan(roots):
     return s
 
 
-SYSTEMIC = ('credit balance', 'spend limit', 'insufficient_quota', 'authentication', 'permission', 'invalid_request')
+SYSTEMIC = ('credit balance', 'spend limit', 'usage limit', 'insufficient_quota', 'authentication', 'permission', 'invalid_request')
 
 
 def alarms(s, max_spend, cap_rate=0.01, lost_rate=0.005, refusal_rate=0.01, min_calls=100, max_stopped=3):

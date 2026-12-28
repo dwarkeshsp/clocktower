@@ -112,7 +112,8 @@ Keys: `ANTHROPIC_API_KEY` for Claude models, `OPENAI_API_KEY` for OpenAI models,
 models no longer served by their lab (Opus 4.1, Sonnet 4). The log dataset is public, so downloads need no token.
 `ANTHROPIC_WORKSPACE_ID` is optional (sent as the `anthropic-workspace-id` header if your organisation needs it).
 
-On a Claude subscription instead of an API key: put `cc:` before a Claude model (`--model cc:claude-opus-5-5`,
+On a subscription instead of API keys, for test games while developing and never for the benchmark (the ratings, the
+site and the log dataset leave these games out). Claude: put `cc:` before a Claude model (`--model cc:claude-opus-5-5`,
 `--good-model cc:claude-sonnet-5-5`, ...) and its seats are played through the Claude Code command-line program,
 `claude -p`, under the login Claude Code has saved on this computer (install Claude Code and log in once; it need not
 be open, and the games share the account's limits with its other sessions). A game starts only if that login is a
@@ -129,6 +130,15 @@ This route is for running your own games on your own login. Every call in flight
 keeps each seat's conversation in its own folder (`~/.claude/projects/`); those files hold the account's email
 address, so the game folder gets no copy, and a stopped game resumes from Claude Code's files (same machine, account
 and `CLOCKTOWER_CLAUDE_CWD`). Details and limits: [`clocktower/llm_claude_code.py`](clocktower/llm_claude_code.py).
+
+ChatGPT: put `codex:` before an OpenAI model (`--model codex:gpt-6.1-sol`)
+and its seats are played through the Codex command-line program, `codex exec`, under its saved login (`codex login`,
+signed in with ChatGPT; a game starts on no other login, and `OPENAI_*` variables are not passed on). The prompts, the
+reply schema and effort are the benchmark's; games run in a Codex home of their own (`~/.clocktower/codex`, linked to
+your login), so your `AGENTS.md`, settings and memories stay out, and a game stops if Codex adds text; Codex adds one unused tool (about 400 tokens on a seat's first turn) and
+cannot enforce the per-turn output limit, so a longer turn is only marked (`over_ceiling` in `calls.jsonl`). These games
+too are left out of the ratings and of `--budget`. When the plan's allowance runs out the game stops, and the same
+command resumes it from its last nightfall. Details and limits: [`clocktower/llm_codex.py`](clocktower/llm_codex.py).
 
 ## Running a matchup or a tournament
 
@@ -231,6 +241,7 @@ alternative. See [`docs/hosting.md`](docs/hosting.md).
 | `clocktower/prompts.py`, `schema.py` | The player system prompt and the fixed output schema ([full prompt](docs/player-prompt.md)) |
 | `clocktower/llm.py` | Claude and OpenAI conversations, per-model settings (`MODELS`), prices, context trimming, ledger |
 | `clocktower/llm_claude_code.py` | Claude models (`cc:` names) played through the Claude Code CLI, on a subscription by default |
+| `clocktower/llm_codex.py` | OpenAI models (`codex:` names) played through the Codex CLI, on a ChatGPT subscription |
 | `clocktower/agents.py`, `probe.py` | Seats (model, random bot); belief probes (out-of-game forks of a seat's conversation) |
 | `clocktower/tournament.py`, `supervise.py` | Plans, balanced Minions, the parallel launcher; batch health |
 | `clocktower/analyze.py`, `report.py` | Win rates, voting and probe scores; batch reports and replays |
