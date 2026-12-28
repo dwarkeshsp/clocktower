@@ -31,6 +31,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import characters, probe
+from .benchmark import why_not
 from .ratings import BATCHES, DROPPED
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -121,6 +122,8 @@ def select(games_root):
                 continue
             if _json(d + '/result.json').get('winner') not in ('good', 'evil'):
                 continue
+            if os.path.exists(d + '/config.json') and why_not(_json(d + '/config.json')):
+                continue  # a test game (benchmark.py)
             g = group
             if group == 'rated' and DROPPED[0] in d + '/':
                 c = _json(d + '/config.json')

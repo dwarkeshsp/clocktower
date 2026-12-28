@@ -1,9 +1,12 @@
 """Experiment tooling: plans' Minion balancing and the ratings fit (no API, no game logs needed)."""
 import collections
+import contextlib
+import io
 import json
 import random
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from clocktower.characters import MINIONS, SCRIPTS
@@ -111,7 +114,7 @@ class FitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             def game(path, good, evil, winner, chars):
                 d = Path(root, path); d.mkdir(parents=True)
-                (d / 'config.json').write_text(json.dumps({'good_model': good, 'evil_model': evil, 'players': len(chars)}))
+                (d / 'config.json').write_text(json.dumps({'protocol': 'v17', 'good_model': good, 'evil_model': evil, 'players': len(chars)}))
                 (d / 'result.json').write_text(json.dumps({'winner': winner}))
                 seats = [{'character': c} for c in chars]
                 (d / 'events.jsonl').write_text(json.dumps({'kind': 'setup', 'data': {'seats': seats}}) + '\n')
@@ -131,7 +134,7 @@ class FitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             def game(n, **config):
                 d = Path(root, f'v17/f3-a-v-b/game-{n:02}'); d.mkdir(parents=True)
-                (d / 'config.json').write_text(json.dumps({'good_model': 'a', 'evil_model': 'b', **config}))
+                (d / 'config.json').write_text(json.dumps({'protocol': 'v17', 'good_model': 'a', 'evil_model': 'b', **config}))
                 (d / 'result.json').write_text(json.dumps({'winner': 'good'}))
                 (d / 'events.jsonl').write_text(json.dumps(
                     {'kind': 'setup', 'data': {'seats': [{'character': 'Imp'}] * 10}}) + '\n')
@@ -140,7 +143,18 @@ class FitTests(unittest.TestCase):
             game(3, evil_model='b, cc:a')
             game(4, seat_models=['Imp:cc:b'])  # the team's model is the API one: only the override says cc:
             game(5, seat_models=['good:cc:a:2'])
+            game(6, good_model='codex:a')
             self.assertEqual([g['pair'] for g in load(root)], ['f3-a-v-b/game-01'])
+
+
+class UploadTests(unittest.TestCase):
+    def test_a_plan_with_a_subscription_model_is_not_uploaded(self):
+        from clocktower.tournament import upload
+        for matchup in ({'name': 'x', 'good': 'codex:a', 'evil': 'b'},
+                        {'name': 'x', 'good': 'a', 'evil': 'b', 'seat_models': ['Imp:cc:c']}):
+            with mock.patch('huggingface_hub.HfApi') as api, contextlib.redirect_stdout(io.StringIO()):
+                upload({'out': 'games/v1/t', 'matchups': [matchup]})
+            api.assert_not_called()
 
 
 class SuperviseTests(unittest.TestCase):
@@ -176,7 +190,7 @@ class MixedRatingTests(unittest.TestCase):
             for path, good, evil in (('v17/b2-mixA/game-01', 'claude-opus-5-5,gpt-5.6-sol', 'x'),
                                      ('v17/b2-mixB/game-01-swap', 'x', 'gpt-5.6-sol,claude-opus-5-5')):
                 d = Path(root, path); d.mkdir(parents=True)
-                (d / 'config.json').write_text(json.dumps({'good_model': good, 'evil_model': evil, 'players': 10}))
+                (d / 'config.json').write_text(json.dumps({'protocol': 'v17', 'good_model': good, 'evil_model': evil, 'players': 10}))
                 (d / 'result.json').write_text(json.dumps({'winner': 'good'}))
                 (d / 'events.jsonl').write_text(json.dumps({'kind': 'setup', 'data': {'seats': [{'character': c} for c in chars]}}) + '\n')
             gs = sorted(mixed.rating_games(root, ['v17/b2-*']), key=lambda g: g['good'])

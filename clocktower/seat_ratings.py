@@ -26,21 +26,22 @@ from pathlib import Path
 
 import numpy as np
 
+from .benchmark import uses_cli, why_not
 from .characters import EVERY_EVIL
-from .ratings import uses_claude_code
 
 K = 400 / math.log(10)      # logits -> Elo points
 RATING_SD, TERM_SD = 1.5, 3  # priors, in logits, as in ratings.py
 VOICE_SD = 50 / K           # how much models are expected to differ in reading, or giving away, a voice
 
 
-def load(paths, final=False):
+def load(paths, final=False, trial=False):
+    """Finished games. `trial` lets in API games that can't count for the benchmark, for balance work."""
     games = []
     for d in sorted({Path(x) for p in paths for x in glob.glob(p)}):
         if not (d / 'result.json').exists():
             continue
         r, c = json.loads((d / 'result.json').read_text()), json.loads((d / 'config.json').read_text())
-        if r.get('winner') not in ('good', 'evil') or 'human' in r.get('models', {}).values() or uses_claude_code(c):
+        if r.get('winner') not in ('good', 'evil') or 'human' in r.get('models', {}).values() or uses_cli(c) or (not trial and why_not(c)):
             continue
         evil = {x for x, ch in r['starting'].items() if ch in EVERY_EVIL}
         if final:
@@ -108,8 +109,9 @@ def main(argv=None):
     ap.add_argument('paths', nargs='+', help='game folders (globs)')
     ap.add_argument('--boot', type=int, default=500)
     ap.add_argument('--final', action='store_true', help='credit the team a player ended on, not the one they started on')
+    ap.add_argument('--trial', action='store_true', help="include API games that can't count for the benchmark (benchmark.py)")
     args = ap.parse_args(argv)
-    games = load(args.paths, args.final)
+    games = load(args.paths, args.final, args.trial)
     if not games:
         raise SystemExit('no finished games there')
     print(json.dumps(table(games, args.boot), indent=1))

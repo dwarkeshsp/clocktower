@@ -362,6 +362,11 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(self.fake.synthetic(), [])
         self.assertNotIn('signature', json.dumps(c.messages))
 
+    def test_the_users_memory_files_are_off(self):
+        env = llm_claude_code.child_env()
+        for k in ('AUTO_MEMORY', 'CLAUDE_MDS', 'ORG_MEMORY'):
+            self.assertEqual(env[f'CLAUDE_CODE_DISABLE_{k}'], '1')
+
     def test_the_fake_inserts_a_made_up_reply_on_a_plain_resume_as_claude_code_does(self):
         # what the route did before resuming at the last reply: from the third turn on, every reply is followed
         # by a made-up "No response requested." (the second turn follows an entry that is not sent)

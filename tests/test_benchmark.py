@@ -1,0 +1,58 @@
+"""Which games may count for the benchmark (benchmark.py)."""
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from clocktower import benchmark, cli
+
+GAME = {'protocol': 'x-1', 'model': 'a', 'good_model': None, 'evil_model': 'b', 'engines': ['abc'], **benchmark.SETTINGS}
+
+
+class CountsTest(unittest.TestCase):
+    def why(self, **changes):
+        with mock.patch.object(benchmark, 'FINAL', {'x-1': ('abc', 'abd')}):
+            return benchmark.why_not({**GAME, **changes})
+
+    def test_an_api_game_on_the_final_engine_counts(self):
+        self.assertEqual(self.why(), '')
+        self.assertEqual(self.why(engines=['abc', 'abd']), '')  # both listed: shown to play identically
+
+    def test_test_games_do_not_count_under_the_same_protocol_name(self):
+        for changes, reason in (({'engines': ['old']}, 'final engine'), ({'engines': ['abc', 'old']}, 'final engine'),
+                                ({'engines': None}, 'no engine'), ({'protocol': 'x-2'}, 'not final'),
+                                ({'private_beats': 3}, 'private_beats'), ({'good_effort': 'low'}, 'good_effort'),
+                                ({'human': True}, 'person'), ({'model': 'codex:a'}, 'subscription'),
+                                ({'evil_model': 'b, cc:a'}, 'subscription'),
+                                ({'seat_models': ['Imp:cc:b']}, 'subscription')):
+            self.assertIn(reason, self.why(**changes))
+
+    def test_published_games_from_before_fingerprints_still_count(self):
+        self.assertEqual(self.why(protocol='v17', engines=None, private_beats=5), '')
+
+    def test_an_edit_to_the_engine_changes_the_fingerprint_and_other_code_does_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp, 'c')
+            shutil.copytree(benchmark.HERE, root, ignore=shutil.ignore_patterns('__pycache__'))
+            self.assertEqual(benchmark.engine(root), benchmark.engine())
+            (root / 'llm.py').write_text('x')
+            self.assertEqual(benchmark.engine(root), benchmark.engine())
+            (root / 'prompts.py').write_text('x')
+            self.assertNotEqual(benchmark.engine(root), benchmark.engine())
+
+    def test_a_resumed_game_records_every_engine_it_ran_on(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            args = cli.argparse.Namespace(**{'characters': None, 'players': '5', 'private_beats': 6, 'public_beats': 3,
+                'days': 15, 'waves': 3, 'model': 'random', 'good_model': None, 'evil_model': None, 'effort': 'high',
+                'good_effort': None, 'evil_effort': None, 'max_output': 8000, 'flex': False, 'probes': False})
+            for e in ('one', 'two', 'two'):
+                with mock.patch.object(benchmark, 'engine', lambda e=e: e):
+                    cli.build(args, 1, out, cli.Shared(None, None, None))
+            self.assertEqual(json.loads((out / 'config.json').read_text())['engines'], ['one', 'two'])
+
+
+if __name__ == '__main__':
+    unittest.main()
