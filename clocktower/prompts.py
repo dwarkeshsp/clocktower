@@ -73,6 +73,11 @@ SCRIPT_TEXT = {
         'REVEAL': 'their character stays secret. If a player is brought back to life, that is announced at dawn.',
         'DEAD': 'they have no ability (except the Moonchild, whose ability is about their own death), cannot nominate',
         'IMPAIRED': ('Information from a working ability is true.\n'
+                     'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, '
+                     'or is drunk or poisoned themselves.\n'
+                     'A player who is woken to use an ability counts as having woken (for the Chambermaid) even if they choose nobody.\n'
+                     'A Gossip needs to be sober and healthy when night comes, not when they speak.\n'
+                     'A Po who chose no-one gets three choices the next night even if they were drunk.\n'
                      'Some players cannot die, or are saved: the Storyteller then says that they were executed but did not die, '
                      'or simply announces no death, and never says why.\n'
                      'Two abilities are used out loud, and anyone can claim to use them: the Gossip\'s daily statement, and the '
@@ -99,6 +104,11 @@ SCRIPT_TEXT = {
         'DEAD': ('they have no ability (except the Barber, Klutz and Sweetheart, whose abilities are about their own death, and '
                  'Minions killed by the Vigormortis), cannot nominate'),
         'IMPAIRED': ('Information from a working ability is true, unless the Vortox makes it false.\n'
+                     'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, '
+                     'or is drunk or poisoned themselves (but whoever the Sweetheart makes drunk stays drunk).\n'
+                     'The Vortox makes what drunk and poisoned Townsfolk learn false too.\n'
+                     'The Mathematician counts abilities that went wrong, so not a drunk or poisoned player who did '
+                     'nothing or happened to learn the truth.\n'
                      'Characters and teams can change during the game. Whoever changes is told their new character and team at once; '
                      'nobody else is. You win or lose with the team you are on at the end.\n'
                      'Madness. A player who is "mad" that they are a character must sincerely try to convince the town of it, and the '
@@ -132,6 +142,8 @@ SCRIPT_TEXT = {
         'DEAD': 'they have no ability (except the Moonchild, whose ability is about their own death), cannot nominate',
         'IMPAIRED': ('Information from a working ability is true, except that the Spy and Recluse can register as something they '
                      "are not, and the Fortune Teller's red herring registers as a Demon to the Fortune Teller.\n"
+                     'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, '
+                     'or is drunk or poisoned themselves.\n'
                      'Someone who is executed may not die (the Fool, or a player the Devil\'s Advocate chose): the Storyteller says '
                      'that they did not, and never says why.\n'
                      "Two abilities are used out loud, and anyone can claim to use them: the Slayer's shot, and the Moonchild's choice "
@@ -159,6 +171,8 @@ SCRIPT_TEXT = {
                  'Vigormortis), cannot nominate'),
         'IMPAIRED': ("Information from a working ability is true, except that the Recluse can register as evil, and the Fortune Teller's "
                      'red herring registers as a Demon to the Fortune Teller.\n'
+                     'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, '
+                     'or is drunk or poisoned themselves (but whoever the Sweetheart makes drunk stays drunk).\n'
                      'Characters and teams can change during the game. Whoever changes is told their new character and team at once; '
                      'nobody else is. You win or lose with the team you are on at the end.\n'
                      'Some abilities are never named to the player who has them. The Cannibal is not told whose ability they have, or '
@@ -190,6 +204,10 @@ SCRIPT_TEXT = {
         'DEAD': 'they have no ability (except the Barber, whose ability is about their own death), cannot nominate',
         'IMPAIRED': ('Information from a working ability is true, except that the Spy and Recluse can register as something they are '
                      'not.\n'
+                     'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, '
+                     'or is drunk or poisoned themselves (but whoever the Puzzlemaster makes drunk stays drunk).\n'
+                     'The Mathematician counts abilities that went wrong, so not a drunk or poisoned player who did '
+                     'nothing or happened to learn the truth.\n'
                      'Characters can change during the game. Whoever changes is told their new character at once; nobody else is.\n'
                      'Some abilities are never named to the player who has them. The Cannibal is not told whose ability they have, or '
                      'that they are poisoned, and a Pixie is not told when they gain one: they are simply woken and asked or told '
@@ -229,11 +247,16 @@ MEMORY = {
 }
 
 
-def player_system(n=9, memory='reasoning', private_beats=6, script=TB):
+def player_system(n=9, memory='reasoning', private_beats=6, script=TB, conversations=False):
     """The player system prompt for an n-player game on `script` with `private_beats` beats of private time. `memory`
     says truthfully whether the model's own earlier thinking carries over ('reasoning') or only its replies
     do ('replies', older models)."""
     text = _PLAYER_SYSTEM
+    if conversations:
+        i, j = text.index('Each day has two parts, each'), text.index('Nominations go in rounds.')
+        text = (text[:i] + CONVERSATIONS + text[j:]).replace('at most one, during private time only; [] for none.',
+                                                             'at most one, during private time only; [] for none. When you answer someone, it '
+                                                             'goes to everyone in that conversation.')
     for slot, words in SCRIPT_TEXT[script.key].items():
         text = text.replace('{%s}' % slot, words)
     return (text.replace('{SCRIPT}', script.name).replace('{CHARACTERS}', script_text(script))
@@ -241,6 +264,10 @@ def player_system(n=9, memory='reasoning', private_beats=6, script=TB):
             .replace('{PW}', WORDS[private_beats]).replace('{P}', str(private_beats)))
 
 
+CONVERSATIONS = """Each day has two parts.
+First, private time: {P} rounds of private conversations. As at a real table, you can be in only one conversation at a time. When you are free, you may go up to one or two players by whispering to them, or send nothing and wait to be approached. If they are already talking to someone else, your whisper is not sent, and you may try someone who is still free. Whoever was approached can answer, and whoever started the conversation has the last word. With only {P} rounds a day you cannot talk to everyone, so choose carefully. A conversation is completely private: nobody else hears the words, or even that you talked. No one can address the whole town during private time.
+Then the town square: everything said is heard by everyone, and there is no whispering. Each player gets three turns to speak, in a random order, a few players at a time: those in a group speak at the same moment, and you see everything said before your turn. Then the Storyteller opens nominations, which are public too. Every day runs the same way.
+"""
 _PLAYER_SYSTEM = """You are one of {N} players in a game of Blood on the Clocktower, using the {SCRIPT} script. The game is played over text: a town square that everyone reads, plus private whispers. A Storyteller runs the game, gives out information at night and resolves abilities. Every other seat is a different player; you control only your own.
 
 Play to win for your team. Anyone may lie, bluff, keep secrets or change their story — that is the game. {MEMORY}

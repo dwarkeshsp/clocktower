@@ -7,6 +7,7 @@ from clocktower.characters import ABILITY, CAT, ECP, EXT, SCRIPTS
 from clocktower.game import ALL_NAMES, Game
 from clocktower.prompts import player_system
 from clocktower.roles.more import AMNESIAC
+from clocktower.roles.tb import grimoire_text
 from clocktower.schema import player_schema
 from clocktower.state import ROLES, beside_demon, random_setup, setup_error
 from clocktower.storyteller import POLICY
@@ -157,6 +158,27 @@ class CatfishingTests(unittest.TestCase):
             self.assertNotIn(ROLES[ability].text, before_bingo)
             run(g.night(2))
             self.assertEqual(g.g[D].alive, ability == 'Amnesiac/guard')
+
+    def test_the_amnesiac_may_guess_every_day_until_they_are_right(self):
+        g = table('cat', self.CHARS, {1: {F: at(D), B: {'targets': [F, G]}}, 2: {G: at(D)}, 3: {G: at(E)}},
+                  day={B: {'ask_storyteller': 'I make the coffee'}})
+        play(g, 1, 'day', 2, 'day', 3, 'day')
+        self.assertEqual([heard(g, B).count(f'Day {n} — Amnesiac: you guessed') for n in (1, 2, 3)], [1, 1, 1])
+
+    def test_the_grimoire_names_who_protects_and_the_grandchild(self):
+        g = play(table('ecp', ['Grandmother', 'Ravenkeeper', 'Empath', 'Undertaker', 'Fortune Teller', "Devil's Advocate", 'Imp'],
+                       {1: {F: at(G)}}), 1)
+        text = grimoire_text(g.g)
+        self.assertIn("protected by the Devil's Advocate", text)
+        self.assertNotIn('Monk', text)
+        self.assertIn("Grandmother's grandchild", text)
+
+    def test_the_marionette_thinks_they_are_a_townsfolk(self):
+        for seed in range(30):
+            g = table('ext', ['Artist', 'Empath', 'Oracle', 'Monk', 'Dreamer', 'Marionette', 'No Dashii'])
+            g.st = ScriptedStoryteller(random.Random(seed))
+            play(g, 1)
+            self.assertIn(g.g[F].shown, EXT.townsfolk)
 
     def test_the_lunatic_kills_nobody_whatever_demon_they_think_they_are(self):
         for demon in CAT.demons:

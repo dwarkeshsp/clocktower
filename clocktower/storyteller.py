@@ -52,6 +52,8 @@ POLICY = {
     # Sects & Violets
     'sweetheart_townsfolk': 0.85,  # a dead Sweetheart makes a living Townsfolk drunk (else anyone)
     'twin_townsfolk': 0.8,       # the Evil Twin's twin is a Townsfolk (else any good player)
+    'false_evil_in_play': 0.85,  # the Dreamer's wrong evil character is one in play (else any), as the official advice has it
+    'dreamer_shows_claim': 0.5,  # an evil player the Dreamer checks is shown as the character they claim in town (else mostly a bluff)
     'overhear': 0.25,            # the Storyteller overhears a given whisper from a "mad" player
     'mad_executed': 0.6,         # a good player caught breaking madness is executed
     'mad_executed_evil': 0.2,    # an evil one (rarely, so that evil can't use it as a shield)
@@ -63,7 +65,6 @@ POLICY = {
     'spy_grandchild': 0.2,       # the Spy registers as good to a Grandmother, and is shown as the grandchild
     'guess_misregister': 0.5,    # a Gambler who names what the Spy or Recluse could register as is right
     'balloonist_demon': 0.5,     # how likely the Balloonist is to be shown the Demon, against 1 for each other type
-    'marionette_outsider': 0.15, # the Marionette thinks they are an Outsider (else a Townsfolk)
     'puzzle_townsfolk': 0.85,    # the Puzzlemaster's drunk player is a Townsfolk (else an Outsider)
     'puzzle_frames_good': 0.8,   # a wrong guess is answered with a good player's name (else a Minion's)
 }

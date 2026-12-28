@@ -189,6 +189,31 @@ class DemonTests(unittest.TestCase):
         self.assertEqual(alive(g), {A, C, D, E, F, G})
         self.assertIsNone(g.g[G].memory['victim'])
 
+    def test_pukka_poisons_the_new_player_before_the_last_one_dies(self):
+        nights = {1: {G: kills(B)}, 2: {G: kills(A)}}
+        g = play(table(['Tea Lady', *FILL, 'Assassin', 'Pukka'], nights), 1, 2)
+        self.assertFalse(g.g[B].alive)  # poisoned before the kill, the Tea Lady protects nobody
+
+    def test_a_pukka_who_chooses_the_goon_kills_nobody_that_night(self):
+        g = play(table(['Goon', *FILL, 'Godfather', 'Pukka'], {1: {G: kills(C)}, 2: {G: kills(A)}, 3: {G: kills(D)}}), 1, 2)
+        self.assertEqual(alive(g), {A, B, C, D, E, F, G})
+        run(g.night(3))
+        self.assertFalse(g.g[C].alive)
+
+    def test_a_choice_that_cannot_be_made_is_asked_again(self):
+        nights = {1: {A: kills(B, A)}}
+        g = play(table(['Chambermaid', *FILL, 'Assassin', 'Po'], nights), 1)
+        first, second = asked(g, A, 1)
+        self.assertIn(f'You cannot choose {A}. Please choose again: 2 players', second.prompt)
+
+    def test_the_game_is_called_when_no_good_player_is_left(self):
+        g = play(table(seven('Goon', 'Godfather', 'Po')), 1)
+        for x in (B, C, D, E):
+            g.g[x].alive = False
+        g.g[A].team = 'evil'
+        self.assertEqual(g.g.check_victory(), 'evil')
+        self.assertIn('No good player', g.g.reason)
+
 
 class ProtectionTests(unittest.TestCase):
     def test_sailor_cannot_die_at_night_or_by_execution(self):

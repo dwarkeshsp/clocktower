@@ -66,6 +66,11 @@ So a rule change is a proposal, not a patch:
    `games/<new version>/`. The published fit pools v16 and v17, which differ only in how over-long turns are retried
    and how Minions are chosen; a change to play itself starts a new fit.
 
+Only API games played on a protocol's final engine count for the benchmark. Every game records a fingerprint of the engine
+it ran on, and the ratings and the site leave out any game whose fingerprint isn't listed for its protocol in
+[`clocktower/benchmark.py`](clocktower/benchmark.py), as well as games with non-standard settings or on a subscription. To
+finalise a protocol, add its fingerprint there. Trial games played on that same engine then count.
+
 Harness changes that don't affect play (logging, telemetry, cost accounting, resuming) need no version bump; say so
 in the pull request and show that a seed replays identically.
 

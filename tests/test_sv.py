@@ -1,6 +1,7 @@
 """Sects & Violets: rule tests on forced setups, and random games as an engine check."""
 import random
 import unittest
+from collections import Counter
 
 from clocktower.agents import RandomSeat, ScriptedStoryteller
 from clocktower.characters import SV, TB, BMR
@@ -8,7 +9,7 @@ from clocktower.game import ALL_NAMES, Game
 from clocktower.llm import Reply
 from clocktower.prompts import player_system
 from clocktower.referee import ModelReferee, PatternReferee
-from clocktower.roles.sv import vortox
+from clocktower.roles.sv import a_false_evil, vortox
 from clocktower.schema import player_schema
 from clocktower.state import random_setup, setup_error
 from clocktower.storyteller import POLICY
@@ -173,6 +174,26 @@ class InformationTests(unittest.TestCase):
         self.assertIn("1 player's ability has", heard(g, A))
         self.assertEqual(g.g[G].character, 'Vigormortis')
 
+    def test_a_poisoned_flowergirl_is_not_told_of_votes_nobody_cast(self):
+        for seed in range(30):
+            g = table(['Flowergirl', 'Oracle', 'Town Crier', 'Sage', 'Artist', 'Witch', 'Vigormortis'], {2: {G: at(D)}})
+            g.st = ScriptedStoryteller(random.Random(seed))
+            play(g, 1)
+            g.g.add_effect('poisoned', A)
+            run(g.night(2))
+            self.assertIn('a Demon did not vote today', heard(g, A))
+            self.assertIn('a Minion did not nominate today', heard(g, C))
+
+    def test_the_dreamer_is_shown_what_an_evil_player_claims(self):
+        shown = 0
+        for seed in range(40):
+            g = table(['Dreamer', 'Oracle', 'Town Crier', 'Sage', 'Artist', 'Witch', 'Vigormortis'], {2: {A: at(G), G: at(D)}},
+                      day={G: {'say': "I'm the Juggler"}})
+            g.st = ScriptedStoryteller(random.Random(seed))
+            play(g, 1, 'day', 2)
+            shown += 'Gray is either the Juggler or the Vigormortis' in heard(g, A)
+        self.assertTrue(12 <= shown <= 34, shown)
+
 
 class ChangeTests(unittest.TestCase):
     def test_snake_charmer_swaps_with_the_demon(self):
@@ -274,6 +295,17 @@ class DayTests(unittest.TestCase):
         for say, lives in (("I'm the Klutz.", False), ("I'm the Sage.", True)):
             g = play(table(mutant, decisions=yes, day={A: {'say': say}}), 1, 'day')
             self.assertEqual(A in alive(g), lives, say)
+
+    def test_the_dreamers_wrong_evil_character_is_usually_in_play(self):
+        started, shown = play(table(seven('Dreamer', 'Witch', 'Vigormortis')), 1), Counter()
+        for seed in range(300):
+            g = started.g
+            r = random.Random(seed)
+            shown[a_false_evil(g, g[B], r)] += 1
+            self.assertNotEqual(a_false_evil(g, g[F], r), 'Witch')  # never what they really are
+        self.assertEqual(set(shown), set(g.script.evil))  # any is possible
+        self.assertGreater(shown['Witch'] + shown['Vigormortis'], 230)
+        self.assertGreater(shown['Vigormortis'], 90)  # so the Demon's own character proves nothing
 
     def test_sweetheart_leaves_someone_drunk_for_good(self):
         g = play(table(['Sweetheart', *FILL, 'Witch', 'Fang Gu'], decisions={'Sweetheart:Alex': {'players': [B]}}), 1, A, 2, 3)

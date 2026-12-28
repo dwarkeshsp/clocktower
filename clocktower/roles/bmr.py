@@ -539,18 +539,26 @@ class Pukka(Role):
     def question(self, game, p, n):
         return Ask('Choose a player to poison. They are poisoned until they die, which is when you next act.')
 
+    def finish(self, game, p, new=None):
+        """`new` is poisoned, then last time's victim dies and becomes healthy. (So a newly poisoned Tea Lady protects
+        nobody, and a Pukka made drunk by choosing the Goon kills nobody tonight.)"""
+        g, old = game.g, p.memory.get('victim')
+        if not g.works(p, 'Pukka'):
+            return
+        before = [e for e in g.effects if e.source == p.name and e.kind == 'poisoned']
+        if new:
+            g.add_effect('poisoned', new, p)
+        if old:
+            game.attack(p, g[old])
+        g.effects = [e for e in g.effects if not any(e is b for b in before)]
+        p.memory['victim'] = new
+
     async def before(self, game, p, n):
-        """Last time's victim dies (whether or not the Pukka wakes tonight), then becomes healthy."""
-        victim = p.memory.get('victim')
-        if victim and game.g.works(p, 'Pukka'):
-            game.attack(p, game.g[victim])
-            game.g.remove_effects(p, 'poisoned')
-            p.memory['victim'] = None
+        if p.memory.get('exorcised') == n:  # they do not wake, but last time's victim still dies
+            self.finish(game, p)
 
     async def act(self, game, p, targets, character, n):
-        if game.g.works(p, 'Pukka'):
-            game.g.add_effect('poisoned', targets[0], p)
-            p.memory['victim'] = targets[0]
+        self.finish(game, p, targets[0])
 
 
 class Shabaloth(Role):

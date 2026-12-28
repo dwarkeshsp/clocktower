@@ -270,27 +270,33 @@ def tb_bluffs(game):
     return bluffs_choice([c for c in g.script.good if c not in in_play], drunk is not None, drunk.shown if drunk else None)
 
 
+ONCE = ('Slayer', 'Virgin', 'Artist', 'Seamstress', 'Courtier', 'Professor', 'Fool', 'Fisherman', 'Huntsman', 'Puzzlemaster', 'Assassin')
+
+
 def grimoire_text(g):
     """The Grimoire as the Spy and the Widow see it, reminder tokens included."""
     drunk = {e.target for e in g.effects if e.kind == 'drunk' and g._sourced(e)}
-    protected = {e.target for e in g.effects if e.kind == 'safe'}
+    drunk |= {x for q in g.players for kind_, x in ROLES[q.ability].passive(g, q) if kind_ == 'drunk'}
+    protected = {e.target: e.role for e in g.effects if e.kind == 'safe'}
+    grandchildren = {p.memory['grandchild'] for p in g.players if p.character == 'Grandmother' and p.memory.get('grandchild')}
     masters = {p.memory['master'] for p in g.players if p.memory.get('master')}
     lines = []
     for p in g.players:
         tags = []
-        if p.shown != p.character: tags.append(f'thinks they are the {p.shown}')
+        if p.shown != p.character: tags.append(f'has chosen the ability of the {p.own}' if p.own else f'thinks they are the {p.shown}')
         if not p.alive: tags.append('DEAD' + ('' if p.ghost_vote else ', ghost vote used'))
         if g.is_poisoned(p): tags.append('DRUNK' if p.name in drunk else 'POISONED')
         if p.acts:
             tags.append(f'has the ability: {ROLES[p.gained].text}' if ROLES[p.acts].slot and p.gained else
                         f'has the ability of the {p.gained}' if p.gained else f'treated as the {p.acts}, falsely')
-        if p.name in protected: tags.append('protected by the Monk tonight')
+        if p.name in protected: tags.append(f'protected by the {protected[p.name]}' + (' tonight' if protected[p.name] == 'Monk' else ''))
+        if p.name in grandchildren: tags.append("Grandmother's grandchild")
         if p.name == g.red_herring: tags.append("Fortune Teller's red herring")
         if p.name in masters: tags.append("Butler's master")
         team = 'evil' if p.evil else 'good'
         lines.append(f'{p.seat + 1}. {p.name}: {p.character} ({team})' + (f" [{'; '.join(tags)}]" if tags else ''))
     if g.bluffs: lines.append(f"Demon bluffs: {', '.join(g.bluffs)}")
-    used = [c for c in ('Slayer', 'Virgin') if any(p.character == c and p.memory.get('used') for p in g.players)]
+    used = [c for c in ONCE if any(p.character == c and p.memory.get('used') for p in g.players)]
     if used: lines.append(f"Spent once-per-game abilities: {', '.join(used)}")
     return '\n'.join(lines + g.reminders)
 

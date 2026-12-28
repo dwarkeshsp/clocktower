@@ -55,8 +55,9 @@ def inform(game, p, name, truths, everything, true=None, false=None, target=None
     return value
 
 
-def yes_no(game, p, name, truth, target=None):
-    inform(game, p, name, [{'yes': truth}], [{'yes': True}, {'yes': False}], target=target)
+def yes_no(game, p, name, truth, target=None, possible=True):
+    """With `possible` false everyone knows the answer is no, so only a Vortox has the Storyteller say yes."""
+    inform(game, p, name, [{'yes': truth}], [{'yes': True}, {'yes': False}] if possible or vortox(game.g) else [{'yes': False}], target=target)
 
 
 def count(game, p, name, truth, most, target=None, span=0, true=None):
@@ -86,6 +87,13 @@ def a_false_good(g, p, q, r):
         return q.shown if q.deluded and q.shown != p.shown else g.fake_good(r, avoid=(p.shown,))
     free = [c for c in g.script.good if c not in (q.character, p.shown) and c not in g.bluffs]
     return r.choice([c for c in free if c not in g.in_play()] or free)
+
+
+def a_false_evil(g, q, r):
+    """An evil character to show wrongly for q: usually one that is in play, so that it could be true."""
+    free = [c for c in g.script.evil if c != q.character]
+    mine = [p.character for p in g.players if p.evil and p.character in free]
+    return r.choice(mine if mine and r.random() < POLICY['false_evil_in_play'] else free)
 
 
 # ---- changes ---------------------------------------------------------------------------------------
@@ -136,10 +144,17 @@ class Dreamer(Role):
         return Ask('Choose a player (not yourself): you learn one good and one evil character, and one of the two is '
                    'theirs.', options=game.others(p))
 
+    async def act(self, game, p, targets, character, n):
+        """The character an evil player claims is what the official advice would show with their real one."""
+        t = game.g[targets[0]]
+        said = game.speech_before(t) if t.evil else []
+        p.memory['claim'] = await game.referee.claimed(t, said, game) if said else None
+
     def inform(self, game, p, n):
         if not game.chosen.get(p.name):
             return
         g, t = game.g, game.g[game.chosen[p.name][0]]
+        claim = p.memory.get('claim')
         good, evil = g.script.good, g.script.evil
         mine = t.character in good
         seen = g.registers_as(t)
@@ -148,13 +163,15 @@ class Dreamer(Role):
         def true(r):
             as_ = g.sample_character(t, r)
             if as_ != t.character:  # the Spy as a good character, or the Recluse as an evil one
-                return {'characters': [as_, r.choice(evil)] if as_ in good else [a_false_good(g, p, t, r), as_]}
+                return {'characters': [as_, a_false_evil(g, t, r)] if as_ in good else [a_false_good(g, p, t, r), as_]}
             if mine:
-                return {'characters': [t.character, r.choice(evil)]}
+                return {'characters': [t.character, a_false_evil(g, t, r)]}
+            if claim in good and claim != p.shown and r.random() < POLICY['dreamer_shows_claim']:
+                return {'characters': [claim, t.character]}
             return {'characters': [a_false_good(g, p, t, r), t.character]}
 
         def false(r):
-            return {'characters': [a_false_good(g, p, t, r), r.choice([e for e in evil if e != t.character])]}
+            return {'characters': [a_false_good(g, p, t, r), a_false_evil(g, t, r)]}
         inform(game, p, 'Dreamer', truths, [{'characters': [c, e]} for c in good for e in evil], true, false, t.name)
 
     def tell(self, value, target):
@@ -193,11 +210,16 @@ class Mathematician(Role):
                 "character's ability.").replace("player' abilities have", "player's ability has")
 
 
+def happened(game, kind_):
+    """Whether anyone voted yes, or nominated, on the day just gone."""
+    return any(e['kind'] == kind_ and e['day'] == game.day - 1 and e['phase'] != 'night' and e['data'].get('yes', True) for e in game.events)
+
+
 class Flowergirl(Role):
     name = 'Flowergirl'
 
     def inform(self, game, p, n):
-        yes_no(game, p, 'Flowergirl', game.today.get('demon_voted', False))
+        yes_no(game, p, 'Flowergirl', game.today.get('demon_voted', False), possible=happened(game, 'vote'))
 
     def tell(self, value, target):
         return f'a Demon {"voted" if value["yes"] else "did not vote"} today.'
@@ -207,7 +229,7 @@ class TownCrier(Role):
     name = 'Town Crier'
 
     def inform(self, game, p, n):
-        yes_no(game, p, 'Town Crier', game.today.get('minion_nominated', False))
+        yes_no(game, p, 'Town Crier', game.today.get('minion_nominated', False), possible=happened(game, 'nomination'))
 
     def tell(self, value, target):
         return f'a Minion {"nominated" if value["yes"] else "did not nominate"} today.'
@@ -278,11 +300,15 @@ def statements(game, p, r):
 
     def evil_side():
         a, b = pick(2)
+        if (b.seat - a.seat) % len(g.players) > len(g.players) // 2:  # (all the way round would be true of any table)
+            a, b = b, a
         between = [q for q in g.players if (q.seat - a.seat) % len(g.players) < (b.seat - a.seat) % len(g.players) and q is not a]
         k = sum(q.evil for q in between)
         return (f'Going clockwise from {a.name} to {b.name}, there is at least one evil player between them.', k > 0) if between else same_team()
 
     def changed():
+        if game.day < 2:  # (after one night, almost surely not)
+            return one_of_three()
         return "Someone's character has changed since the game began.", any(c['character'] for c in game.changes)
 
     def evil_dead():
@@ -509,10 +535,11 @@ class EvilTwin(Role):
     def pick(self, game, p):
         g = game.g
         pool = [q for q in g.players if q.evil != p.evil]
-        townsfolk = [q.name for q in pool if q.character in g.script.townsfolk]
+        likely = [q for q in pool if q.alive] or pool  # (a dead twin would do nothing)
+        townsfolk = [q.name for q in likely if q.character in g.script.townsfolk]
 
         def style(r):
-            return {'players': [r.choice(townsfolk if townsfolk and r.random() < POLICY['twin_townsfolk'] else [q.name for q in pool])]}
+            return {'players': [r.choice(townsfolk if townsfolk and r.random() < POLICY['twin_townsfolk'] else [q.name for q in likely])]}
         p.memory['twin'] = game.decide(Choice(f'Evil Twin:{p.name}', [{'players': [q.name]} for q in pool], style))['players'][0]
 
     def setup(self, game, p):
