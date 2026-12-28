@@ -66,7 +66,7 @@ def fit(games, iters=40):
     columns = ([('rating', m) for m in models] + [('reads', m) for m in models] + [('leaks', m) for m in models]
                + [('edge', s) for s in scripts] + [('size', n) for n in sizes] + [('voice', '')])
     at = {c: i for i, c in enumerate(columns)}
-    sd = {'rating': RATING_SD, 'reads': VOICE_SD, 'leaks': VOICE_SD, 'edge': 1000, 'size': TERM_SD, 'voice': TERM_SD}
+    sd = {'rating': RATING_SD, 'reads': VOICE_SD, 'leaks': VOICE_SD, 'edge': TERM_SD, 'size': TERM_SD, 'voice': TERM_SD}
     X, y = np.zeros((len(games), len(columns))), np.array([g['won'] for g in games], float)
     for k, g in enumerate(games):
         for side, sign in (('good', 1), ('evil', -1)):
