@@ -380,3 +380,14 @@ character, and v17 games replay identically (`tests/test_replay.py`).
     checked, and whether a Witch's curse outlives the Witch.
   - The referee is told that "I am really the Sage, my other claim was a bluff" keeps a Sage madness, and that preferring a night
     kill to an execution is no hint of being the Mutant: two of the 12 rulings of "broke" in those 48 games were wrong that way.
+- **bmr-4, sv-6, ecp-4, cat-6, ext-5**: each day is shorter than the last: four rounds of conversations on day 1, then three, two, two,
+  and one from day 5. That is a common Storyteller's rule: Ben Burns, who runs games for the publisher, aims for three or four
+  private chats a player on day 1, then two or three, then two, then one or two
+  ([time management](https://sites.google.com/view/bakerybytheclocktower/advice/time-management-cw)).
+  - Why: good won 15 of 16 again on sv-5 (new deals), 30 of 32 with sv-4-talk, against 36 of 48 with whispers. On bmr-3 it won 11 of
+    the first 13. Eight readers went through the 16 sv-5 games asking why evil lost. They put it down to evil's own play first
+    (41%), then good's (25%), the way the table is run (12%), Storyteller choices (12%) and luck. The table feature nearly all of them
+    named was that every day was as long as the first with the dead talking throughout, so late in a game the dead did most of the
+    solving at leisure.
+  - Looked at and left alone: a quiet night when the Pit-Hag turns one Demon into another, which readers said helps good. It is
+    the official advice, meant as a clue.

@@ -311,11 +311,17 @@ class DayTests(unittest.TestCase):
         self.assertEqual(sorted(said), sorted([(B, [C, D]), (C, [B, D]), (D, [B, C]), (B, [C, D])]))
         self.assertFalse(any('speaks' in t for t in g.buf[E]))
 
+    def test_days_of_conversations_get_shorter_and_days_of_whispers_do_not(self):
+        for talk, want in ((True, [4, 3, 2, 2, 1, 1]), (False, [4] * 6)):
+            g = Game({}, seed=1, script='sv', private_beats=4, conversations=talk)
+            self.assertEqual([g.private_rounds(d) for d in range(1, 7)], want)
+
     def test_the_conversation_prompt_leaves_the_rated_one_alone(self):
         from clocktower.prompts import player_system
         from clocktower.characters import SV
         s = player_system(10, private_beats=4, script=SV, conversations=True)
-        self.assertIn('private time: 4 rounds of private conversations', s)
+        self.assertIn('rounds of private conversations, four on day 1, three on day 2, two on day 3, two on day 4 and one a day '
+                      'after that.', s)
         self.assertNotIn('beat', s)
         self.assertNotIn('{P', s)
 

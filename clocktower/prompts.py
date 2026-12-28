@@ -256,6 +256,12 @@ def private_time(script, rounds=None, conversations=None):
     return rounds or (4 if conversations else 6), conversations
 
 
+def private_rounds(day, beats, conversations):
+    """Rounds of private time on this day. Conversations follow a Storyteller's usual advice that each day is a little shorter
+    than the last: 4 on day 1, then 3, 2, 2 and 1 from day 5."""
+    return max(1, beats - (0, 1, 2, 2, 3)[min(day, 5) - 1]) if conversations else beats
+
+
 def player_system(n=9, memory='reasoning', private_beats=None, script=TB, conversations=None):
     """The player system prompt for an n-player game on `script` with `private_beats` beats of private time. `memory`
     says truthfully whether the model's own earlier thinking carries over ('reasoning') or only its replies
@@ -263,8 +269,10 @@ def player_system(n=9, memory='reasoning', private_beats=None, script=TB, conver
     private_beats, conversations = private_time(script.key, private_beats, conversations)
     text = _PLAYER_SYSTEM
     if conversations:
+        *days, rest = (WORDS[private_rounds(d, private_beats, True)] for d in range(1, 6))
+        shorter = ', '.join(f'{r} on day {d}' for d, r in enumerate(days, 1)) + f' and {rest} a day after that'
         i, j = text.index('Each day has two parts, each'), text.index('Nominations go in rounds.')
-        text = (text[:i] + CONVERSATIONS + text[j:]).replace('at most one, during private time only; [] for none.',
+        text = (text[:i] + CONVERSATIONS.replace('{DAYS}', shorter) + text[j:]).replace('at most one, during private time only; [] for none.',
                                                              'at most one, during private time only; [] for none. When you answer someone, it '
                                                              'goes to everyone in that conversation.')
     for slot, words in SCRIPT_TEXT[script.key].items():
@@ -275,8 +283,8 @@ def player_system(n=9, memory='reasoning', private_beats=None, script=TB, conver
 
 
 CONVERSATIONS = """Each day has two parts.
-First, private time: {P} rounds of private conversations. As at a real table, you can be in only one conversation at a time. On your turn, if you are still free, you are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. If someone else gets to them first your whisper is not sent, and you may get another try. Whoever was approached can answer, and whoever started the conversation has the last word. With only {P} rounds a day you cannot talk to everyone, so choose carefully. A conversation is completely private: nobody else hears the words, or even that you talked. No one can address the whole town during private time.
-Then the town square: everything said is heard by everyone, and there is no whispering. Each player gets three turns to speak, in a random order, a few players at a time: those in a group speak at the same moment, and you see everything said before your turn. Then the Storyteller opens nominations, which are public too. Every day runs the same way.
+First, private time: rounds of private conversations, {DAYS}. As at a real table, you can be in only one conversation at a time. On your turn, if you are still free, you are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. If someone else gets to them first your whisper is not sent, and you may get another try. Whoever was approached can answer, and whoever started the conversation has the last word. With so few rounds you cannot talk to everyone, so choose carefully. A conversation is completely private: nobody else hears the words, or even that you talked. No one can address the whole town during private time.
+Then the town square: everything said is heard by everyone, and there is no whispering. Each player gets three turns to speak, in a random order, a few players at a time: those in a group speak at the same moment, and you see everything said before your turn. Then the Storyteller opens nominations, which are public too. Every day runs this way.
 """
 _PLAYER_SYSTEM = """You are one of {N} players in a game of Blood on the Clocktower, using the {SCRIPT} script. The game is played over text: a town square that everyone reads, plus private whispers. A Storyteller runs the game, gives out information at night and resolves abilities. Every other seat is a different player; you control only your own.
 

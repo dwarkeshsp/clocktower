@@ -45,7 +45,7 @@ from .agents import HumanSeat
 from .characters import ABILITY, SCRIPTS, SETUPS, kind
 from .game import WORDS, plain
 from .llm import OPENAI_PREFIXES, TLS, BudgetExceeded, Ledger, limiter, make_client
-from .prompts import player_system, private_time
+from .prompts import player_system
 from .referee import REFEREE
 from .render import render, visible
 
@@ -1021,7 +1021,7 @@ class Table:
                 'deadline': human.deadline, 'words': WORDS['vote' if req.kind == 'vote' else
                                                            'defense' if req.kind == 'defense' else 'beat'],
                 'whisper_words': WORDS['whisper']},
-            'script': self.config['script'], 'rounds': private_time(self.config['script'], self.args.private_beats)[0], 'waiting': req is None and not over, 'timer': self.config['timer'],
+            'script': self.config['script'], 'rounds': game.private_rounds(max(day, 1)) if game else None, 'waiting': req is None and not over, 'timer': self.config['timer'],
             'progress': self.progress(seat, len(players)) if game and not over else None,
             'spent': spent, 'paid_by': self.paid_by, 'over': over, 'error': self.error, 'host': p['host'], 'home': HOME,
         }

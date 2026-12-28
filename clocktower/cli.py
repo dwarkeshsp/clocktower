@@ -45,7 +45,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GAMES = ROOT / 'games'
 PROTOCOL = 'v17'  # frozen (docs/PROTOCOL.md); a change that affects play bumps it and adds to docs/protocol-history.md
 RUNS = GAMES / PROTOCOL  # new games go here by default
-PROTOCOLS = {'tb': PROTOCOL, 'bmr': 'bmr-3', 'sv': 'sv-5', 'ecp': 'ecp-3', 'cat': 'cat-5', 'ext': 'ext-4'}  # each script's own protocol; only Trouble Brewing's is frozen and rated
+PROTOCOLS = {'tb': PROTOCOL, 'bmr': 'bmr-4', 'sv': 'sv-6', 'ecp': 'ecp-4', 'cat': 'cat-6', 'ext': 'ext-5'}  # each script's own protocol; only Trouble Brewing's is frozen and rated
 
 
 @dataclass
@@ -399,7 +399,8 @@ def main(argv=None):
     for name in ('run', 'play', 'sim'):
         p = sub.add_parser(name, help=helps[name])
         p.add_argument('--seed', type=int)
-        p.add_argument('--private-beats', type=int, help='rounds of private time each day (default: 6 for Trouble Brewing, 4 for the others)')
+        p.add_argument('--private-beats', type=int, help='rounds of private time each day (default: 6 for Trouble Brewing; for the others 4 on '
+                                                            'day 1 and fewer later)')
         p.add_argument('--conversations', action=argparse.BooleanOptionalAction, help='private time is conversations, one at a time for '
                                                                                  'each player (default: all scripts but Trouble Brewing)')
         p.add_argument('--script', choices=tuple(SCRIPTS), default='tb',

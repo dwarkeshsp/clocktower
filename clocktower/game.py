@@ -27,7 +27,7 @@ from .llm import BudgetExceeded, SeatFailed
 class Halted(RuntimeError):
     """An operator asked this one game to stop (a STOP file in its folder); it resumes from its checkpoint."""
 from . import probe
-from .prompts import dawn_narration, private_time
+from .prompts import dawn_narration, private_rounds, private_time
 from .referee import PatternReferee
 from .render import render
 from .roles import BLUFFS
@@ -599,14 +599,18 @@ class Game:
         await self.turns(n, order, 'beat', f'Day {n}, {"private time" if private else "town square"} {k} of {total}',
                          tail, WORDS['beat'], beat=k, private=private, note=note)
 
+    def private_rounds(self, day):
+        return private_rounds(day, self.private_beats, self.conversations)
+
     async def talk(self, n, k):
         """One round of private conversations. A player is in one at a time, as at a real table: in a random order, a few at
         a time, those still free see who else is free and may go up to one or two of them. Two after the same player at the
         same moment: one gets there first, and the other may try again later in the round. Then whoever was approached
         answers, and whoever started it has the last word."""
         self.emit('header', {'text': f'Day {n} · private time {k}'})
-        left = self.private_beats - k
-        head = f'Day {n}, private time {k} of {self.private_beats} ({left} more round{"" if left == 1 else "s"} today after this one)'
+        total = self.private_rounds(n)
+        left = total - k
+        head = f'Day {n}, private time {k} of {total} ({left} more round{"" if left == 1 else "s"} today after this one)'
         queue, size = list(self.names), math.ceil(len(self.names) / self.waves)
         self.rng.shuffle(queue)
         talks, busy, missed = [], set(), set()
@@ -888,7 +892,7 @@ class Game:
     async def daytime(self, n):
         g = self.g
         g.executed_death, self.executed_today = None, False
-        for private, total in ((True, self.private_beats), (False, self.public_beats)):
+        for private, total in ((True, self.private_rounds(n)), (False, self.public_beats)):
             for k in range(1, total + 1):
                 await (self.talk(n, k) if private and self.conversations else self.beat(n, k, private))
                 if g.winner:
