@@ -25,6 +25,7 @@ def player_schema(names, script=TB):
     return _obj({
         'say': {'type': 'string'},
         'whispers': {'type': 'array', 'items': _obj({'to': {'type': 'array', 'items': name}, 'text': {'type': 'string'}})},
+        'turn_to': _nullable(name),
         'nominate': _nullable(name),
         'vote': _nullable({'type': 'boolean'}),
         'targets': {'type': 'array', 'items': name},

@@ -167,7 +167,7 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
     script = SCRIPTS[getattr(args, 'script', 'tb')]
     names = ALL_NAMES[:len(characters) if characters else table_size(args.players, seed)]
     game = Game({}, None, names=names, seed=seed, private_beats=args.private_beats,
-                public_beats=args.public_beats, max_days=args.days, waves=args.waves, characters=characters,
+                public_beats=args.public_beats, show_meetings=getattr(args, 'show_meetings', False), max_days=args.days, waves=args.waves, characters=characters,
                 minion=minion, out=out, probes=getattr(args, 'probes', False), script=script.key, demon=demon)
     if env is None:  # sim: random players, no API
         rng = random.Random(seed + 1)
@@ -197,7 +197,7 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
         game.meta['models'][name] = model if effort == args.effort else f'{model}@{effort}'
         if model == 'random':
             return random_seat(name, bots, names, script)
-        system = player_system(len(names), spec(model)['memory'], game.private_beats, script)
+        system = player_system(len(names), spec(model)['memory'], game.private_beats, script, game.show_meetings)
         billing = {'api_billing': getattr(args, 'claude_code_api_billing', False)} if model.startswith(
             CLAUDE_CODE_PREFIX) else {}
         c = conversation(env.client, system, player_schema(names, script), label=name, ledger=env.ledger,
@@ -215,12 +215,12 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
               'evil_memory': spec(_model((args.evil_model or args.model).split(',')[0], '')[0])['memory'],
               'storyteller': 'scripted', 'seating': getattr(args, 'seating', 'teams'),
               'seed': seed,
-              'private_beats': game.private_beats, 'public_beats': args.public_beats,
+              'private_beats': game.private_beats, 'public_beats': args.public_beats, 'show_meetings': game.show_meetings,
               'whispers': 'private', 'waves': args.waves, 'minion': minion,
               'max_days': args.days, 'human': bool(humans), 'characters': characters, 'probes': args.probes,
               'openai_tier': 'flex' if args.flex else 'default',
               'players': len(names), 'players_arg': str(args.players),
-              'player_prompt_sha': hashlib.sha256(player_system(len(names), private_beats=game.private_beats, script=script).encode()).hexdigest()[:12]}
+              'player_prompt_sha': hashlib.sha256(player_system(len(names), private_beats=game.private_beats, script=script, show_meetings=game.show_meetings).encode()).hexdigest()[:12]}
     if uses_claude_code(args):  # what `cost` means in this game's logs: this start's billing (run_batch checked it)
         from .llm_claude_code import login
         checked = login(getattr(args, 'claude_code_api_billing', False))
@@ -402,8 +402,9 @@ def main(argv=None):
         p.add_argument('--demons', help='comma-separated Demon for game 1, 2, ... (scripts with several; default: in rotation)')
         p.add_argument('--minions', help='comma-separated guaranteed Minion for game 1, 2, ... (tournament passes a balanced choice; '
                                             'default for a bare run: by seed)')
-        p.add_argument('--public-beats', type=int, default=3, help='town-square beats before nominations')
-        p.add_argument('--waves', type=int, default=3, help='groups per beat; later groups see earlier ones')
+        p.add_argument('--public-beats', type=int, default=1, help='town-square remarks per player (half as many again on day 1)')
+        p.add_argument('--show-meetings', action='store_true', help='everyone sees who talks to whom in private time (a test: such games are not rated)')
+        p.add_argument('--waves', type=int, default=5, help='groups per round of private time; later groups see who is still free')
         p.add_argument('--days', type=int, default=15, help='stop after this many days')
         p.add_argument('--players', default='10-12', metavar='N or A-B',
                        help='table size, 5-15 (official Trouble Brewing setup for that count); a range such as '

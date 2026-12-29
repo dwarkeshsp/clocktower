@@ -23,14 +23,18 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
   a player killed tonight gets nothing).
 - Private time: rounds of conversations, four on day 1, then three, two, two, and one from day 5. A player (the dead too)
   is in one conversation at a time. Those still free, a few at a time, see who else is free and may whisper to one or two of
-  them; whoever is approached can answer, and whoever started it has the last word. Nobody else learns that they talked.
-- Town square: 3 rounds of public speech; no whispers.
-- Turn order in every round is random, in 3 waves: a wave acts at once, later waves see earlier ones.
-- Nominations: every living player who hasn't nominated today is asked at once; one nomination
-  is taken at random; the nominee defends; a third of the
-  table, dead or alive, gets to comment, first whoever the two of them just named and then others at random; then a clockwise vote with
-  a running tally. Rounds continue until nobody nominates.
-- Nothing ends a part early. Abilities used out loud, such as the Slayer's, can be used on any public turn.
+  them; whoever is approached can answer, and whoever started it has the last word of the round. The
+  two may then stay together for the next round, which costs them the chance to meet anyone else in it, or walk away; players are
+  told this tradeoff. Nobody else learns that they talked.
+- Private rounds go in 5 groups, in random order: a group acts at once, and later groups see who is still free.
+- **The open floor**: everyone hears everything, and one person speaks at a time. A speaker may turn to someone, who goes next;
+  otherwise the floor is offered to whoever has had it least. Passing takes no time. After four remarks in a row between the same
+  two, someone else gets in. It ends when time is up or nobody has more to add. Players are told all of this.
+- Town square: one open floor, of one and a half remarks per player on day 1 and one on later days. No whispers.
+- Nominations: every living player who hasn't nominated today is asked at once; one nomination is taken at random; the nominee
+  defends; the floor is open for half a remark per player; then a clockwise vote with a running tally, and the floor is open again
+  for a fifth of a remark per player. Rounds continue until nobody nominates, which can be at once.
+- Abilities used out loud, such as the Slayer's, can be used on any public turn.
 - Standard rules for thresholds, ties, ghost votes and every character (`clocktower/roles/`).
 - Word limits per turn: 150 for speech, whispers, accusations and comments, 200 for a defense, 60
   for a vote remark; longer text is cut and ends in "...", the same for every model.

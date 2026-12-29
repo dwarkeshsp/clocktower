@@ -6,6 +6,7 @@ from clocktower.agents import RandomSeat, ScriptedStoryteller
 from clocktower.characters import SCRIPTS
 from clocktower.game import NAMES, Game
 from clocktower.llm import Reply
+from clocktower.prompts import player_system, public_time
 from clocktower.roles.tb import chef_choice, info_text, pair_choice
 from clocktower.state import Grimoire, setup_error
 from clocktower.storyteller import POLICY
@@ -155,34 +156,57 @@ class DayTests(unittest.TestCase):
                 return {'vote': name in yes}
         return policy
 
-    def test_only_a_few_comment_before_a_vote(self):
+    def floor(self, act, time=100, line=(), to=None):
+        """An open floor where `act(name, turn)` is what a player does when it reaches them. Returns who was asked and who spoke."""
         asked = []
-        vote = self.nominate(C, D)
 
         def policy(name, req):
+            asked.append(name)
+            return act(name, len(asked), req)
+        g = self.prepared(BASE, policy)
+        run(g.floor(1, 'comment', 'Day 1', 'Speak.', time, 'before the vote', line, to))
+        return g, asked, [e['data']['speaker'] for e in g.events if e['kind'] == 'say']
+
+    def test_whoever_is_turned_to_speaks_next(self):
+        g, asked, said = self.floor(lambda n, k, r: {'say': 'Well?', 'turn_to': E}, time=2, line=[A], to=C)
+        self.assertEqual(said, [C, E])
+        self.assertIn(f'{C}, to {E}: Well?', g.buf[A])
+        called = []
+        self.floor(lambda n, k, r: called.append('turned to you' in r.prompt) or {'say': '', 'turn_to': E}, line=[A], to=C)
+        self.assertEqual(called, [True] + [False] * 7)  # only someone who speaks can turn to anyone; the last speaker waits
+
+    def test_the_floor_goes_round_everyone_and_passing_takes_no_time(self):
+        g, asked, said = self.floor(lambda n, k, r: {'say': 'Hm.'}, time=9)
+        self.assertEqual(sorted(said), sorted(NAMES))
+        g, asked, said = self.floor(lambda n, k, r: {'say': 'Hm.'} if n in (B, F) and k < 30 else None, time=2)
+        self.assertEqual(set(said), {B, F})
+        g, asked, said = self.floor(lambda n, k, r: None)
+        self.assertEqual(sorted(asked), sorted(NAMES))  # nobody has anything to say: it ends, each asked once
+
+    def test_two_people_cannot_hold_the_floor(self):
+        other = {C: D, D: C}
+        g, asked, said = self.floor(lambda n, k, r: {'say': 'You!', 'turn_to': other.get(n, C)}, time=5, line=[C, D], to=C)
+        self.assertEqual(said[:2], [C, D])
+        self.assertNotIn(said[2], (C, D))
+        self.assertEqual(said[3], C)
+
+    def test_an_accused_can_turn_to_someone_and_the_town_can_react_to_the_vote(self):
+        def policy(name, req):
+            if req.kind == 'nominate' and name == C and D in req.options:
+                return {'nominate': D, 'say': 'I accuse you.'}
+            if req.kind == 'defense':
+                return {'say': f'{F} can clear me.', 'turn_to': F}
             if req.kind == 'comment':
-                asked.append(name)
-            return vote(name, req)
-        run(self.prepared(BASE, policy).nominations())
-        self.assertEqual(len(asked), 3)
-        self.assertFalse({C, D} & set(asked))
-
-    def test_whoever_was_just_spoken_of_comments_first(self):
-        for seed in range(10):
-            asked = []
-
-            def policy(name, req):
-                if req.kind == 'nominate' and name == C and D in req.options:
-                    return {'nominate': D, 'say': f"{H}'s result points at you."}
-                if req.kind == 'defense':
-                    return {'say': f'Ask {I}, not me!'}
-                if req.kind == 'comment':
-                    asked.append(name)
-            g = self.prepared(BASE, policy)
-            g.rng = random.Random(seed)
-            run(g.nominations())
-            self.assertLessEqual({H, I}, set(asked))
-            self.assertEqual(len(asked), 3)
+                return {'say': 'after' if 'after the vote' in req.prompt else 'before'}
+            if req.kind == 'vote':
+                return {'vote': False}
+        g = self.prepared(BASE, policy)
+        run(g.nominations())
+        log = [(e['kind'], e['data'].get('text')) for e in g.events if e['kind'] in ('defense', 'say', 'vote')]
+        self.assertEqual([k for k, _ in log], ['defense'] + ['say'] * 5 + ['vote'] * 9 + ['say'] * 2)
+        self.assertEqual({t for k, t in log[1:6]}, {'before'})
+        self.assertEqual({t for k, t in log[-2:]}, {'after'})
+        self.assertEqual(next(e['data']['speaker'] for e in g.events if e['kind'] == 'say'), F)
 
     def test_execution_needs_half_the_living(self):
         g = self.prepared(BASE, self.nominate(C, D, yes=[A, B, C, E]))
@@ -228,15 +252,15 @@ class DayTests(unittest.TestCase):
     def test_slayer(self):
         chars = ['Imp', 'Poisoner', 'Slayer', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Recluse']
         g = self.prepared(chars, lambda n, r: {'slayer_shot': A} if n == D else None)  # fake Slayer
-        run(g.beat(1, 1))
+        run(g.square(1))
         self.assertTrue(g.g[A].alive)
         g = self.prepared(chars, lambda n, r: {'slayer_shot': A} if n == C else None)
         run(g.talk(1, 1))  # no shots in private time
         self.assertIsNone(g.g.winner)
-        run(g.beat(1, 1))
+        run(g.square(1))
         self.assertEqual(g.g.winner, 'good')
         g = self.prepared(chars, lambda n, r: {'slayer_shot': I} if n == C else None, decisions={f'Slayer:{I}': {'yes': True}})
-        run(g.beat(1, 1))
+        run(g.square(1))
         self.assertFalse(g.g[I].alive)
         self.assertIsNone(g.g.winner)
 
@@ -277,8 +301,8 @@ class DayTests(unittest.TestCase):
         said = [e for e in g.events if e['kind'] == 'whisper']
         self.assertTrue(said and all(sorted(e['to']) == [A, B] for e in said))
         self.assertEqual(sum('psst' in x for x in g.buf[C]), 0)
-        run(g.beat(1, 1))
-        self.assertEqual(sum(e['kind'] == 'say' for e in g.events), 9)
+        run(g.square(1))
+        self.assertEqual(sum(e['kind'] == 'say' for e in g.events), 14)  # one and a half remarks each on day 1
         self.assertEqual(sum(e['kind'] == 'whisper' for e in g.events), len(said))
 
     def test_nobody_else_learns_that_a_whisper_happened(self):
@@ -331,9 +355,69 @@ class DayTests(unittest.TestCase):
         self.assertEqual(sorted(said), sorted([(B, [C, D]), (C, [B, D]), (D, [B, C]), (B, [C, D])]))
         self.assertFalse(any('speaks' in t for t in g.buf[E]))
 
+    def talkers(self, wants, stays, rounds=2):
+        """A few rounds in which `wants` (a function of the round) is whom each free player goes up to, everyone answers and has
+        the last word, and only those in `stays` stay on for another round. Returns the whispers of each round."""
+        asked = self.asked = []
+
+        def act(name, req):
+            asked.append((req.beat, name, req.prompt))
+            to = wants(req.beat).get(name) if 'you are free' in req.prompt else [A]
+            if not to or ('you stay and spend' in req.prompt or 'you spend this round' in req.prompt) and name not in stays:
+                return {'whispers': []}
+            return {'whispers': [{'to': to, 'text': f'{name} speaks'}]}
+        g = self.prepared(BASE, act)
+        out = []
+        for k in range(1, rounds + 1):
+            before = len(g.events)
+            run(g.talk(1, k))
+            out.append([(e['data']['from'], e['data']['to']) for e in g.events[before:] if e['kind'] == 'whisper'])
+        return g, out
+
+    def test_those_who_stay_go_on_talking_and_meet_nobody_else(self):
+        g, (one, two) = self.talkers(lambda k: {B: [C]} if k == 1 else {D: [B]}, {B, C})
+        self.assertEqual(one, [(B, [C]), (C, [B]), (B, [C])])
+        self.assertEqual(two, [(C, [B]), (B, [C]), (C, [B])])  # whoever didn't have the last word speaks first
+        self.assertIn(f'({B} is already talking to someone else, so your whisper was not sent.)', g.buf[D])
+        self.assertFalse([x for k, x, prompt in self.asked if k == 2 and x in (B, C) and 'you are free' in prompt])
+
+    def test_whoever_walks_away_is_free_the_same_round(self):
+        for stays in (set(), {C}, {B}):
+            g, (one, two) = self.talkers(lambda k: {B: [C]} if k == 1 else {B: [D]}, stays)
+            self.assertIn((B, [D]), two)
+            self.assertEqual((C, [B]) in two, stays == {C})
+            self.assertEqual(any('walked away' in e['data'].get('text', '') for e in g.events if e['kind'] == 'notice'), stays == {C})
+            self.assertEqual({x for k, x, prompt in self.asked if k == 2 and 'you are free' in prompt} >= {B, C}, True)
+
+    def test_meetings_are_seen_only_when_the_switch_is_on(self):
+        for on in (False, True):
+            def act(name, req):
+                return {'whispers': [{'to': [C], 'text': 'psst'}]} if name in (B, C) else None
+            g = self.prepared(BASE, act)
+            g.show_meetings = on
+            run(g.talk(1, 1))
+            run(g.talk(1, 2))
+            seen = [t for t in (*g.buf[A], *(t for name, _, t in g.texts if name == A)) if 'to talk.)' in t]
+            self.assertEqual([e['to'] for e in g.events if e['kind'] == 'meeting'][:1], ['public'] if on else [])
+            self.assertEqual(bool(seen), on)
+            self.assertFalse(any('psst' in t for t in g.buf[A]))
+            self.assertEqual('everyone sees who is talking' in player_system(show_meetings=on), on)
+
+    def test_one_of_three_can_walk_away(self):
+        g, (one, two) = self.talkers(lambda k: {B: [C, D]} if k == 1 else {D: [E]}, {B, C})
+        self.assertIn((D, [E]), two)
+        self.assertEqual([x for x, to in two if B in (x, *to) and D not in to], [B, C])
+
+    def test_nobody_is_asked_to_stay_past_the_last_round_or_the_day(self):
+        g, rounds = self.talkers(lambda k: {B: [C]}, {B, C}, rounds=4)
+        self.assertEqual(g.talking, [])
+        self.assertTrue([p for k, x, p in self.asked if k == 3 and 'both stay' in p])
+        self.assertFalse([p for k, x, p in self.asked if k == 4 and 'both stay' in p])
+
     def test_days_get_shorter(self):
         g = Game({}, seed=1)
         self.assertEqual([g.private_rounds(d) for d in range(1, 7)], [4, 3, 2, 2, 1, 1])
+        self.assertEqual([public_time(d, 10) for d in range(1, 4)], [15, 10, 10])
 
     def test_the_prompt_states_how_days_run_the_same_way_on_every_script(self):
         from clocktower.prompts import player_system
@@ -379,8 +463,7 @@ class DayTests(unittest.TestCase):
         run(g.nominations())
         kinds = [e['kind'] for e in g.events if e['kind'] in ('nomination', 'defense', 'say', 'vote')]
         self.assertEqual(kinds[:2], ['nomination', 'defense'])
-        self.assertEqual(kinds[2:5], ['say'] * 3)  # a third of the table
-        self.assertEqual(kinds[5:], ['vote'] * 9)
+        self.assertEqual(kinds[2:], ['say'] * 5 + ['vote'] * 9 + ['say'] * 2)
 
     def test_slayer_can_shoot_during_nominations(self):
         chars = ['Imp', 'Poisoner', 'Slayer', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Recluse']
@@ -390,7 +473,6 @@ class DayTests(unittest.TestCase):
             if req.kind == 'comment' and name == C:
                 return {'slayer_shot': A}
         g = self.prepared(chars, policy)
-        g.rng.sample = lambda pool, k: [C, *(x for x in pool if x != C)][:k]  # the Slayer is drawn to comment
         run(g.nominations())
         self.assertEqual(g.g.winner, 'good')
         self.assertFalse(any(e['kind'] == 'vote' for e in g.events))
@@ -400,7 +482,7 @@ class DayTests(unittest.TestCase):
         run(g.daytime(1))
         beats = [e['data']['text'] for e in g.events if e['kind'] == 'header' and '·' in e['data']['text']]
         self.assertEqual(beats, [f'Day 1 · private time {k}' for k in range(1, 5)]
-                         + [f'Day 1 · town square {k}' for k in (1, 2, 3)])
+                         + ['Day 1 · town square'])
 
     def test_mayor_wins_with_three_alive_and_no_execution(self):
         chars = ['Imp', 'Poisoner', 'Mayor', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Saint']
@@ -1076,7 +1158,7 @@ class CheckpointTests(unittest.TestCase):
         chars = ['Imp', 'Poisoner', 'Monk', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Saint']
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / 'g'
-            first = game(chars, out=out, probes=False)
+            first = game(chars, out=out, probes=False, max_days=30)
             first.private_beats = first.public_beats = 1
             night = first.night
 
@@ -1089,7 +1171,7 @@ class CheckpointTests(unittest.TestCase):
             self.assertTrue(r['reason'].startswith('halted'))
             self.assertTrue((out / 'checkpoint.pkl').exists())
             (out / 'STOP').unlink()
-            again = game(chars, out=out, probes=False)
+            again = game(chars, out=out, probes=False, max_days=30)
             again.private_beats = again.public_beats = 1
             self.assertIsNotNone(run(again.run())['winner'])
 

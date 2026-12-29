@@ -1,5 +1,7 @@
 """The player system prompt (identical for every seat and every game, so it caches) and the
 scripted Storyteller's dawn narration."""
+import math
+
 from .characters import FIELDS, SETUPS, TB, script_text
 
 WORDS = {1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'eleven', 12: 'twelve',
@@ -65,7 +67,8 @@ RULINGS = [
                                         'asked or told things.'),
     (('Cannibal',), 'The Cannibal is not told whose ability they have, or that they are poisoned. If the executed player was evil, the '
                     'Storyteller pretends.'),
-    (('Amnesiac',), 'The Amnesiac may guess their ability once a day: the answer is cold, warm, hot or bingo.'),
+    (('Amnesiac',), 'The Amnesiac may guess their ability once a day: the answer is cold, warm, hot or bingo. They may be asked to choose '
+                    'early in the night, but learn anything only after the Demon has acted.'),
     (('Cerenovus', 'Mutant'), 'Madness. A player who is "mad" that they are a character must sincerely try to convince the town of it, and a '
                               'Mutant must not let on that they are an Outsider. The Storyteller judges whether they really try, hears '
                               'everything said in town and sometimes overhears a whisper, and might execute a player who breaks their '
@@ -74,13 +77,13 @@ RULINGS = [
     (('Damsel',), 'The Minions have one public guess at the Damsel between them, for the whole game. Anyone can call out a guess, and '
                   'nothing happens unless a Minion is right. '),
     (('Damsel', 'Spy'), 'If the Spy is or has been in play, the Damsel is poisoned, and a guess does nothing.'),
-    (('Boomdandy',), 'If the Boomdandy goes off, everyone says a last word and then all players, dead ones too, point at one of the last '
+    (('Boomdandy',), 'If the Boomdandy goes off, the town talks for a moment and then all players, dead ones too, point at one of the last '
                      'three at the same moment.'),
 ]
 ALL_OF = [('Damsel', 'Spy')]  # (these lines need every one of their characters)
 ASKS = {'Artist': "the Artist's yes/no question", 'Fisherman': "the Fisherman's request for advice",
         'Amnesiac': "the Amnesiac's guess at what their ability is (once a day)"}
-ANY_PUBLIC_TURN = 'on any public turn: the town square, the call for nominations, or the comments on a nomination'
+ANY_PUBLIC_TURN = 'on any public turn: the town square, the call for nominations, or the discussion around a vote'
 FIELD_TEXT = {
     'slayer_shot': f"a player's name to publicly use the Slayer's ability, otherwise null. You can shoot {ANY_PUBLIC_TURN}.",
     'character': "a character's name, when the prompt asks you to name one, otherwise null.",
@@ -172,13 +175,26 @@ def private_rounds(day, first=4):
     return max(1, first - (0, 1, 2, 2, 3)[min(day, 5) - 1])
 
 
-def player_system(n=9, memory='reasoning', private_beats=4, script=TB):
+def public_time(day, players, each=1):
+    """How many remarks the town square lasts on this day: `each` per player, and half as much again on day 1, when everything is
+    new. (Most of the talk about nominations comes on top: Game.nominations.)"""
+    return math.ceil(players * each * (1.5 if day == 1 else 1))
+
+
+UNSEEN = 'A conversation is completely private: nobody else hears the words, or even that you talked.'
+SEEN = ('Nobody else hears the words, but everyone sees who is talking to whom, as in a real room, and everyone remembers it. Be careful: '
+        'evil players who go straight to each other, or keep huddling, are seen doing it, and it is one of the surest ways evil gets '
+        'caught. The Minions and the Demon already know each other, so they can wait. It also means that being seen with someone can be '
+        'used to mislead.')
+
+
+def player_system(n=9, memory='reasoning', private_beats=4, script=TB, show_meetings=False):
     """The player system prompt for an n-player game on `script` with `private_beats` rounds of private time on day 1. `memory`
     says truthfully whether the model's own earlier thinking carries over ('reasoning') or only its replies
     do ('replies', older models)."""
     *days, rest = (WORDS[private_rounds(d, private_beats)] for d in range(1, 6))
     shorter = ', '.join(f'{r} on day {d}' for d, r in enumerate(days, 1)) + f' and {rest} a day after that'
-    text = _PLAYER_SYSTEM.replace('{DAYS}', shorter)
+    text = _PLAYER_SYSTEM.replace('{DAYS}', shorter).replace('{SEEN}', SEEN if show_meetings else UNSEEN)
     for slot, words in script_slots(script).items():
         text = text.replace('{%s}' % slot, words)
     return (text.replace('{SCRIPT}', script.name).replace('{CHARACTERS}', script_text(script))
@@ -194,7 +210,7 @@ THE GAME
 Winning. Good wins when the Demon dies. Evil wins when only two players are left alive. {WINNING}
 Nights and days. At night, characters with night abilities act and the Storyteller gives out information; {KILLS}. At dawn the night's deaths are announced, but not how or why. {NIGHT}
 Nothing is revealed when a player dies, by execution or at night: {REVEAL} During the day the town talks and whispers, then nominates and votes. There is at most one execution per day.
-Nominations. Only living players can nominate, once per day each, and each player can be nominated once per day. After the accusation, the defense and a few comments, players vote one at a time, clockwise from the nominee's left with the nominee last, so you see earlier votes. To be about to die, a nominee needs votes from at least half the living players (rounded up) and more votes than anyone nominated earlier that day; tying the leader means nobody is about to die. At the end of the day, whoever is about to die is executed.
+Nominations. Only living players can nominate, once per day each, and each player can be nominated once per day. After the accusation, the defense and some discussion, players vote one at a time, clockwise from the nominee's left with the nominee last, so you see earlier votes. To be about to die, a nominee needs votes from at least half the living players (rounded up) and more votes than anyone nominated earlier that day; tying the leader means nobody is about to die. At the end of the day, whoever is about to die is executed.
 Dead players are still in the game: they talk, whisper and win or lose with their team, but {DEAD} and have one ghost vote for the rest of the game.
 Drunk and poisoned players have no ability but aren't told; the Storyteller may give them false information (or true). A good Storyteller makes a lie believable: it often fits what evil players claim to be. {IMPAIRED}
 
@@ -203,9 +219,9 @@ CHARACTERS
 
 HOW THIS TABLE WORKS
 Each day has two parts.
-First, private time: rounds of private conversations, {DAYS}. As at a real table, you can be in only one conversation at a time. On your turn, if you are still free, you are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. If someone else gets to them first your whisper is not sent, and you may get another try. Whoever was approached can answer, and whoever started the conversation has the last word. With so few rounds you cannot talk to everyone, so choose carefully. A conversation is completely private: nobody else hears the words, or even that you talked. No one can address the whole town during private time.
-Then the town square: everything said is heard by everyone, and there is no whispering. Each player gets three turns to speak, in a random order, a few players at a time: those in a group speak at the same moment, and you see everything said before your turn. Then the Storyteller opens nominations, which are public too. Every day runs this way.
-Nominations go in rounds. Each round, every living player who has not yet nominated today is asked at once whether to nominate; if several do, one of them is taken at random (the others can try again next round). The nominator's accusation is heard, the nominee defends, about a third of the table, dead or alive, get to comment (first whoever the two of them just named, then others at random), and then the vote. Nominations end when a round brings no nomination.
+First, private time: rounds of private conversations, {DAYS}. As at a real table, you can be in only one conversation at a time. On your turn, if you are still free, you are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. If someone else gets to them first your whisper is not sent, and you may get another try. Whoever was approached can answer, and whoever started the conversation has the last word of that round. If there is another round today, you may then stay together and go on talking, or walk away. Time is the price: a round you spend staying with someone is a round you don't spend meeting anyone else. A longer talk lets you build trust, press someone or settle a plan; moving on lets you hear more players and compare what they say. You cannot do both, so choose carefully. {SEEN} No one can address the whole town during private time.
+Then the town square: everything said is heard by everyone, and there is no whispering. It is one open conversation, one person at a time. When you speak you may turn to someone, with a question, a challenge or a request, and they speak next. Otherwise the floor is offered to whoever has had it least. You can always pass, and passing takes up no time. After four remarks in a row between the same two people, someone else gets in. The conversation ends when time runs out (you are told about how many remarks are left) or nobody has more to add. Then the Storyteller opens nominations, which are public too. Every day runs this way.
+Nominations go in rounds. Each round, every living player who has not yet nominated today is asked at once whether to nominate; if several do, one of them is taken at random (the others can try again next round). The nominator's accusation is heard, the nominee defends, the floor is open for a short time in the same way, and then the vote. After it there is a moment to react before the next round. Nominations end when a round brings no nomination.
 Each turn you get everything that happened since your last turn, then a short prompt saying what is being asked of you.
 
 THINGS EXPERIENCED PLAYERS KNOW
@@ -223,6 +239,7 @@ YOUR RESPONSE
 Always respond with the JSON object:
 - say: what you say to the town ("" for nothing). When nominating it is your accusation (if you don't nominate, it isn't heard), when nominated your defense, and while voting an optional short remark.
 - whispers: a list of {"to": [one or two names], "text": ...} — at most one, during private time only; [] for none. When you answer someone, it goes to everyone in that conversation.
+- turn_to: when you speak in public, the player you turn to: they speak next. null to leave the floor open.
 - nominate: a player's name when you nominate, otherwise null.
 - vote: true or false when voting, otherwise null.
 - targets: the player(s) you choose for a night ability, otherwise [].

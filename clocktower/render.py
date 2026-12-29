@@ -31,6 +31,7 @@ def render(ev, viewer, dead=()):
         return None
     k, d = ev['kind'], ev['data']
     nm = lambda n: _name(n, viewer, dead)
+    turned = lambda d: f", to {_name(d['to'], viewer)}" if d.get('to') else ''
     if k in ('intro', 'info', 'notice', 'text'):
         return d['text']
     if k == 'header':
@@ -43,12 +44,14 @@ def render(ev, viewer, dead=()):
             tail += f" {', '.join(d['risen'])} {'is' if len(d['risen']) == 1 else 'are'} alive again!"
         return (s + ' ' if s else '') + tail
     if k == 'say':
-        return f"{nm(d['speaker'])}: {d['text']}"
+        return f"{nm(d['speaker'])}{turned(d)}: {d['text']}"
     if k == 'whisper':
         to = ', '.join(nm(x) for x in d['to'])
         if viewer in ('storyteller', 'omniscient') or viewer == d['from'] or viewer in d['to']:
             return f"[whisper] {nm(d['from'])} → {to}: {d['text']}"
         return f"[{d['from']} whispered to {', '.join(d['to'])}]"
+    if k == 'meeting':
+        return f"({' and '.join(map(nm, d['players']))} {'go on talking' if d['still'] else 'step aside to talk'}.)"
     if k == 'whisper_log':
         sent = ' · '.join(f"{nm(p)} → {' and '.join(nm(x) for x in to) if to else 'no one'}" for p, to in d['sent'].items())
         return f"Who whispered to whom in private time {d['beat']}: {sent}"
@@ -79,7 +82,7 @@ def render(ev, viewer, dead=()):
     if k == 'virgin':
         return f"{d['nominator']} is executed immediately! The day ends."
     if k == 'defense':
-        return f"{nm(d['nominee'])} (defense): {d['text']}" if d['text'] else f"{nm(d['nominee'])} says nothing in their defense."
+        return f"{nm(d['nominee'])} (defense{turned(d)}): {d['text']}" if d['text'] else f"{nm(d['nominee'])} says nothing in their defense."
     if k == 'vote':
         ghost = ' (spending their ghost vote)' if d.get('ghost') else ''
         remark = f" — {d['text']}" if d.get('text') else ''
