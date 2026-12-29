@@ -43,7 +43,7 @@ from .schema import player_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 GAMES = ROOT / 'games'
-PROTOCOL = 'v21'  # one version for the whole engine; a change that affects play bumps it and adds to docs/protocol-history.md
+PROTOCOL = 'v22'  # one version for the whole engine; a change that affects play bumps it and adds to docs/protocol-history.md
 
 
 @dataclass
@@ -422,7 +422,7 @@ def main(argv=None):
                                 'team, picked by seed) or CHARACTER:MODEL (e.g. Imp:gpt-6-astra); MODEL@effort ok')
             p.add_argument('--seating', choices=seating.RULES, default='teams',
                            help='teams: one model a side; decoy: some good players also run on the evil model; random (seating.py)')
-            p.add_argument('--max-output', type=int, default=8000,
+            p.add_argument('--max-output', type=int, default=16000,
                            help='per-turn output ceiling, thinking included, identical for every model')
             p.add_argument('--budget', type=float, default=1000.0, help='cap on total spend in games/ledger.jsonl')
             p.add_argument('--concurrency', type=int, default=0,

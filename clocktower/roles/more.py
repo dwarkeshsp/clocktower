@@ -126,8 +126,9 @@ class Huntsman(Role):
             return
         if not g.works(p, 'Huntsman'):
             return game.failed(p)
-        free = [c for c in g.script.townsfolk if c not in g.in_play()]
-        transform(game, t, game.decide(Choice(f'Huntsman:{p.name}', [{'character': c} for c in free],
+        unused = [c for c in g.script.townsfolk if c not in g.in_play()]
+        free = [c for c in unused if c not in g.bluffs] or unused  # (one of the Demon's bluffs would expose whoever claims it)
+        transform(game, t, game.decide(Choice(f'Huntsman:{p.name}', [{'character': c} for c in unused],
                                               lambda r: {'character': r.choice(free)}))['character'], 'huntsman')
 
 

@@ -1,7 +1,7 @@
 """The player system prompt (identical for every seat and every game, so it caches) and the
 scripted Storyteller's dawn narration."""
 from .characters import FIELDS, SETUPS, TB, script_text
-from .pace import PACE, private_rounds
+from .pace import PACE, WORDS as LIMITS, private_rounds
 
 
 WORDS = {1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'eleven', 12: 'twelve',
@@ -172,9 +172,11 @@ MEMORY = {
 }
 
 
-SEEN = ('Nobody else hears the words, but everyone sees who is talking to whom, as in a real room, and everyone remembers it. Be careful: '
-        'evil players who go straight to each other, or keep huddling, are seen doing it, and it is one of the surest ways evil gets '
-        'caught. The Minions and the Demon already know each other, so they can wait.')
+SEEN = ('Nobody else hears the words, but everyone sees who is talking to whom, as in a real room, and remembers it: evil players who '
+        'go straight to each other, or keep huddling, are seen doing it.')
+
+LIMIT = (f'The table moves on after {LIMITS["beat"]} words, or {LIMITS["defense"]} for a defense and {LIMITS["vote"]} with a vote: nobody hears what comes after '
+         'that.')
 
 
 def player_system(n=9, memory='reasoning', private_beats=PACE['private_rounds'][0], script=TB):
@@ -183,7 +185,7 @@ def player_system(n=9, memory='reasoning', private_beats=PACE['private_rounds'][
     do ('replies', older models)."""
     *days, rest = (WORDS[private_rounds(d, private_beats)] for d in range(1, 6))
     shorter = ', '.join(f'{r} on day {d}' for d, r in enumerate(days, 1)) + f' and {rest} a day after that'
-    text = _PLAYER_SYSTEM.replace('{DAYS}', shorter).replace('{SEEN}', SEEN)
+    text = _PLAYER_SYSTEM.replace('{DAYS}', shorter).replace('{SEEN}', SEEN).replace('{LIMIT}', LIMIT)
     for slot, words in script_slots(script).items():
         text = text.replace('{%s}' % slot, words)
     return (text.replace('{SCRIPT}', script.name).replace('{CHARACTERS}', script_text(script))
@@ -219,12 +221,12 @@ GOOD TO KNOW
 
 HOW TO PLAY AND TALK
 How you play is up to you. There is no standard opening, no expected way to be good or evil, and nothing here is advice. Have your own plan and your own way of talking, take risks, and try things the others won't expect.
-Talk like a person at the table, not like a report. A few words are often enough, and you can always say nothing. If a point has been made, don't make it again.
+Talk like a person at the table, not like a report. A few words are often enough, and you can always say nothing. If a point has been made, don't make it again. {LIMIT}
 
 YOUR RESPONSE
 Always respond with the JSON object:
 - say: what you say to the town ("" for nothing). When nominating it is your accusation (if you don't nominate, it isn't heard), when nominated your defense, and while voting an optional short remark.
-- whispers: a list of {"to": [one or two names], "text": ...} — at most one, during private time only; [] for none. When you answer someone, it goes to everyone in that conversation.
+- whispers: a list of {"to": [one or two names], "text": ...} — at most one, during private time only; [] for none. When three of you are talking, name both to speak to both, or just one to keep it from the other.
 - turn_to: when you speak in public, the player you turn to: they speak next. null to leave the floor open.
 - nominate: a player's name when you nominate, otherwise null.
 - vote: true or false when voting, otherwise null.

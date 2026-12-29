@@ -429,9 +429,21 @@ class DayTests(unittest.TestCase):
         self.assertIn((D, [E]), two)
         self.assertEqual([x for x, to in two if B in (x, *to) and D not in to], [B, C])
 
+    def test_one_of_three_can_be_left_out(self):
+        said = []
+
+        def act(name, req):
+            to = [C, D] if name == B and 'you are free' in req.prompt else [B] if name == C else []
+            said.append((name, req.prompt)) if to else None
+            return {'whispers': [{'to': to, 'text': f'{name} speaks'}] if to else []}
+        g = self.prepared(BASE, act)
+        run(g.talk(1, 1))
+        self.assertEqual([(e['data']['from'], e['data']['to']) for e in g.events if e['kind'] == 'whisper'], [(B, [C, D]), (C, [B])])
+        self.assertTrue(any('to leave one of them out, name only the other' in prompt for x, prompt in said if x == C))
+
     def test_nobody_is_asked_to_stay_past_the_last_round_or_the_day(self):
         g, rounds = self.talkers(lambda k: {B: [C]}, {B, C}, rounds=4)
-        self.assertEqual(g.talking, [])
+        self.assertEqual(g.talking, {})
         self.assertTrue([p for k, x, p in self.asked if k == 3 and 'both stay' in p])
         self.assertFalse([p for k, x, p in self.asked if k == 4 and 'both stay' in p])
 

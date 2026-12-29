@@ -74,7 +74,8 @@ class Game(Night, Day, Saving):
         self.killed = []            # who has died tonight, in order
         self.died_today = []        # who has died (or seemed to) since dawn
         self.woke = set()           # who woke tonight because of their own ability
-        self.talking = []           # conversations still going as a round of private time ends: (had the last word, the others)
+        self.talking = {}           # who had the last word with whom as a round of private time ended
+        self.began = []             # who spoke first this round in the conversations that went on from the last one
         self.today = {}             # what today's information roles need to know about the day's nominations and votes
         self.abnormal = set()       # whose ability has gone wrong since dawn because of another's (the Mathematician)
         self.arbitrary = None       # (night, player, was a Demon before) when the Pit-Hag has made a Demon

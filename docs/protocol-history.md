@@ -499,3 +499,19 @@ Readers went through every v18 game. They found no broken rules, and these fault
 - Voters are told what a tie would do, and players who nominate at the same moment as somebody else get a clearer notice.
 - No change to play: every daytime turn now goes through one path (`Day.turns`), because both bugs above came from each kind of turn
   handling its answer separately; `game.py` is split into the day, the night and saving, and every round, remark and word limit is in `pace.py`.
+
+## v22: what the first 33 games of v21 showed (Dec 29, 2026)
+Good won 27 and evil 6 (Opus 5.6, GPT-6.1 Sol and Gemini 4 Neon against themselves, and Fable 5.2 against GPT-6.3 Astra, over all six
+scripts). On the 18 deals Opus 5.6 had also played before v21 it was 14 to 4, against 13 to 5. Every game was read.
+- **When three talk, a line can be for one of them.** Whatever a player answered went to both of the others, even when they had named only
+  one. It was rare (6 of 1,560 lines in such conversations), but in two games an evil player told a teammate which character they were, in front
+  of a good player, and lost by it. Now only whoever is named hears it, and whoever has walked away hears nothing.
+- **Players are told the word limit.** v21's prompt stopped suggesting a length, Opus 5.6 talked longer, and about 1 public speech in 30 was cut at 150
+  words without the speaker knowing there was a limit. In one game 11 of the 13 cut speeches were by two players wrongly executed.
+- **False information backs up evil's story 95% of the time**, not 80%, the same as every other choice where an experienced Storyteller nearly always
+  does one thing. The rest was random, and readers found four games in which it happened to expose evil.
+- The warning about being seen no longer tells evil that it "can wait". That was advice, and in several games evil never shared the Demon's bluffs
+  or what its Spy knew until it was too late.
+- A rescued Damsel doesn't become one of the Demon's bluffs if anything else is free.
+- The ceiling on one turn's output is 16,000 tokens, not 8,000: Fable 5.2 and Gemini 4 Neon ran into it on about 2% of turns, mostly
+  late in a game, and played those again with little thought.

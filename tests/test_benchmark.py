@@ -35,7 +35,7 @@ class CountsTest(unittest.TestCase):
     def test_the_old_protocol_keeps_its_own_standard_private_time(self):
         self.assertIn('private_beats', self.why(private_beats=6))
         self.assertIn('private_beats', self.why(protocol='v17', private_beats=4))
-        self.assertNotIn('non-standard', self.why(protocol='v17', private_beats=6, public_beats=3, waves=3))
+        self.assertNotIn('non-standard', self.why(protocol='v17', private_beats=6, public_beats=3, waves=3, max_output_tokens=8000))
         self.assertIn('conversations', self.why(protocol='v17', private_beats=6, conversations=True))
 
     def test_an_edit_to_the_engine_changes_the_fingerprint_and_other_code_does_not(self):

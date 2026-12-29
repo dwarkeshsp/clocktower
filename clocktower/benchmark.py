@@ -25,9 +25,9 @@ HERE = Path(__file__).resolve().parent
 ENGINE = ('agents.py', 'characters.py', 'day.py', 'game.py', 'night.py', 'pace.py', 'prompts.py', 'referee.py', 'roles/*.py',
           'saving.py', 'schema.py', 'state.py', 'storyteller.py')  # not llm.py or cli.py, which change with every new model and flag: config.json has the settings
 UNMARKED = ('v16', 'v17')
-SETTINGS = {'player_effort': 'high', 'good_effort': 'high', 'evil_effort': 'high', 'max_output_tokens': 8000,
+SETTINGS = {'player_effort': 'high', 'good_effort': 'high', 'evil_effort': 'high', 'max_output_tokens': 16000,
             'private_beats': 4, 'public_beats': 1, 'max_days': 15, 'characters': None}
-V17 = {'private_beats': 6, 'public_beats': 3, 'waves': 3, 'conversations': False}  # (what differed then)
+V17 = {'max_output_tokens': 8000, 'private_beats': 6, 'public_beats': 3, 'waves': 3, 'conversations': False}  # (what differed then)
 FINAL = {'v17': ('ce0551612dd2',)}
 
 
