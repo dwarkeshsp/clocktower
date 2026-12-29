@@ -407,7 +407,10 @@ class DayTests(unittest.TestCase):
             self.assertEqual('everyone sees who is talking' in player_system(show_meetings=on), on)
 
     def test_a_whisper_for_someone_else_never_reaches_the_old_partner(self):
+        asked = []
+
         def act(name, req):
+            asked.append((req.beat, name, req.prompt))
             if name == B and 'you are free' in req.prompt:
                 return {'whispers': [{'to': [C if req.beat == 1 else D], 'text': 'psst'}]}
             if name == C:  # asked to answer or to stay, Casey writes to somebody else
@@ -419,8 +422,9 @@ class DayTests(unittest.TestCase):
         n = len(g.events)
         run(g.talk(1, 2))
         later = [(e['data']['from'], e['data']['to']) for e in g.events[n:] if e['kind'] == 'whisper' and e['data']['from'] == C]
-        self.assertEqual(later, [(C, [E])])  # they walked away, and then went up to that person
-        self.assertTrue(any(f'Your whisper to {E} was not sent' in e['data'].get('text', '') for e in g.events if e['kind'] == 'notice'))
+        self.assertEqual(later, [(C, [E])])  # they walked away, straight to that person
+        self.assertFalse([x for k, x, prompt in asked if k == 2 and x == C and 'you are free' in prompt])
+        self.assertFalse(any(f'Your whisper to {E} was not sent' in e['data'].get('text', '') for e in g.events if e['kind'] == 'notice'))
 
     def test_one_of_three_can_walk_away(self):
         g, (one, two) = self.talkers(lambda k: {B: [C, D]} if k == 1 else {D: [E]}, {B, C})
@@ -455,6 +459,21 @@ class DayTests(unittest.TestCase):
             for c in everyone - set(script.all):
                 self.assertNotRegex(s, rf'\b{c}\b', script.name)
         self.assertNotIn('{P', s)
+
+    def test_a_silent_call_is_followed_by_one_last_call(self):
+        for late, calls in ((False, 2), (True, 4)):  # a nomination at the last call opens the day again
+            prompts = []
+
+            def act(name, req):
+                if req.kind == 'nominate' and name == C:
+                    prompts.append(req.prompt)
+                if req.kind == 'nominate' and name == E:
+                    if late and 'last call' in req.prompt and D in req.options:
+                        return {'nominate': D}
+            g = self.prepared(BASE, act)
+            run(g.nominations())
+            self.assertEqual(['last call' in p for p in prompts], [False, True] * (calls // 2))
+            self.assertEqual(len([e for e in g.events if e['kind'] == 'nomination']), int(late))
 
     def test_tie_means_no_execution(self):
         def policy(name, req):

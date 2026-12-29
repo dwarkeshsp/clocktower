@@ -15,7 +15,7 @@ rules went through 17 versions, each checked by having models play batches of ga
 Website (leaderboard, every game's replay): [clocktowerbench.com](https://clocktowerbench.com) · Play against the
 models in your browser: [play.clocktowerbench.com](https://play.clocktowerbench.com) · Write-up and video essay:
 [dwarkesh.com/p/clocktower](https://www.dwarkesh.com/p/clocktower) · Rules of the eval:
-[`docs/PROTOCOL.md`](docs/PROTOCOL.md) (v19, being tested; the results below are v16 and v17)
+[`docs/PROTOCOL.md`](docs/PROTOCOL.md) (v20, being tested; the results below are v16 and v17)
 
 > Unofficial fan project, not affiliated with or endorsed by The Pandemonium Institute. Blood on the Clocktower
 > is a trademark of The Pandemonium Institute; character names are used here for research. Buy the game!
@@ -145,17 +145,17 @@ command resumes it from its last nightfall. Details and limits: [`clocktower/llm
 
 ```sh
 # One matchup: 2 seeds, each played twice with the sides swapped (so deal luck cancels), 10-12 players by seed
-python -m clocktower run --good-model claude-opus-5-5 --evil-model gpt-6.1-sol --games 2 --swap --seed 1 --out games/v19/demo
+python -m clocktower run --good-model claude-opus-5-5 --evil-model gpt-6.1-sol --games 2 --swap --seed 1 --out games/v20/demo
 python -m clocktower run --good-model claude-opus-5-5,gpt-6.1-sol ...   # a mixed team (seats split evenly)
 python -m clocktower run ... --seat-model good:claude-opus-5-5:1       # upgrade one good seat
 python -m clocktower run ... --seat-model Imp:gpt-6-astra              # a different model plays the Imp
 
 # A tournament: write a plan from a model list, then run every game at once
-python -m clocktower plan experiments/models-2026.json --within 3 --pairs 1 --seed 200000 --out games/v19/mine > experiments/mine.json
+python -m clocktower plan experiments/models-2026.json --within 3 --pairs 1 --seed 200000 --out games/v20/mine > experiments/mine.json
 # (add --script bmr for another script, --seating decoy to seat some good players on the evil team's model)
 python -m clocktower tournament experiments/mine.json --dry-run    # see the commands first
 python -m clocktower tournament experiments/mine.json              # resumable: rerun after a crash
-python -m clocktower analyze games/v19/mine-*/game-*                # win rates, probe scores, quick ratings
+python -m clocktower analyze games/v20/mine-*/game-*                # win rates, probe scores, quick ratings
 ```
 
 A plan is JSON: a list of matchups, each with `good`, `evil`, `pairs` and optionally `seed`, `args` (extra `run`
@@ -170,8 +170,8 @@ Controlling a running batch:
 - `touch <game>/STOP` halts one game at its next turn; `tournament PLAN --only MATCHUP/g03` (or `g03-swap`) reruns or
   resumes one game; `tournament PLAN --resume-stopped` relaunches every game that stopped (a seat failed, the budget
   ran out, or it was halted).
-- Health: `python -m clocktower supervise games/v19/mine` or, from Python,
-  `clocktower.supervise.scan(['games/v19/mine-'])` then `report`/`alarms` (spend, lost and capped turns, stopped games).
+- Health: `python -m clocktower supervise games/v20/mine` or, from Python,
+  `clocktower.supervise.scan(['games/v20/mine-'])` then `report`/`alarms` (spend, lost and capped turns, stopped games).
 - `python -m clocktower sim --games 200` plays random bots with no API calls (a fast check of the engine).
 
 ## How ratings are computed
@@ -242,7 +242,9 @@ alternative. See [`docs/hosting.md`](docs/hosting.md).
 | `clocktower/state.py` | Grimoire: who is who, drunk, poisoned or protected, registration, victory |
 | `clocktower/storyteller.py` | `POLICY`, the scripted Storyteller's weights, and the `Choice` it picks from |
 | `clocktower/referee.py` | The fixed model that rules on free text (Gossip, Artist, madness), and only on that |
-| `clocktower/game.py` | Setup, nights, beats, nominations, votes; one typography for all speech |
+| `clocktower/game.py` | Setup, who knows what, deaths, and the run of the game |
+| `clocktower/day.py`, `night.py`, `saving.py` | Its parts: conversations, nominations and votes; the night; saving and resuming |
+| `clocktower/pace.py` | How long everything takes, in one table; one typography for all speech |
 | `clocktower/prompts.py`, `schema.py` | The player system prompt and the fixed output schema ([full prompt](docs/player-prompt.md)) |
 | `clocktower/llm.py` | Claude and OpenAI conversations, per-model settings (`MODELS`), prices, context trimming, ledger |
 | `clocktower/llm_claude_code.py` | Claude models (`cc:` names) played through the Claude Code CLI, on a subscription by default |
@@ -259,7 +261,7 @@ alternative. See [`docs/hosting.md`](docs/hosting.md).
 | `tests/` | Unit tests: rules, Storyteller, engine, tools, the table (no API calls) |
 | `experiments/` | Every experiment plan, with a table of dates, games and cost |
 | `games/` | Each game's `config.json` and `result.json` (logs are in the dataset) |
-| `docs/PROTOCOL.md`, `protocol-history.md` | The rules (v19) and why each is what it is |
+| `docs/PROTOCOL.md`, `protocol-history.md` | The rules (v20) and why each is what it is |
 | `docs/findings/` | Analysis reports, with an index |
 | `docs/plans/`, `docs/charts/` | Rating data and pages; charts |
 | `docs/experiments.md` | Open questions to explore next |

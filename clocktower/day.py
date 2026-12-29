@@ -96,10 +96,30 @@ class Day:
         total = self.private_rounds(n)
         left = total - k
         head = f'Day {n}, private time {k} of {total} ({left} more round{"" if left == 1 else "s"} today after this one)'
-        stayed = await self.stay(n, k, head)
+        stayed, leaving = await self.stay(n, k, head)
         queue, size = list(self.names), math.ceil(len(self.names) / self.waves)
         self.rng.shuffle(queue)
         talks, busy, missed = [], {x for first, answered in stayed for x in first | answered}, set()
+
+        def approach(x, w):
+            gone = [t for t in w['to'] if t in busy]
+            if x not in busy and not gone:
+                busy.update((x, *w['to']))
+                talks.append((x, w['to']))
+                self.meeting([x, *w['to']])
+                self.emit('whisper', {'from': x, **w}, [x, *w['to']])
+                return
+            why = (f'{" and ".join(gone)} {"is" if len(gone) == 1 else "are"} already talking to someone else'
+                   if x not in busy else 'Someone came to talk to you first')
+            self.emit('notice', {'text': f'({why}, so your whisper was not sent.)'}, [x])
+            if x not in missed:
+                missed.add(x)
+                queue.append(x)
+
+        for x in [x for x in queue if x in leaving]:  # they left the last conversation to talk to someone else
+            queue.remove(x)
+            for w in self.whispers(x, {'whispers': leaving[x]}):
+                approach(x, w)
         while queue := [x for x in queue if x not in busy]:
             free = [x for x in self.names if x not in busy]
             if len(free) < 2:
@@ -112,20 +132,8 @@ class Day:
             for x in group:
                 if (acts[x].get('say') or '').strip() and not acts[x].get('whispers'):
                     self.emit('notice', {'text': '(Nothing is said aloud in private time: to talk to someone, whisper to them.)'}, [x])
-                for w in self.whispers(x, acts[x])[:1]:
-                    gone = [t for t in w['to'] if t in busy]
-                    if x not in busy and not gone:
-                        busy.update((x, *w['to']))
-                        talks.append((x, w['to']))
-                        self.meeting([x, *w['to']])
-                        self.emit('whisper', {'from': x, **w}, [x, *w['to']])
-                        continue
-                    why = (f'{" and ".join(gone)} {"is" if len(gone) == 1 else "are"} already talking to someone else'
-                           if x not in busy else 'Someone came to talk to you first')
-                    self.emit('notice', {'text': f'({why}, so your whisper was not sent.)'}, [x])
-                    if x not in missed:
-                        missed.add(x)
-                        queue.append(x)
+                for w in self.whispers(x, acts[x]):
+                    approach(x, w)
         partners = {t: [x, *(u for u in to if u != t)] for x, to in talks for t in to}
         spoke = await self.reply(n, k, partners, {t: f'{head} — {who[0]} has come to talk to you{" and " + who[1] if who[1:] else ""}. '
                                                   'Answer, or send nothing to end the conversation.' for t, who in partners.items()})
@@ -144,19 +152,20 @@ class Day:
     async def stay(self, n, k, head):
         """Conversations still going when the last round ended. Those who didn't have the last word choose first: reply, and
         spend this round on it too, or walk away. If anyone replied, the others choose the same way. Returns the ones that go
-        on, as (who replied first, who answered)."""
+        on, as (who replied first, who answered), and what those who left for someone else want to whisper to them."""
+        leaving = {}
         talking, self.talking = self.talking if k > 1 else [], []
         choice = ('so you will not talk to anyone else in it. Or send nothing: you walk away, and are free to talk to someone else '
-                  'this round.')
+                  'this round. To go straight to someone else, whisper to them instead.')
         to = {x: self.listed((spoke | heard) - {x}) for spoke, heard in talking for x in self.listed(heard)}
         replied = await self.reply(n, k, to, {
             x: f'{head} — {" and ".join(self.listed(spoke))} had the last word with you. Reply, and you stay and spend this round on this '
-               f'conversation too, {choice}' for spoke, heard in talking for x in self.listed(heard)})
+               f'conversation too, {choice}' for spoke, heard in talking for x in self.listed(heard)}, leaving)
         going = [(replied & heard, spoke) for spoke, heard in talking if replied & heard]
         to = {x: self.listed((first | others) - {x}) for first, others in going for x in self.listed(others)}
         answered = await self.reply(n, k, to, {
             x: f'{head} — {" and ".join(self.listed(first))} stayed to go on talking to you. Answer, and you spend this round on this '
-               f'conversation too, {choice}' for first, others in going for x in self.listed(others)})
+               f'conversation too, {choice}' for first, others in going for x in self.listed(others)}, leaving)
         for first, others in going:
             if not others & answered:
                 gone = self.listed(others)
@@ -164,21 +173,24 @@ class Day:
         going = [(first, others & answered) for first, others in going if others & answered]
         for first, others in going:
             self.meeting(self.listed(first | others), still=True)
-        return going
+        return going, leaving
 
     def meeting(self, players, still=False):
         if self.show_meetings:
             self.emit('meeting', {'players': players, 'still': still})
 
-    async def reply(self, n, k, partners, prompts):
+    async def reply(self, n, k, partners, prompts, leaving=None):
         """Each of these players may speak once more to the others in their conversation, all at the same moment. Returns who did.
-        Writing to someone else is walking away."""
+        Writing to someone else is walking away: it is kept in `leaving`, for the round about to start, or else never sent."""
         acts, spoke = await self.private_turns(n, k, prompts, partners), set()
         for x, who in partners.items():
             sent = [w for w in acts[x].get('whispers') or [] if isinstance(w, dict) and w.get('text')]
             # a whisper that names only people outside the conversation is not for these ears: it is never delivered to them
             others = [t for w in sent for t in w.get('to') or [] if t in self.names and t != x]
             if others and not set(others) & set(who):
+                if leaving is not None:
+                    leaving[x] = sent
+                    continue
                 self.emit('notice', {'text': f'(Your whisper to {" and ".join(dict.fromkeys(others))} was not sent: you were talking to '
                                              f'{" and ".join(who)}, and have now left them.)'}, [x])
                 continue
@@ -362,7 +374,7 @@ class Day:
         return block, top
 
     async def nominations(self):
-        """Rounds until a call gets no nomination. Each round: every living player who hasn't
+        """Rounds until a call, and then a last call, get no nomination. Each round: every living player who hasn't
         nominated today is asked at once whether to nominate (if several do, one is taken at random,
         as when hands go up together); then the accusation, the defense, an open floor, the
         clockwise vote, and a shorter open floor to react to it."""
@@ -370,7 +382,7 @@ class Day:
         self.phase = 'nominations'
         self.emit('nominations_open', {})
         nominators, nominees = set(), set()
-        block, top = None, 0
+        block, top, last_call = None, 0, False
         while not g.winner:
             eligible = [p.name for p in g.seeming_alive() if p.name not in nominators]
             options = [x for x in self.names if x not in nominees]
@@ -378,17 +390,20 @@ class Day:
                 break
             status = (f'{block} is on the block with {top} votes.' if block else
                       f'Nobody is on the block (an earlier vote tied at {top}).' if top else 'Nobody is on the block yet.')
-            prompt = (f'Day {n}, nominations. {status} Already nominated today: {", ".join(sorted(nominees)) or "nobody"}. '
+            prompt = (f'Day {n}, {"last call for nominations: nobody nominated, and the day ends if nobody does now" if last_call else "nominations"}. {status} Already nominated today: {", ".join(sorted(nominees)) or "nobody"}. '
                       'You may nominate someone (set `nominate`; your `say` is the accusation), or pass. Only '
-                      'nominations are heard now: a few players can comment after the defense. No whispering now.')
+                      'nominations are heard now: the floor opens after the defense. No whispering now.')
             acts = await self.ask_many({name: Request('nominate', prompt, n, options=options) for name in eligible})
             await self.claims(eligible, acts)
             if g.winner:
                 return
             noms = [(name, acts[name]['nominate'], clip(acts[name].get('say'), WORDS['nominate']))
                     for name in eligible if acts[name].get('nominate') in options]
-            if not noms:
+            if not noms and last_call:
                 break
+            last_call = not noms
+            if last_call:
+                continue
             nominator, nominee, accusation = self.rng.choice(noms)
             for other, t, _ in noms:
                 if other != nominator:

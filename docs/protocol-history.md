@@ -459,3 +459,11 @@ Readers went through every v18 game. They found no broken rules, and these fault
   and it decided two of the 16 games on day 1. Writing to somebody else now means walking away, and nothing is delivered.
 - Whoever is turned to in the last remark before nominations or a vote may still answer.
 - The Butler's note says that they can see their master's hand even when the master votes later.
+
+## v20: last changes before the rules settle (Dec 29, 2026)
+- **A false answer is what a drunk or poisoned player normally gets**: 95% of the time, not 80%. In one v19 deal a poisoned
+  Investigator was shown a real Minion, which made the Poisoner's night worse than useless; an experienced Storyteller rarely does that.
+- **A last call.** One call that nobody answered ended the day, and players who were each waiting for somebody else to nominate lost
+  their chance. Now nobody nominating brings one last call, which says so. A day can still pass without a nomination.
+- **Leaving a conversation for somebody goes straight to them**, if they are free, instead of being refused and asked for again.
+- No change to play: `game.py` is split into the day, the night and saving, and every round, remark and word limit is in `pace.py`.
