@@ -854,13 +854,21 @@ setInterval(tickDock, 1000);
 
 const KIND = {
   point: 'The countdown', night: 'Night · your ability', ravenkeeper: 'Ravenkeeper', last_words: 'You have died', whisper: 'Whisper', speak: 'Town square',
-  comment: 'Before the vote', nominate: 'Nominations', defense: 'You stand accused', vote: 'The vote',
+  nominate: 'Nominations', defense: 'You stand accused', vote: 'The vote',
+};
+
+// the floor opens around a nomination at three moments; the prompt says which
+const moment = (p) => /after the vote/.test(p.prompt) ? 'after' : /countdown has begun/.test(p.prompt) ? 'countdown' : 'before';
+const COMMENT = {
+  before: ['Before the vote', (who) => `Say something before the vote on ${who}, or stay quiet.`, 'Speak before the vote (or stay quiet)'],
+  after: ['After the vote', (who) => `The vote on ${who} is over. React to it, or stay quiet.`, 'React to the vote (or stay quiet)'],
+  countdown: ['The countdown', () => 'Say who the town should point at, or stay quiet.', 'Speak before everyone points (or stay quiet)'],
 };
 
 const NUMBER = ['', 'a player', 'two players', 'three players'];
 
 function headline(p, f) {
-  const nominee = (p.options && p.options[0]) || T.nominee || '';
+  const nominee = (p.prompt.match(/after the vote on ([^:]+):/) || [])[1] || (p.options && p.options[0]) || T.nominee || '';
   const need = (p.prompt.match(/It takes (\d+) yes votes/) || [])[1];
   if (need) T.needed = +need;
   switch (p.kind === 'comment' ? 'comment' : f.mode) {
@@ -870,7 +878,7 @@ function headline(p, f) {
         : `${p.optional ? 'You may choose' : 'Choose'} ${[NUMBER[f.max], p.characters.length ? 'a character' : ''].filter(Boolean).join(' and ')}.`;
     case 'whisper': return f.reply ? `You are talking with <b>${esc(f.picks.join(' and '))}</b>. Answer, or say nothing more.` : 'Send a private whisper, or stay silent.';  // to whom: the "Whisper to" buttons in the dock
     case 'speak': return 'Speak to the whole town, or stay quiet.';
-    case 'comment': return `Say something before the vote on ${esc(nominee)}, or stay quiet.`;
+    case 'comment': return COMMENT[moment(p)][1](esc(nominee));
     case 'nominate': return (/last call/.test(p.prompt) ? 'Last call: the day ends if nobody nominates now. ' : '') + 'Nominate a player for execution, or pass.';
     case 'defense': return 'Defend yourself to the whole town.';
     case 'vote': return `Execute <b>${esc(nominee)}</b>?${need ? ` <span class="need">${T.yes.size} of ${need} hands</span>` : ''}`;
@@ -953,7 +961,7 @@ function renderDock() {
     return setDockHeight();
   }
   const f = T.form || (T.form = newForm(p));
-  const kindLabel = p.kind === 'comment' ? KIND.comment : KIND[p.kind] && f.mode === 'night' ? KIND[p.kind] : KIND[f.mode];
+  const kindLabel = p.kind === 'comment' ? COMMENT[moment(p)][0] : KIND[p.kind] && f.mode === 'night' ? KIND[p.kind] : KIND[f.mode];
   dock.className = 'turn ' + (f.mode === 'whisper' ? 'private' : f.mode === 'night' ? 'night' : f.mode === 'vote' || f.mode === 'nominate' || f.mode === 'defense' ? 'blood' : 'public');
   const fold = (open) => `<button type="button" class="fold" id="fold" aria-expanded="${open}" aria-controls="dock-body" title="${open ? 'Fold your move away to read the chronicle' : 'Back to your move'}">${open ? 'Read first' : 'Your move'}<span aria-hidden="true">${open ? ' ▾' : ' ▴'}</span></button>`;
   if (f.min) {  // folded away, to read the chronicle (filtered by player or not) with the whole screen
@@ -1010,7 +1018,7 @@ function renderDock() {
     h += textarea('Your defense, to the whole town', p.words, 3) + turnTo();
     foot = `<div class="actions"><button class="primary" id="go">Defend</button><button class="ghost" id="pass">Say nothing</button></div>`;
   } else {
-    h += textarea(p.kind === 'comment' ? 'Speak before the vote (or stay quiet)' : 'Speak to the whole town…', p.words, 2) + turnTo();
+    h += textarea(p.kind === 'comment' ? COMMENT[moment(p)][2] : 'Speak to the whole town…', p.words, 2) + turnTo();
     foot = `<div class="actions"><button class="primary" id="go" ${words(f.text) || extra ? '' : 'disabled'}>${extra && !words(f.text) ? esc(upper(extra)) : 'Speak' + shoots}</button><button class="ghost" id="pass">Stay quiet${shoots}</button></div>`;
     h += claims(false);
   }
