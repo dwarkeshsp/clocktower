@@ -4,7 +4,7 @@ A legislature of 20 to 100 agents that sits for a fixed number of days. Each bil
 
 The question is the one behind Lyndon Johnson's Senate: a repeated game has many possible outcomes, and power goes to whoever knows what everyone wants and becomes the person the others coordinate around.
 
-Each day: private letters, everyone names a chair, the chair calls one bill, private letters again, a public vote. The chair stays in office until a majority names one other member (`--chair daily` picks a new one each day instead; members then just take turns and no leader lasts). `prompts.py` holds every word the members are shown; it gives rules and a goal, never strategy.
+Each day: private letters, everyone names a chair, the chair calls one bill, private letters again, a public vote. It takes a majority to become chair and a majority to be replaced, and no bill is called while there is no chair. (`--chair daily` picks the most-named member each day instead: members then take turns and no leader lasts.) `prompts.py` holds every word the members are shown; it gives rules and a goal, never strategy.
 
     python -m cloakroom.check_world                       # do the numbers create the problem? (no model calls)
     python -m cloakroom.play OUT --members 20 --bills 16 --days 8 --pool gpt-6.1-terra

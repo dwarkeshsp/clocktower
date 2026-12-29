@@ -14,7 +14,7 @@ def clip(text, words):
 
 
 class Session:
-    def __init__(self, world, seats, out=None, chair='tenure'):
+    def __init__(self, world, seats, out=None, chair='majority'):
         self.chair_rule = chair
         self.w, self.seats, self.out = world, seats, Path(out) if out else None
         self.news = [[P.opening(world, i)] for i in range(world.n)]  # what each member hasn't been shown yet
@@ -79,11 +79,16 @@ class Session:
         if self.chair_rule == 'tenure' and self.chairs:  # the chair stays unless a majority agrees on a successor
             rival = max(tally, key=tally.get, default=None)
             chair = rival if rival is not None and tally[rival] >= w.majority else self.chairs[-1]
+        if self.chair_rule == 'majority':
+            best = max(tally, key=tally.get, default=None)
+            chair = best if best is not None and tally[best] >= w.majority else self.chairs[-1] if self.chairs else None
         self.chairs.append(chair)
         self.log('chair', chair=chair, votes=votes)
         by = {c: [names[i] for i, v in enumerate(votes) if v == c] for c, _ in tally.most_common()}
-        self.tell(f'Chair for day {self.day}: {names[chair]}. Who named whom:\n'
+        self.tell(f'Chair for day {self.day}: {names[chair] if chair is not None else "nobody, so no bill is called"}. Who named whom:\n'
                   + '\n'.join(f'{names[c]} ({len(v)}): {", ".join(v)}' for c, v in by.items()))
+        if chair is None:
+            return
         left = [b for j, b in enumerate(w.bills) if j not in self.passed]
         r = await self.ask(chair, 'call', P.CALL.format(day=self.day, words=P.SPEECH_WORDS))
         j = self.bill_index.get(str(r.get('name', '')).strip().lower())
@@ -111,7 +116,7 @@ class Session:
             await self.run_day()
         points = self.w.value[:, self.passed].sum(1).tolist() if self.passed else [0] * self.w.n
         result = {'points': points, 'ceiling': [self.w.ceiling(i) for i in range(self.w.n)],
-                  'passed': [self.w.bills[j] for j in self.passed], 'chairs': [self.w.names[c] for c in self.chairs],
+                  'passed': [self.w.bills[j] for j in self.passed], 'chairs': [self.w.names[c] if c is not None else None for c in self.chairs],
                   'problems': dict(self.problems)}
         if self.out:
             (self.out / 'result.json').write_text(json.dumps(result, indent=1))

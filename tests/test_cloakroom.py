@@ -89,3 +89,14 @@ def test_a_chair_with_tenure_falls_only_to_a_majority():
         b.act = go
     asyncio.run(s.run())
     assert s.chairs == [3, 3, 7, 7]
+
+
+def test_majority_rule_calls_no_bill_until_someone_has_a_majority():
+    w = make_world(5, members=20, bills=12, days=3)
+    for chair, want in ((lambda i: i, [None] * 3), (lambda i: 2, [2] * 3)):
+        bots = [Bot(w, i, lambda b, t: 'yes', chair(i)) for i in range(w.n)]
+        s = Session(w, bots, chair='majority')
+        for b in bots:
+            b.session = s
+        r = asyncio.run(s.run())
+        assert s.chairs == want and len(r['passed']) == (0 if want[0] is None else 3)

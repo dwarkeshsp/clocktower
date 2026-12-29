@@ -18,6 +18,9 @@ def main():
             if not x.member or x.member in [N[e['sender']], *(N[t] for t in e['to'])]:
                 print(f"  [{e['step']}] {N[e['sender']]} -> {', '.join(N[t] for t in e['to'])}: {e['text']}")
         elif e['kind'] == 'chair':
+            if e['chair'] is None:
+                print(f"\nDAY {e['day']}: no chair; most names for one member {max(e['votes'].count(v) for v in e['votes'])}")
+                continue
             n = e['votes'].count(e['chair'])
             print(f"\nDAY {e['day']}: chair {N[e['chair']]} ({c['models'][e['chair']]}) with {n} of {len(N)}, "
                   f"{len(set(e['votes']))} members named")

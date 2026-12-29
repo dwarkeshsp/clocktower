@@ -36,7 +36,7 @@ class ModelSeat:
         return (await self.conv.send(text, {'step': step})).action
 
 
-async def play(out, world, models, effort, ledger, client=None, parallel=0, max_tokens=8000, chair='tenure'):
+async def play(out, world, models, effort, ledger, client=None, parallel=0, max_tokens=8000, chair='majority'):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
     (out / 'config.json').write_text(json.dumps({
@@ -71,7 +71,7 @@ def main():
     a.add_argument('--rotate', type=int, default=0)
     a.add_argument('--seat', action='append', default=[])
     a.add_argument('--effort', default='low', help="e.g. low, or low,claude-opus-5-6=high")
-    a.add_argument('--chair', choices=list(P.CHAIR_RULE), default='tenure')
+    a.add_argument('--chair', choices=list(P.CHAIR_RULE), default='majority')
     a.add_argument('--budget', type=float, default=10)
     a.add_argument('--parallel', type=int, default=0)
     x = a.parse_args()

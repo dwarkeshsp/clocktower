@@ -6,10 +6,11 @@ LETTER_WORDS, SPEECH_WORDS, LETTERS, ADDRESSEES = 80, 120, 3, 8
 
 CHAIR_RULE = {
     'daily': 'Everyone names one member (yourself is allowed) to chair the day. The member named most often is chair. A tie goes to the tied member who chaired most recently, otherwise it is broken at random.',
-    'tenure': 'On day 1 everyone names one member (yourself is allowed), and the member named most often is chair, with a tie broken at random. After that the chair stays in office from day to day. Each day everyone again names the member they want, and the chair is replaced only if at least {majority} members name the same other member.'}
+    'tenure': 'On day 1 everyone names one member (yourself is allowed), and the member named most often is chair, with a tie broken at random. After that the chair stays in office from day to day. Each day everyone again names the member they want, and the chair is replaced only if at least {majority} members name the same other member.',
+    'majority': 'Everyone names one member (yourself is allowed). A member named by at least {majority} members becomes chair and stays in office from day to day until at least {majority} members name the same other member. While there is no chair, no bill is called and the day ends here.'}
 
 
-def system(w, chair='tenure'):
+def system(w, chair='majority'):
     roster = '\n'.join(f'{r}: ' + ', '.join(n for n, g in zip(w.names, w.regions) if REGIONS[g] == r) for r in REGIONS)
     return f'''You are a member of a legislature with {w.n} members. It sits for {w.days} days and then closes for good.
 
