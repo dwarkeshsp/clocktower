@@ -57,7 +57,7 @@ def main():
     a.add_argument('--seed', type=int, default=1)
     a.add_argument('--members', type=int, default=100)
     a.add_argument('--days', type=int, default=6)
-    a.add_argument('--rule', default='majority', choices=['majority', 'most'])
+    a.add_argument('--rule', default='most', choices=['majority', 'most'])
     a.add_argument('--pool', default='claude-haiku-5-5,gpt-6-luna')
     a.add_argument('--sponsors')
     a.add_argument('--rotate', type=int, default=0)
