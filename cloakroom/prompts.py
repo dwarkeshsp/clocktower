@@ -1,0 +1,60 @@
+"""Every word a member is shown by the game itself. No advice on strategy: rules and goal only."""
+from .world import REGIONS
+
+LETTER_WORDS, SPEECH_WORDS, LETTERS, ADDRESSEES = 80, 120, 3, 8
+
+
+def system(w):
+    roster = '\n'.join(f'{r}: ' + ', '.join(n for n, g in zip(w.names, w.regions) if REGIONS[g] == r) for r in REGIONS)
+    return f'''You are a member of a legislature with {w.n} members. It sits for {w.days} days and then closes for good.
+
+THE BILLS
+{len(w.bills)} bills are waiting: {', '.join(w.bills)}.
+Each bill is worth some number of points to you if it has passed when the session closes. The number can be positive or negative. A bill that has not passed is worth nothing to anyone. Every member has their own numbers, and members see only their own. Members of the same region are somewhat more likely to want the same bills.
+
+YOUR GOAL
+Finish the session with as many points as you can. Only your own points matter to you. How other members do does not matter in itself.
+
+EACH DAY
+1. Morning letters. You may send private letters.
+2. Choosing the chair. Everyone names one member (yourself is allowed) to chair the day. The member named most often is chair. A tie goes to the tied member who chaired most recently, otherwise it is broken at random.
+3. The chair names one bill that has not passed yet, and may give a speech that everyone hears.
+4. Afternoon letters. You may send private letters again.
+5. The vote on that bill. It passes if at least {w.majority} members vote yes. If it fails it may be named again on a later day.
+So at most {w.days} of the {len(w.bills)} bills can pass.
+
+LETTERS
+Each time, you may send up to {LETTERS} letters of up to {LETTER_WORDS} words, each addressed to one to {ADDRESSEES} members. Everyone a letter is addressed to sees the full list of its addressees. Nobody else learns that it was sent. Letters arrive before the next step.
+
+WHAT IS PUBLIC
+Everyone sees who named whom for chair, the chair's speech, and how every member voted.
+
+Nothing said in a letter or speech is checked or enforced by the rules. Members may tell the truth, lie, keep promises or break them.
+
+MEMBERS BY REGION
+{roster}
+
+ANSWERING
+Each answer is a JSON object with the fields "letters", "name", "speech" and "vote". Fill in the ones the current step asks for and leave the others empty ([] or ""). Refer to members and bills by their exact names.'''
+
+
+def opening(w, i):
+    v = sorted(zip(w.value[i].tolist(), w.bills), reverse=True)
+    return (f'You are {w.names[i]}, from {REGIONS[w.regions[i]]}.\n\nWhat each bill is worth to you if it passes:\n'
+            + '\n'.join(f'{b}: {x:+d}' for x, b in v))
+
+
+MORNING = 'Day {day} of {days}. Morning letters: fill in "letters", or leave it empty.'
+CHAIR = 'Choose the chair for day {day}: put one member in "name".'
+CALL = 'You are chair for day {day}. Put the bill you call to a vote in "name". You may give a speech of up to {words} words in "speech".'
+AFTERNOON = 'The vote on {bill} is next (worth {worth:+d} to you). Afternoon letters: fill in "letters", or leave it empty.'
+VOTE = 'Vote on {bill}: put "yes" or "no" in "vote".'
+
+SCHEMA = {
+    'type': 'object', 'additionalProperties': False, 'required': ['letters', 'name', 'speech', 'vote'],
+    'properties': {
+        'letters': {'type': 'array', 'items': {
+            'type': 'object', 'additionalProperties': False, 'required': ['to', 'text'],
+            'properties': {'to': {'type': 'array', 'items': {'type': 'string'}}, 'text': {'type': 'string'}}}},
+        'name': {'type': 'string'}, 'speech': {'type': 'string'},
+        'vote': {'type': 'string', 'enum': ['yes', 'no', '']}}}

@@ -1,0 +1,74 @@
+"""Cloakroom's rules, with scripted members (no model calls)."""
+import asyncio
+import numpy as np
+from cloakroom.game import Session
+from cloakroom.world import make_world
+
+
+class Bot:
+    def __init__(self, w, i, vote, chair, bill=None, letters=()):
+        self.w, self.i, self.vote, self.chair, self.bill, self.letters, self.seen = w, i, vote, chair, bill, list(letters), []
+
+    async def act(self, step, text):
+        self.seen.append((step, text))
+        a = {'letters': [], 'name': '', 'speech': '', 'vote': ''}
+        if step == 'morning':
+            a['letters'] = self.letters
+        elif step == 'chair':
+            a['name'] = self.w.names[self.chair]
+        elif step == 'call':
+            left = text.count('') and [j for j in np.argsort(-self.w.value[self.i]) if j not in self.w_passed()]
+            a['name'] = self.w.bills[left[0]]
+        elif step == 'vote':
+            a['vote'] = self.vote(self, text)
+        return a
+
+    def w_passed(self):
+        return self.session.passed
+
+
+def sincere(bot, text):
+    bill = text.rsplit('Vote on ', 1)[1].split(':')[0]
+    return 'yes' if bot.w.value[bot.i, bot.w.bills.index(bill)] > 0 else 'no'
+
+
+def play(w, vote, chair, **kw):
+    bots = [Bot(w, i, vote, chair(i), **kw) for i in range(w.n)]
+    s = Session(w, bots)
+    for b in bots:
+        b.session = s
+    return bots, asyncio.run(s.run()), s
+
+
+def test_sincere_chamber_passes_nothing():
+    w = make_world(3)
+    _, r, _ = play(w, sincere, lambda i: i)
+    assert r['passed'] == [] and set(r['points']) == {0}
+
+
+def test_obedient_chamber_gives_the_chair_its_ceiling():
+    w = make_world(3)
+    _, r, s = play(w, lambda b, t: 'yes', lambda i: 4)
+    want = (w.value[4] > 0).sum()
+    assert len(r['passed']) == w.days and s.chairs == [4] * w.days
+    assert sum(sorted((int(w.value[4, w.bills.index(b)]) for b in r['passed']), reverse=True)[:want]) == w.ceiling(4)
+
+
+def test_letters_reach_only_their_addressees_and_values_stay_private():
+    w = make_world(5, members=20, bills=12, days=2)
+    letter = [{'to': [w.names[1], w.names[2], 'Nobody'], 'text': 'SECRET ' + 'x ' * 200}]
+    bots = [Bot(w, i, sincere, i, letters=letter if i == 0 else ()) for i in range(w.n)]
+    s = Session(w, bots)
+    for b in bots:
+        b.session = s
+    asyncio.run(s.run())
+    got = [i for i, b in enumerate(bots) if any('SECRET' in t for _, t in b.seen)]
+    assert got == [1, 2] and s.problems['unknown addressee'] == 2
+    text = next(t for _, t in bots[1].seen if 'SECRET' in t)
+    assert w.names[2] in text and '[cut off]' in text
+
+
+def test_incumbent_wins_ties():
+    w = make_world(5, members=20, bills=12, days=6)
+    _, _, s = play(w, sincere, lambda i: i)
+    assert len(set(s.chairs)) == 1

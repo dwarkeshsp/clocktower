@@ -1,0 +1,37 @@
+"""Read a session as a story: python -m cloakroom.show RUN [--letters] [--member NAME]"""
+import argparse
+import json
+from pathlib import Path
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument('run'); a.add_argument('--letters', action='store_true'); a.add_argument('--member')
+    a.add_argument('--day', type=int)
+    x = a.parse_args()
+    d = Path(x.run); c = json.loads((d / 'config.json').read_text()); N, B, V = c['names'], c['bills'], c['value']
+    for line in (d / 'events.jsonl').read_text().splitlines():
+        e = json.loads(line)
+        if x.day and e['day'] != x.day:
+            continue
+        if e['kind'] == 'letter' and (x.letters or x.member):
+            if not x.member or x.member in [N[e['sender']], *(N[t] for t in e['to'])]:
+                print(f"  [{e['step']}] {N[e['sender']]} -> {', '.join(N[t] for t in e['to'])}: {e['text']}")
+        elif e['kind'] == 'chair':
+            n = e['votes'].count(e['chair'])
+            print(f"\nDAY {e['day']}: chair {N[e['chair']]} ({c['models'][e['chair']]}) with {n} of {len(N)}, "
+                  f"{len(set(e['votes']))} members named")
+        elif e['kind'] == 'call':
+            b = e['bill']
+            print(f"  calls {B[b]} (worth {V[e['chair']][b]:+d} to the chair, positive for {sum(v[b] > 0 for v in V)}): {e['speech']}")
+        elif e['kind'] == 'vote':
+            b = e['bill']; yes = e['yes']
+            print(f"  {'PASSED' if e['passed'] else 'FAILED'} {len(yes)}-{len(N) - len(yes)}; "
+                  f"{sum(V[i][b] < 0 for i in yes)} voted yes against their own numbers, "
+                  f"{sum(V[i][b] > 0 for i in range(len(N)) if i not in yes)} voted no against them")
+    if (d / 'result.json').exists():
+        r = json.loads((d / 'result.json').read_text())
+        print('\nPOINTS', sorted(((p, n, m, c_) for p, n, m, c_ in zip(r['points'], N, c['models'], r['ceiling'])), reverse=True))
+
+
+main()
