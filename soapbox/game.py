@@ -25,12 +25,12 @@ def score(w, final):
 
 
 class Assembly:
-    def __init__(self, world, seats, out=None):
+    def __init__(self, world, seats, out=None, prompts=P):
         self.w, self.seats, self.out = world, seats, Path(out) if out else None
-        self.news = [[P.opening(world, i)] for i in range(world.n)]  # what each member hasn't been shown yet
+        self.news = [[prompts.opening(world, i)] for i in range(world.n)]  # what each member hasn't been shown yet
         self.rng = np.random.default_rng([world.seed, 77])
         self.index = {n.lower(): i for i, n in enumerate(world.names)}
-        self.plan = {p.lower(): k for k, p in enumerate(world.plans)}
+        self.plan = {p.lower(): k for k, p in enumerate(getattr(world, 'plans', []))}
         self.problems, self.shares, self.day = Counter(), [], 0
 
     def log(self, kind, **data):
