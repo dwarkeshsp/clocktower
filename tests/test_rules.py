@@ -6,7 +6,8 @@ from clocktower.agents import RandomSeat, ScriptedStoryteller
 from clocktower.characters import SCRIPTS
 from clocktower.game import NAMES, Game
 from clocktower.llm import Reply
-from clocktower.prompts import player_system, public_time
+from clocktower.pace import remarks
+from clocktower.prompts import player_system
 from clocktower.roles.tb import chef_choice, info_text, pair_choice
 from clocktower.state import Grimoire, setup_error
 from clocktower.storyteller import POLICY
@@ -168,6 +169,8 @@ class DayTests(unittest.TestCase):
         return g, asked, [e['data']['speaker'] for e in g.events if e['kind'] == 'say']
 
     def test_whoever_is_turned_to_speaks_next(self):
+        g, asked, said = self.floor(lambda n, k, r: {'say': 'Well?', 'turn_to': E}, time=1, line=[A], to=C)
+        self.assertEqual(said, [C, E])  # time is up, but whoever was just asked may answer
         g, asked, said = self.floor(lambda n, k, r: {'say': 'Well?', 'turn_to': E}, time=2, line=[A], to=C)
         self.assertEqual(said, [C, E])
         self.assertIn(f'{C}, to {E}: Well?', g.buf[A])
@@ -319,7 +322,7 @@ class DayTests(unittest.TestCase):
 
         def act(name, req):
             asked.append((name, req.prompt))
-            return {'whispers': [{'to': wants.get(name, [A]), 'text': f'{name} speaks'}]
+            return {'whispers': [{'to': wants.get(name, []) if 'you are free' in req.prompt else [], 'text': f'{name} speaks'}]
                     if 'answer' in req.prompt.lower() or name in wants else []}
         g = self.prepared(BASE, act)
         run(g.talk(1, 1))
@@ -362,8 +365,8 @@ class DayTests(unittest.TestCase):
 
         def act(name, req):
             asked.append((req.beat, name, req.prompt))
-            to = wants(req.beat).get(name) if 'you are free' in req.prompt else [A]
-            if not to or ('you stay and spend' in req.prompt or 'you spend this round' in req.prompt) and name not in stays:
+            to = wants(req.beat).get(name) if 'you are free' in req.prompt else []
+            if to is None or ('you stay and spend' in req.prompt or 'you spend this round' in req.prompt) and name not in stays:
                 return {'whispers': []}
             return {'whispers': [{'to': to, 'text': f'{name} speaks'}]}
         g = self.prepared(BASE, act)
@@ -389,19 +392,37 @@ class DayTests(unittest.TestCase):
             self.assertEqual(any('walked away' in e['data'].get('text', '') for e in g.events if e['kind'] == 'notice'), stays == {C})
             self.assertEqual({x for k, x, prompt in self.asked if k == 2 and 'you are free' in prompt} >= {B, C}, True)
 
-    def test_meetings_are_seen_only_when_the_switch_is_on(self):
-        for on in (False, True):
-            def act(name, req):
-                return {'whispers': [{'to': [C], 'text': 'psst'}]} if name in (B, C) else None
-            g = self.prepared(BASE, act)
-            g.show_meetings = on
-            run(g.talk(1, 1))
-            run(g.talk(1, 2))
-            seen = [t for t in (*g.buf[A], *(t for name, _, t in g.texts if name == A)) if 'to talk.)' in t]
-            self.assertEqual([e['to'] for e in g.events if e['kind'] == 'meeting'][:1], ['public'] if on else [])
-            self.assertEqual(bool(seen), on)
-            self.assertFalse(any('psst' in t for t in g.buf[A]))
-            self.assertEqual('everyone sees who is talking' in player_system(show_meetings=on), on)
+    def test_everyone_sees_who_talks_to_whom_but_not_the_words(self):
+        def act(name, req):
+            return {'whispers': [{'to': [C], 'text': 'psst'}]} if name in (B, C) else None
+        g = self.prepared(BASE, act)
+        run(g.talk(1, 1))
+        run(g.talk(1, 2))
+        read = (*g.buf[A], *(t for name, _, t in g.texts if name == A))
+        self.assertEqual([e['to'] for e in g.events if e['kind'] == 'meeting'][:1], ['public'])
+        self.assertTrue(any('to talk.)' in t for t in read))
+        self.assertFalse(any('psst' in t for t in read))
+        self.assertIn('everyone sees who is talking', player_system())
+
+    def test_a_whisper_for_someone_else_never_reaches_the_old_partner(self):
+        asked = []
+
+        def act(name, req):
+            asked.append((req.beat, name, req.prompt))
+            if name == B and 'you are free' in req.prompt:
+                return {'whispers': [{'to': [C if req.beat == 1 else D], 'text': 'psst'}]}
+            if name == C:  # asked to answer or to stay, Casey writes to somebody else
+                return {'whispers': [{'to': [B] if req.beat == 1 and 'has come to talk' in req.prompt else [E], 'text': 'our secret'}]}
+            if name == B:
+                return {'whispers': [{'to': [C], 'text': 'go on'}]}
+        g = self.prepared(BASE, act)
+        run(g.talk(1, 1))
+        n = len(g.events)
+        run(g.talk(1, 2))
+        later = [(e['data']['from'], e['data']['to']) for e in g.events[n:] if e['kind'] == 'whisper' and e['data']['from'] == C]
+        self.assertEqual(later, [(C, [E])])  # they walked away, straight to that person
+        self.assertFalse([x for k, x, prompt in asked if k == 2 and x == C and 'you are free' in prompt])
+        self.assertFalse(any(f'Your whisper to {E} was not sent' in e['data'].get('text', '') for e in g.events if e['kind'] == 'notice'))
 
     def test_one_of_three_can_walk_away(self):
         g, (one, two) = self.talkers(lambda k: {B: [C, D]} if k == 1 else {D: [E]}, {B, C})
@@ -417,7 +438,7 @@ class DayTests(unittest.TestCase):
     def test_days_get_shorter(self):
         g = Game({}, seed=1)
         self.assertEqual([g.private_rounds(d) for d in range(1, 7)], [4, 3, 2, 2, 1, 1])
-        self.assertEqual([public_time(d, 10) for d in range(1, 4)], [15, 10, 10])
+        self.assertEqual([remarks(w, 10) for w in ("town_square_day_1", "town_square", "before_vote", "after_vote")], [15, 10, 5, 2])
 
     def test_the_prompt_states_how_days_run_the_same_way_on_every_script(self):
         from clocktower.prompts import player_system
@@ -425,7 +446,7 @@ class DayTests(unittest.TestCase):
             s = player_system(10, script=script)
             self.assertIn('rounds of private conversations, four on day 1, three on day 2, two on day 3, two on day 4 and one a day '
                           'after that.', s)
-            self.assertIn('nobody else hears the words, or even that you talked', s)
+            self.assertIn('Nobody else hears the words, but everyone sees who is talking to whom', s)
             self.assertNotRegex(s, r'beats?\b|\{[A-Z]|\{who|\{asks|  ')
 
     def test_the_prompt_only_mentions_characters_on_the_script(self):
@@ -436,6 +457,21 @@ class DayTests(unittest.TestCase):
             for c in everyone - set(script.all):
                 self.assertNotRegex(s, rf'\b{c}\b', script.name)
         self.assertNotIn('{P', s)
+
+    def test_a_silent_call_is_followed_by_one_last_call(self):
+        for late, calls in ((False, 2), (True, 4)):  # a nomination at the last call opens the day again
+            prompts = []
+
+            def act(name, req):
+                if req.kind == 'nominate' and name == C:
+                    prompts.append(req.prompt)
+                if req.kind == 'nominate' and name == E:
+                    if late and 'last call' in req.prompt and D in req.options:
+                        return {'nominate': D}
+            g = self.prepared(BASE, act)
+            run(g.nominations())
+            self.assertEqual(['last call' in p for p in prompts], [False, True] * (calls // 2))
+            self.assertEqual(len([e for e in g.events if e['kind'] == 'nomination']), int(late))
 
     def test_tie_means_no_execution(self):
         def policy(name, req):
@@ -868,7 +904,7 @@ class V6Tests(unittest.TestCase):
 
 class TypographyTests(unittest.TestCase):
     def test_every_seat_speaks_in_one_typography(self):
-        from clocktower.game import clip
+        from clocktower.pace import clip
         self.assertEqual(clip('I\u2019m **sure** \u2014 it\u2019s \u201cKit\u201d\u2026', 60), 'I\'m sure - it\'s "Kit"...')
         self.assertEqual(clip("I'm sure - it's \"Kit\"...", 60), 'I\'m sure - it\'s "Kit"...')
 
@@ -1210,7 +1246,7 @@ class CheckpointTests(unittest.TestCase):
 
 class TellTests(unittest.TestCase):
     def test_hyphens_bullets_arrows_emoji_and_cut_marks_look_the_same_for_every_model(self):
-        from clocktower.game import clip
+        from clocktower.pace import clip
         self.assertEqual(clip('non‑breaking • point → next \U0001F600 ok ✅', 60),
                          'non-breaking - point -> next ok')
         self.assertEqual(clip('word ' * 10, 3), 'word word word...')

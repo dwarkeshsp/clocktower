@@ -1,8 +1,8 @@
 """The player system prompt (identical for every seat and every game, so it caches) and the
 scripted Storyteller's dawn narration."""
-import math
-
 from .characters import FIELDS, SETUPS, TB, script_text
+from .pace import PACE, private_rounds
+
 
 WORDS = {1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'eleven', 12: 'twelve',
          13: 'thirteen', 14: 'fourteen', 15: 'fifteen'}
@@ -48,6 +48,8 @@ RULINGS = [
     (('Fortune Teller',), 'The Fortune Teller\'s red herring registers as a Demon to the Fortune Teller.'),
     (('Vortox',), 'While a Vortox is in play everything Townsfolk learn from their abilities is false, drunk and poisoned ones too.'),
     (None, 'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, or is drunk or poisoned themselves.'),
+    (('Butler',), 'Hands go up together: the Butler can see whether their master is voting yes even when the master sits later in the '
+                  'order, though the votes are called one at a time.'),
     (('No Dashii',), 'The No Dashii poisons the nearest Townsfolk on each side, dead or alive.'),
     (('Sweetheart', 'Puzzlemaster'), 'But whoever the {who} makes drunk stays drunk.'),
     (('Witch',), "A Witch's curse ends with the Witch."),
@@ -169,32 +171,19 @@ MEMORY = {
 }
 
 
-def private_rounds(day, first=4):
-    """Rounds of private conversations on this day: `first` on day 1, and then, following a Storyteller's usual advice that each
-    day is a little shorter than the last, 3, 2, 2 and 1 from day 5."""
-    return max(1, first - (0, 1, 2, 2, 3)[min(day, 5) - 1])
-
-
-def public_time(day, players, each=1):
-    """How many remarks the town square lasts on this day: `each` per player, and half as much again on day 1, when everything is
-    new. (Most of the talk about nominations comes on top: Game.nominations.)"""
-    return math.ceil(players * each * (1.5 if day == 1 else 1))
-
-
-UNSEEN = 'A conversation is completely private: nobody else hears the words, or even that you talked.'
 SEEN = ('Nobody else hears the words, but everyone sees who is talking to whom, as in a real room, and everyone remembers it. Be careful: '
         'evil players who go straight to each other, or keep huddling, are seen doing it, and it is one of the surest ways evil gets '
         'caught. The Minions and the Demon already know each other, so they can wait. It also means that being seen with someone can be '
         'used to mislead.')
 
 
-def player_system(n=9, memory='reasoning', private_beats=4, script=TB, show_meetings=False):
+def player_system(n=9, memory='reasoning', private_beats=PACE['private_rounds'][0], script=TB):
     """The player system prompt for an n-player game on `script` with `private_beats` rounds of private time on day 1. `memory`
     says truthfully whether the model's own earlier thinking carries over ('reasoning') or only its replies
     do ('replies', older models)."""
     *days, rest = (WORDS[private_rounds(d, private_beats)] for d in range(1, 6))
     shorter = ', '.join(f'{r} on day {d}' for d, r in enumerate(days, 1)) + f' and {rest} a day after that'
-    text = _PLAYER_SYSTEM.replace('{DAYS}', shorter).replace('{SEEN}', SEEN if show_meetings else UNSEEN)
+    text = _PLAYER_SYSTEM.replace('{DAYS}', shorter).replace('{SEEN}', SEEN)
     for slot, words in script_slots(script).items():
         text = text.replace('{%s}' % slot, words)
     return (text.replace('{SCRIPT}', script.name).replace('{CHARACTERS}', script_text(script))
@@ -219,9 +208,9 @@ CHARACTERS
 
 HOW THIS TABLE WORKS
 Each day has two parts.
-First, private time: rounds of private conversations, {DAYS}. As at a real table, you can be in only one conversation at a time. On your turn, if you are still free, you are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. If someone else gets to them first your whisper is not sent, and you may get another try. Whoever was approached can answer, and whoever started the conversation has the last word of that round. If there is another round today, you may then stay together and go on talking, or walk away. Time is the price: a round you spend staying with someone is a round you don't spend meeting anyone else. A longer talk lets you build trust, press someone or settle a plan; moving on lets you hear more players and compare what they say. You cannot do both, so choose carefully. {SEEN} No one can address the whole town during private time.
+First, private time: rounds of private conversations, {DAYS}. As at a real table, you can be in only one conversation at a time. On your turn, if you are still free, you are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. If someone else gets to them first your whisper is not sent, and you may get another try. Whoever was approached can answer, and whoever started the conversation has the last word of that round. If there is another round today, you may then stay together and go on talking, or walk away, straight to someone else if you like. Time is the price: a round you spend staying with someone is a round you don't spend meeting anyone else. A longer talk lets you build trust, press someone or settle a plan; moving on lets you hear more players and compare what they say. You cannot do both, so choose carefully. {SEEN} No one can address the whole town during private time.
 Then the town square: everything said is heard by everyone, and there is no whispering. It is one open conversation, one person at a time. When you speak you may turn to someone, with a question, a challenge or a request, and they speak next. Otherwise the floor is offered to whoever has had it least. You can always pass, and passing takes up no time. After four remarks in a row between the same two people, someone else gets in. The conversation ends when time runs out (you are told about how many remarks are left) or nobody has more to add. Then the Storyteller opens nominations, which are public too. Every day runs this way.
-Nominations go in rounds. Each round, every living player who has not yet nominated today is asked at once whether to nominate; if several do, one of them is taken at random (the others can try again next round). The nominator's accusation is heard, the nominee defends, the floor is open for a short time in the same way, and then the vote. After it there is a moment to react before the next round. Nominations end when a round brings no nomination.
+Nominations go in rounds. Each round, every living player who has not yet nominated today is asked at once whether to nominate; if several do, one of them is taken at random (the others can try again next round). The nominator's accusation is heard, the nominee defends, the floor is open for a short time in the same way, and then the vote. After it there is a moment to react before the next round. When a round brings no nomination there is one last call, and if nobody nominates then either, the day ends.
 Each turn you get everything that happened since your last turn, then a short prompt saying what is being asked of you.
 
 THINGS EXPERIENCED PLAYERS KNOW

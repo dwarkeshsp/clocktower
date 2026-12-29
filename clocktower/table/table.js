@@ -871,7 +871,7 @@ function headline(p, f) {
     case 'whisper': return f.reply ? `You are talking with <b>${esc(f.picks.join(' and '))}</b>. Answer, or say nothing more.` : 'Send a private whisper, or stay silent.';  // to whom: the "Whisper to" buttons in the dock
     case 'speak': return 'Speak to the whole town, or stay quiet.';
     case 'comment': return `Say something before the vote on ${esc(nominee)}, or stay quiet.`;
-    case 'nominate': return 'Nominate a player for execution, or pass.';
+    case 'nominate': return (/last call/.test(p.prompt) ? 'Last call: the day ends if nobody nominates now. ' : '') + 'Nominate a player for execution, or pass.';
     case 'defense': return 'Defend yourself to the whole town.';
     case 'vote': return `Execute <b>${esc(nominee)}</b>?${need ? ` <span class="need">${T.yes.size} of ${need} hands</span>` : ''}`;
     default: return '';

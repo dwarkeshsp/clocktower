@@ -43,8 +43,8 @@ from zoneinfo import ZoneInfo
 
 from .agents import HumanSeat
 from .characters import ABILITY, SCRIPTS, SETUPS, kind
-from .game import WORDS, plain
 from .llm import OPENAI_PREFIXES, TLS, BudgetExceeded, Ledger, limiter, make_client
+from .pace import WORDS, plain
 from .prompts import player_system
 from .referee import REFEREE
 from .render import render, visible
