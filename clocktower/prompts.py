@@ -48,6 +48,8 @@ RULINGS = [
     (('Fortune Teller',), 'The Fortune Teller\'s red herring registers as a Demon to the Fortune Teller.'),
     (('Vortox',), 'While a Vortox is in play everything Townsfolk learn from their abilities is false, drunk and poisoned ones too.'),
     (None, 'Drunkenness, poison and protection end as soon as the player whose ability causes them dies, or is drunk or poisoned themselves.'),
+    (('Butler',), 'Hands go up together: the Butler can see whether their master is voting yes even when the master sits later in the '
+                  'order, though the votes are called one at a time.'),
     (('No Dashii',), 'The No Dashii poisons the nearest Townsfolk on each side, dead or alive.'),
     (('Sweetheart', 'Puzzlemaster'), 'But whoever the {who} makes drunk stays drunk.'),
     (('Witch',), "A Witch's curse ends with the Witch."),

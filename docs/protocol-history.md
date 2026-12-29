@@ -451,3 +451,11 @@ Readers went through every v18 game. They found no broken rules, and these fault
 - **Madness is judged after every vote too**, not only before nominations, so it can't be broken during a vote for free.
 - Private rounds go in five groups, not three, so fewer people run into each other.
 - `--show-meetings` lets everyone see who talks to whom, with a plain warning to evil. It is a test, off by default.
+
+**Tested on Opus 5.6** (Dec 29): 16 full Trouble Brewing games at f638cea, 8 deals played with meetings hidden and shown. Good won 6 and
+5 of 8. With them hidden, 18 of 24 evil players met a teammate first; shown, none did. One reader per deal found and we fixed:
+- **A whisper could reach the wrong person.** Whatever a player wrote when asked to answer, or to stay, went to their current partner,
+  even if it named somebody else. It has been so since conversations began (v18 and the tests before it), in about 2% of whispers,
+  and it decided two of the 16 games on day 1. Writing to somebody else now means walking away, and nothing is delivered.
+- Whoever is turned to in the last remark before nominations or a vote may still answer.
+- The Butler's note says that they can see their master's hand even when the master votes later.

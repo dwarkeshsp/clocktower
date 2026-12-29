@@ -555,7 +555,7 @@ class Game:
         ends after `time` remarks, or once nobody has anything to add."""
         g, line = self.g, list(line)
         offered, passed = Counter(line), set()
-        while time > 0 and not g.winner:
+        while (time > 0 or to) and not g.winner:  # (whoever the last speaker turned to may still answer)
             pair = set(line[-4:]) if len(line) >= 4 and len(set(line[-4:])) == 2 else set()
             caller = line[-1] if line and to and to not in pair and to != line[-1] else None
             if caller:
@@ -566,8 +566,10 @@ class Game:
                     return
                 least = min(offered[x] for x in free)
                 x = self.rng.choice([x for x in free if offered[x] == least])
+            if time <= 0 and not caller:
+                return
             offered[x] += 1
-            left = f'about {time} more remark{"" if time == 1 else "s"} {before}'
+            left = f'about {time} more remark{"" if time == 1 else "s"} {before}' if time > 0 else f'the last word {before}'
             prompt = f'{head}: {caller + " turned to you, so you speak next" if caller else "the floor is yours"} ({left}). {tail}'
             if not g[x].seems_alive:
                 prompt += ' (You are dead, but you can still talk.)'
@@ -575,7 +577,7 @@ class Game:
             for role in self.script.all:
                 await ROLES[role].confide(self, g[x], act)
             say = clip(act.get('say'), WORDS[kind])
-            to = self.turned_to(x, act) if say else None
+            to = self.turned_to(x, act) if say and time > 0 else None
             if say:
                 self.emit('say', {'speaker': x, 'text': say, **({'to': to} if to else {})})
                 line.append(x)
@@ -683,10 +685,18 @@ class Game:
             self.emit('meeting', {'players': players, 'still': still})
 
     async def reply(self, n, k, partners, prompts):
-        """Each of these players may speak once more to the others in their conversation, all at the same moment. Returns who did."""
+        """Each of these players may speak once more to the others in their conversation, all at the same moment. Returns who did.
+        Writing to someone else is walking away."""
         acts, spoke = await self.private_turns(n, k, prompts, partners), set()
         for x, who in partners.items():
-            said = [w.get('text') for w in acts[x].get('whispers') or [] if isinstance(w, dict)] + [acts[x].get('say')]
+            sent = [w for w in acts[x].get('whispers') or [] if isinstance(w, dict) and w.get('text')]
+            # a whisper that names only people outside the conversation is not for these ears: it is never delivered to them
+            others = [t for w in sent for t in w.get('to') or [] if t in self.names and t != x]
+            if others and not set(others) & set(who):
+                self.emit('notice', {'text': f'(Your whisper to {" and ".join(dict.fromkeys(others))} was not sent: you were talking to '
+                                             f'{" and ".join(who)}, and have now left them.)'}, [x])
+                continue
+            said = [w['text'] for w in sent] + [acts[x].get('say')]
             for msg in self.whispers(x, {'whispers': [{'to': who, 'text': next((t for t in said if t), '')}]}):
                 self.emit('whisper', {'from': x, **msg}, [x, *msg['to']])
                 spoke.add(x)

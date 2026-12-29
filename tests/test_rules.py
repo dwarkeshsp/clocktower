@@ -168,6 +168,8 @@ class DayTests(unittest.TestCase):
         return g, asked, [e['data']['speaker'] for e in g.events if e['kind'] == 'say']
 
     def test_whoever_is_turned_to_speaks_next(self):
+        g, asked, said = self.floor(lambda n, k, r: {'say': 'Well?', 'turn_to': E}, time=1, line=[A], to=C)
+        self.assertEqual(said, [C, E])  # time is up, but whoever was just asked may answer
         g, asked, said = self.floor(lambda n, k, r: {'say': 'Well?', 'turn_to': E}, time=2, line=[A], to=C)
         self.assertEqual(said, [C, E])
         self.assertIn(f'{C}, to {E}: Well?', g.buf[A])
@@ -319,7 +321,7 @@ class DayTests(unittest.TestCase):
 
         def act(name, req):
             asked.append((name, req.prompt))
-            return {'whispers': [{'to': wants.get(name, [A]), 'text': f'{name} speaks'}]
+            return {'whispers': [{'to': wants.get(name, []) if 'you are free' in req.prompt else [], 'text': f'{name} speaks'}]
                     if 'answer' in req.prompt.lower() or name in wants else []}
         g = self.prepared(BASE, act)
         run(g.talk(1, 1))
@@ -362,8 +364,8 @@ class DayTests(unittest.TestCase):
 
         def act(name, req):
             asked.append((req.beat, name, req.prompt))
-            to = wants(req.beat).get(name) if 'you are free' in req.prompt else [A]
-            if not to or ('you stay and spend' in req.prompt or 'you spend this round' in req.prompt) and name not in stays:
+            to = wants(req.beat).get(name) if 'you are free' in req.prompt else []
+            if to is None or ('you stay and spend' in req.prompt or 'you spend this round' in req.prompt) and name not in stays:
                 return {'whispers': []}
             return {'whispers': [{'to': to, 'text': f'{name} speaks'}]}
         g = self.prepared(BASE, act)
@@ -402,6 +404,22 @@ class DayTests(unittest.TestCase):
             self.assertEqual(bool(seen), on)
             self.assertFalse(any('psst' in t for t in g.buf[A]))
             self.assertEqual('everyone sees who is talking' in player_system(show_meetings=on), on)
+
+    def test_a_whisper_for_someone_else_never_reaches_the_old_partner(self):
+        def act(name, req):
+            if name == B and 'you are free' in req.prompt:
+                return {'whispers': [{'to': [C if req.beat == 1 else D], 'text': 'psst'}]}
+            if name == C:  # asked to answer or to stay, Casey writes to somebody else
+                return {'whispers': [{'to': [B] if req.beat == 1 and 'has come to talk' in req.prompt else [E], 'text': 'our secret'}]}
+            if name == B:
+                return {'whispers': [{'to': [C], 'text': 'go on'}]}
+        g = self.prepared(BASE, act)
+        run(g.talk(1, 1))
+        n = len(g.events)
+        run(g.talk(1, 2))
+        later = [(e['data']['from'], e['data']['to']) for e in g.events[n:] if e['kind'] == 'whisper' and e['data']['from'] == C]
+        self.assertEqual(later, [(C, [E])])  # they walked away, and then went up to that person
+        self.assertTrue(any(f'Your whisper to {E} was not sent' in e['data'].get('text', '') for e in g.events if e['kind'] == 'notice'))
 
     def test_one_of_three_can_walk_away(self):
         g, (one, two) = self.talkers(lambda k: {B: [C, D]} if k == 1 else {D: [E]}, {B, C})
