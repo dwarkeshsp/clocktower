@@ -6,16 +6,16 @@ import re
 
 PACE = {
     'private_rounds': (4, 3, 2, 2, 1),  # rounds of private conversations on day 1, 2, 3, 4, and every day after that
-    'approach_groups': 5,   # those free in a round choose whom to go up to in this many groups, one after another
-    # remarks in an open conversation, per player at the table
-    'town_square_day_1': 1.5,  # everything is new
-    'town_square': 1,
-    'before_vote': 0.5,
-    'after_vote': 0.2,
-    'countdown': 1,         # the Boomdandy's
+    # remarks in an open conversation, per player at the table: the first time, the second, and so on (the last figure stands for the rest)
+    'town_square': (1.5, 1, 0.75, 0.75, 0.5),  # on day 1, 2, ...
+    'before_vote': (0.5, 0.25),  # for the day's first nomination, and every one after it
+    'after_vote': (0.2,),
+    'countdown': (1,),      # the Boomdandy's
     'same_two': 4,          # remarks in a row between the same two people, before someone else gets in
 }
-WORDS = {'beat': 150, 'whisper': 150, 'nominate': 150, 'defense': 200, 'comment': 150, 'vote': 60}  # the most in one turn
+# What players are told to stay under in one turn. Nobody counts words exactly, so they are stopped only `GRACE` times later.
+WORDS = {'beat': 120, 'whisper': 120, 'nominate': 120, 'defense': 160, 'comment': 120, 'vote': 50}
+GRACE = 1.5
 
 
 def private_rounds(day, first=PACE['private_rounds'][0]):
@@ -25,9 +25,9 @@ def private_rounds(day, first=PACE['private_rounds'][0]):
     return max(1, rounds[min(day, len(rounds)) - 1] + first - rounds[0])
 
 
-def remarks(what, players, each=1):
-    """How many remarks an open conversation lasts."""
-    return math.ceil(players * PACE[what] * each)
+def remarks(what, players, nth=1, each=1):
+    """How many remarks the nth such open conversation lasts."""
+    return math.ceil(players * PACE[what][min(nth, len(PACE[what])) - 1] * each)
 
 
 # Every seat's text reaches the others in one typography, so a model's style (curly quotes, dash and
@@ -46,6 +46,11 @@ def plain(text):
 
 
 def clip(text, words):
+    """What is heard of a turn meant to stay under `words`: one that runs far over ends with its last whole sentence."""
     text = plain(text)
     w = text.split(' ')
-    return text if len(w) <= words else ' '.join(w[:words]) + '...'  # the same for every model
+    if len(w) <= words * GRACE:
+        return text
+    heard = ' '.join(w[:int(words * GRACE)])
+    whole = re.match(r'.*[.?!]["\')]*(?= |$)', heard)
+    return whole[0] if whole else heard + '...'  # the same for every model

@@ -469,4 +469,58 @@ Readers went through every v18 game. They found no broken rules, and these fault
 - **Everyone sees who is talking to whom**, though not the words, as in a real room. v15 tried this and evil gave itself away. With a
   plain warning in the rules, no evil player of the four strongest models we tried went to a teammate first (0 of 36 on day 1, and 0 of 24 in full
   Opus 5.6 games); GPT-6.1 Sol still did, 6 times of 9. The `--show-meetings` switch is gone.
-- No change to play: `game.py` is split into the day, the night and saving, and every round, remark and word limit is in `pace.py`.
+
+## v21: freer players, less talk that repeats (Dec 29, 2026)
+- **After reading 20 games of v20** (Opus 5.6 in every seat, four on each of the five newer scripts, commit 49aa113; good 13, evil 7):
+  - An ability named while voting or defending was ignored. In one game two Minions guessed the Damsel right during a vote and nothing
+    happened, which misled the whole town. Now every public turn counts.
+  - A Drunk or Marionette who learns something every night has one false world all game, but it could match the truth from the start: a
+    Marionette Empath got the true number twice. Its first answer is now always false.
+  - Someone the Pit-Hag makes the Drunk is never told they are the character they already were.
+  - In private, players are told exactly who will hear them, because they talked to people who had already left.
+  - The last call is announced, so it shows in the log.
+  - Players are told that a Snake Charmer's swap poisons the old Demon, not the new one. Most of one table got it backwards.
+  - Unlike the official ruling, our Mathematician doesn't count someone misled only by how the Recluse or Spy registers. Where it can
+    matter (Extension Cord), players are told so.
+- **Less talk once there is less new to say.** Readers of those 20 games rated repetition 2.9 of 5, mostly for late days that restated
+  a settled case, and for full debates on nominations nobody supported: of 40 made with someone already on the block, 21 got two votes
+  or fewer. But 8 changed or blocked the execution, so none are ruled out. From day 3 the town square is shorter, as private time
+  already was, and after a day's first nomination the talk before a vote is half as long. Accusations, defenses and votes are unchanged.
+- **People choose whom to talk to one at a time.** A few at once meant they went for the same person: 963 approaches failed for the 924
+  conversations of those 20 games, a wasted turn each. Now nobody is asked once they are busy, and there are no groups to set.
+- **The players' prompt no longer teaches how to play.** Its tips on strategy and its rules of style made everyone sound alike: most
+  first conversations opened with the same offer to swap three characters each, and nearly every message was the length the prompt
+  asked for. We played four day-1 deals with three prompts on Opus 5.6 and GPT-6.1 Sol (24 games): as it was; without the tips; and
+  without them but saying outright that how to play is up to them. One blind reader per deal ranked the last one first in all four Opus deals
+  (offers to swap fell from 70% of first conversations to 40%, and message lengths varied twice as much). On Sol there was no clear
+  winner. It is also 300 words shorter. What stays is the rules, how the table works, and that evil is seen meeting evil.
+- **The referee is Opus 5.6**, not Sonnet 5.5. Asked again about 101 past claims, it disagreed 11 times and was right in those we checked;
+  Sonnet had taken a remark about someone else's character for the speaker's own claim.
+- Voters are told what a tie would do, and players who nominate at the same moment as somebody else get a clearer notice.
+- No change to play: every daytime turn now goes through one path (`Day.turns`), because both bugs above came from each kind of turn
+  handling its answer separately; `game.py` is split into the day, the night and saving, and every round, remark and word limit is in `pace.py`.
+
+## v22: what the first 33 games of v21 showed (Dec 29, 2026)
+Good won 27 and evil 6, and 30 to 11 once the longest games were in (Opus 5.6, GPT-6.1 Sol and Gemini 4 Neon against themselves, and Fable 5.2 against GPT-6.3 Astra, over all six
+scripts). On the 18 deals Opus 5.6 had also played before v21 it was 14 to 4, against 13 to 5. Every game was read.
+- **When three talk, a line can be for one of them.** Whatever a player answered went to both of the others, even when they had named only
+  one. It was rare (6 of 1,560 lines in such conversations), but in two games an evil player told a teammate which character they were, in front
+  of a good player, and lost by it. Now only whoever is named hears it, and whoever has walked away hears nothing.
+- **Players are told the word limit.** v21's prompt stopped suggesting a length, Opus 5.6 talked longer, and about 1 public speech in 30 was cut at 150
+  words without the speaker knowing there was a limit. In one game 11 of the 13 cut speeches were by two players wrongly executed.
+- **False information backs up evil's story 95% of the time**, not 80%, the same as every other choice where an experienced Storyteller nearly always
+  does one thing. The rest was random, and readers found four games in which it happened to expose evil.
+- The warning about being seen no longer tells evil that it "can wait". That was advice, and in several games evil never shared the Demon's bluffs
+  or what its Spy knew until it was too late.
+- A rescued Damsel doesn't become one of the Demon's bluffs if anything else is free.
+- The ceiling on one turn's output is 16,000 tokens, not 8,000: Fable 5.2 and Gemini 4 Neon ran into it on about 2% of turns, mostly
+  late in a game, and played those again with little thought.
+
+## v23: the word limit (Dec 29, 2026)
+Three things from the first 7 games of v22, all read; nothing else changed.
+- **Players are given a length to stay under (120 words, 160 for a defense, 50 with a vote), and stopped only at half as much again, after their last
+  whole sentence.** Telling Opus 5.6 that it would be cut at exactly 150 made it worse: it aimed for 150, can't count words exactly, and 15% of its public
+  speeches lost their ending, against 3% before.
+- A drunk or poisoned Undertaker or Ravenkeeper can be shown a Spy as the good character they claim to be. That counted as a true answer, since a
+  Spy may register as good, so the lie had to be an evil character, the one that hurts evil most.
+- A rescued Damsel also doesn't become a character an evil player is claiming to be, as well as the Demon's bluffs.

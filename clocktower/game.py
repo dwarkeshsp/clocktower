@@ -40,7 +40,7 @@ def fmt(value):
 
 class Game(Night, Day, Saving):
     def __init__(self, seats, storyteller=None, *, names=NAMES, seed=None, private_beats=PACE['private_rounds'][0], public_beats=1, max_days=10,
-                 waves=PACE['approach_groups'], characters=None, minion=None, out=None, seat_factory=None, probes=False, script='tb', demon=None,
+                 characters=None, minion=None, out=None, seat_factory=None, probes=False, script='tb', demon=None,
                  referee=None):
         """`seats` maps names to seats; alternatively `seat_factory(name, team)` creates them once the
         characters are dealt (so, for example, the evil team can use a different model). `probes` asks
@@ -59,7 +59,7 @@ class Game(Night, Day, Saving):
         self.st = storyteller or ScriptedStoryteller(random.Random(self.seed ^ 0x5eed))
         self.referee = referee or PatternReferee()
         self.private_beats, self.public_beats, self.minion = private_beats, public_beats, minion
-        self.max_days, self.waves, self.forced = max_days, waves, characters
+        self.max_days, self.forced = max_days, characters
         self.script, self.demon = SCRIPTS[script], demon
         self.out = Path(out) if out else None
         if self.out:
@@ -74,7 +74,8 @@ class Game(Night, Day, Saving):
         self.killed = []            # who has died tonight, in order
         self.died_today = []        # who has died (or seemed to) since dawn
         self.woke = set()           # who woke tonight because of their own ability
-        self.talking = []           # conversations still going as a round of private time ends: (had the last word, the others)
+        self.talking = {}           # who had the last word with whom as a round of private time ended
+        self.began = []             # who spoke first this round in the conversations that went on from the last one
         self.today = {}             # what today's information roles need to know about the day's nominations and votes
         self.abnormal = set()       # whose ability has gone wrong since dawn because of another's (the Mathematician)
         self.arbitrary = None       # (night, player, was a Demon before) when the Pit-Hag has made a Demon
@@ -269,8 +270,8 @@ class Game(Night, Day, Saving):
 
     def become(self, p, character, cause, team=None):
         """p is now `character` (and on `team`, if that is not simply the character's own)."""
+        p.memory = {'new': self.day, 'was': p.shown}
         p.character = p.shown = character
-        p.memory = {'new': self.day}
         self.chosen.pop(p.name, None)  # (what they chose tonight as someone else means nothing now)
         p.team = team
         self.emit('becomes', {'player': p.name, 'character': character}, 'audit')

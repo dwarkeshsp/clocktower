@@ -8,9 +8,9 @@ from clocktower.game import NAMES, Game
 from clocktower.llm import Reply
 from clocktower.pace import remarks
 from clocktower.prompts import player_system
-from clocktower.roles.tb import chef_choice, info_text, pair_choice
+from clocktower.roles.tb import chef_choice, empath_choice, info_text, pair_choice
 from clocktower.state import Grimoire, setup_error
-from clocktower.storyteller import POLICY
+from clocktower.storyteller import POLICY, _key, norm
 
 A, B, C, D, E, F, G, H, I = NAMES
 BLANK = {'say': '', 'whispers': [], 'nominate': None, 'vote': None, 'targets': [], 'slayer_shot': None}
@@ -429,16 +429,39 @@ class DayTests(unittest.TestCase):
         self.assertIn((D, [E]), two)
         self.assertEqual([x for x, to in two if B in (x, *to) and D not in to], [B, C])
 
+    def test_one_of_three_can_be_left_out(self):
+        said = []
+
+        def act(name, req):
+            to = [C, D] if name == B and 'you are free' in req.prompt else [B] if name == C else []
+            said.append((name, req.prompt)) if to else None
+            return {'whispers': [{'to': to, 'text': f'{name} speaks'}] if to else []}
+        g = self.prepared(BASE, act)
+        run(g.talk(1, 1))
+        self.assertEqual([(e['data']['from'], e['data']['to']) for e in g.events if e['kind'] == 'whisper'], [(B, [C, D]), (C, [B])])
+        self.assertTrue(any('to leave one of them out, name only the other' in prompt for x, prompt in said if x == C))
+
+    def test_naming_someone_who_is_not_there_is_pointed_out(self):
+        def act(name, req):
+            to = [C] if name == B and 'you are free' in req.prompt else [B, E] if name == C else []
+            return {'whispers': [{'to': to, 'text': f'{name} speaks'}] if to else []}
+        g = self.prepared(BASE, act)
+        run(g.talk(1, 1))
+        self.assertIn((C, [B]), [(e['data']['from'], e['data']['to']) for e in g.events if e['kind'] == 'whisper'])
+        self.assertIn(f'({E} did not hear you: you were talking to {B}.)', g.buf[C])
+
     def test_nobody_is_asked_to_stay_past_the_last_round_or_the_day(self):
         g, rounds = self.talkers(lambda k: {B: [C]}, {B, C}, rounds=4)
-        self.assertEqual(g.talking, [])
+        self.assertEqual(g.talking, {})
         self.assertTrue([p for k, x, p in self.asked if k == 3 and 'both stay' in p])
         self.assertFalse([p for k, x, p in self.asked if k == 4 and 'both stay' in p])
 
     def test_days_get_shorter(self):
         g = Game({}, seed=1)
         self.assertEqual([g.private_rounds(d) for d in range(1, 7)], [4, 3, 2, 2, 1, 1])
-        self.assertEqual([remarks(w, 10) for w in ("town_square_day_1", "town_square", "before_vote", "after_vote")], [15, 10, 5, 2])
+        self.assertEqual([remarks('town_square', 10, d) for d in range(1, 7)], [15, 10, 8, 8, 5, 5])
+        self.assertEqual([remarks('before_vote', 10, k) for k in (1, 2, 3)], [5, 3, 3])
+        self.assertEqual(remarks('after_vote', 10), 2)
 
     def test_the_prompt_states_how_days_run_the_same_way_on_every_script(self):
         from clocktower.prompts import player_system
@@ -472,6 +495,7 @@ class DayTests(unittest.TestCase):
             run(g.nominations())
             self.assertEqual(['last call' in p for p in prompts], [False, True] * (calls // 2))
             self.assertEqual(len([e for e in g.events if e['kind'] == 'nomination']), int(late))
+            self.assertEqual(sum('Last call' in e['data'].get('text', '') for e in g.events if e['to'] == 'public'), calls // 2)
 
     def test_tie_means_no_execution(self):
         def policy(name, req):
@@ -501,17 +525,19 @@ class DayTests(unittest.TestCase):
         self.assertEqual(kinds[:2], ['nomination', 'defense'])
         self.assertEqual(kinds[2:], ['say'] * 5 + ['vote'] * 9 + ['say'] * 2)
 
-    def test_slayer_can_shoot_during_nominations(self):
+    def test_slayer_can_shoot_on_every_turn_of_a_nomination(self):
         chars = ['Imp', 'Poisoner', 'Slayer', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Recluse']
-        def policy(name, req):
-            if req.kind == 'nominate' and name == D and req.options and E in req.options:
-                return {'nominate': E}
-            if req.kind == 'comment' and name == C:
-                return {'slayer_shot': A}
-        g = self.prepared(chars, policy)
-        run(g.nominations())
-        self.assertEqual(g.g.winner, 'good')
-        self.assertFalse(any(e['kind'] == 'vote' for e in g.events))
+        for kind, who in (('nominate', C), ('defense', E), ('comment', C), ('vote', C)):
+            chars[2], chars[4] = ('Chef', 'Slayer') if who == E else ('Slayer', 'Chef')
+            def policy(name, req):
+                if req.kind == 'nominate' and name == D and req.options and E in req.options:
+                    return {'nominate': E}
+                if req.kind == kind and name == who:
+                    return {'slayer_shot': A}
+            g = self.prepared(chars, policy)
+            run(g.nominations())
+            self.assertEqual(g.g.winner, 'good')
+            self.assertEqual(any(e['kind'] == 'vote' for e in g.events), kind == 'vote')
 
     def test_every_day_runs_all_beats_even_when_silent(self):
         g = self.prepared(BASE, lambda n, r: None)  # nobody ever says or whispers anything
@@ -638,6 +664,17 @@ class ScriptedStorytellerTests(unittest.TestCase):
         self.assertEqual(len(answers), 1)
         self.assertFalse(any(g[x].evil for x in g.decoy(g[D], r)))  # the real evil players look good
 
+    def test_a_drunk_empath_starts_with_a_lie_and_keeps_that_world(self):
+        chars = ['Imp', 'Poisoner', 'Monk', 'Spy', 'Drunk', 'Imp', 'Soldier', 'Butler', 'Saint']
+        chars[5] = 'Baron'
+        with policy(drunk_truthful=0):
+            for seed in range(200):
+                g, r = Grimoire(NAMES, chars, drunk_as='Empath'), random.Random(seed)
+                first = empath_choice(g, g[E])
+                shown = first.options(r)
+                self.assertNotIn(_key(norm(shown)), first.truths)
+                self.assertEqual(empath_choice(g, g[E]).options(r), shown)
+
     def test_drunk_washerwoman_vouches_for_evil(self):
         chars = ['Imp', 'Poisoner', 'Monk', 'Drunk', 'Chef', 'Empath', 'Soldier', 'Butler', 'Saint']
         g = Grimoire(NAMES, chars, drunk_as='Washerwoman')
@@ -690,7 +727,7 @@ class ScriptedStorytellerTests(unittest.TestCase):
                 answers = {empath_choice(g, g[D]).options(r)['number'] for _ in range(5)}
                 self.assertEqual(len(answers), 1)  # consistent either way
                 truthful += answers == {0}  # the Drunk's real neighbours are good
-        self.assertTrue(20 < truthful < 120, truthful)
+        self.assertTrue(2 < truthful < 25, truthful)  # about 5%
 
 
 class WholeGameTests(unittest.TestCase):
@@ -1249,7 +1286,9 @@ class TellTests(unittest.TestCase):
         from clocktower.pace import clip
         self.assertEqual(clip('non‑breaking • point → next \U0001F600 ok ✅', 60),
                          'non-breaking - point -> next ok')
-        self.assertEqual(clip('word ' * 10, 3), 'word word word...')
+        self.assertEqual(clip('word ' * 10, 4), 'word word word word word word...')
+        self.assertEqual(clip('Is it "Kit?" I think so, and here is why, at length.', 4), 'Is it "Kit?"')  # ends on a whole sentence
+        self.assertEqual(clip('Is it Kit? Yes, I think so.', 5), 'Is it Kit? Yes, I think so.')  # nobody counts exactly
 
     def test_speech_in_private_time_is_answered_with_a_notice(self):
         def policy(name, req):

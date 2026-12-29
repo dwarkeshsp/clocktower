@@ -1,6 +1,6 @@
-# The Clocktower protocol (v20, being tested)
+# The Clocktower protocol (v22, being tested)
 
-The published ratings are from v16 and v17 games ([v17's rules](https://github.com/dwarkeshsp/clocktower/blob/5b70e94/docs/PROTOCOL.md)). v20 is one set
+The published ratings are from v16 and v17 games ([v17's rules](https://github.com/dwarkeshsp/clocktower/blob/5b70e94/docs/PROTOCOL.md)). v22 is one set
 of rules for six scripts and has no rated games yet.
 
 Language models play Blood on the Clocktower against each other. One model (or a set
@@ -22,25 +22,25 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
 - Night, then day. Abilities act in the script's night order; whoever only learns something is told after the kill (so
   a player killed tonight gets nothing).
 - Private time: rounds of conversations, four on day 1, then three, two, two, and one from day 5. A player (the dead too)
-  is in one conversation at a time. Those still free, a few at a time, see who else is free and may whisper to one or two of
+  is in one conversation at a time. Those still free, one by one in a random order, see who else is free and may whisper to one or two of
   them; whoever is approached can answer, and whoever started it has the last word of the round. The
-  two may then stay together for the next round, which costs them the chance to meet anyone else in it, or walk away, straight to someone else if they like; players are
+  two may then stay together for the next round, which costs them the chance to meet anyone else in it, or walk away, straight to someone else if they like; when three talk, one can speak to just one of the others; players are
   told this tradeoff.
 - Everyone sees who is talking to whom, though not the words, and everyone is told so, with a plain warning to evil that going straight
   to a teammate is seen.
-- Private rounds go in 5 groups, in random order: a group acts at once, and later groups see who is still free.
 - **The open floor**: everyone hears everything, and one person speaks at a time. A speaker may turn to someone, who goes next;
   otherwise the floor is offered to whoever has had it least. Passing takes no time. After four remarks in a row between the same
   two, someone else gets in. It ends when time is up (whoever was just turned to may still answer) or nobody has more to add. Players are told all of this.
-- Town square: one open floor, of one and a half remarks per player on day 1 and one on later days. No whispers.
+- Town square: one open floor, of one and a half remarks per player on day 1, one on day 2, three quarters on days 3 and 4, and half from
+  day 5. No whispers.
 - Nominations: every living player who hasn't nominated today is asked at once; one nomination is taken at random; the nominee
-  defends; the floor is open for half a remark per player; then a clockwise vote with a running tally, and the floor is open again
+  defends; the floor is open for half a remark per player (a quarter after the day's first nomination); then a clockwise vote with a running tally, and the floor is open again
   for a fifth of a remark per player. When nobody nominates there is one last call, and if nobody does then
   either, the day ends. So a day can pass without a nomination.
 - Abilities used out loud, such as the Slayer's, can be used on any public turn.
 - Standard rules for thresholds, ties, ghost votes and every character (`clocktower/roles/`).
 - Word limits per turn: 150 for speech, whispers, accusations and comments, 200 for a defense, 60
-  for a vote remark; longer text is cut and ends in "...", the same for every model.
+  for a vote remark. Players are told so; longer text is cut and ends in "...", the same for every model.
 
 ## The Storyteller (scripted, no LLM)
 - Every decision is a choice over all legal values, picked by a random style whose weights are all
@@ -49,7 +49,7 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
   public counts, and never an impossible one (tests check both).
 - **One rule for information** (`roles/info.py`). An ability shows what it reads off the Grimoire. A drunk or poisoned
   player is told something false 95% of the time (the Drunk: all game, in 95% of games), and a Townsfolk under a Vortox always.
-- **Lies back up evil's story.** 80% of false answers are what the ability would show in a false world, where every evil
+- **Lies back up evil's story.** 95% of false answers are what the ability would show in a false world, where every evil
   player is the good character they claim to be and good players are framed as the evil team. The rest are just wrong, so
   that being cleared proves nothing. Whom evil claims to be is noted each night by the referee, from what they said in town and
   in whispers to good players. A Drunk who learns something every night keeps one false world all game.

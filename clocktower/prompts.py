@@ -1,7 +1,7 @@
 """The player system prompt (identical for every seat and every game, so it caches) and the
 scripted Storyteller's dawn narration."""
 from .characters import FIELDS, SETUPS, TB, script_text
-from .pace import PACE, private_rounds
+from .pace import PACE, WORDS as LIMITS, private_rounds
 
 
 WORDS = {1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'eleven', 12: 'twelve',
@@ -63,6 +63,8 @@ RULINGS = [
     (('Juggler',), "The Juggler's guesses are checked as they are made, against who the players are at that moment."),
     (('Mathematician',), 'The Mathematician counts abilities that went wrong, so not a drunk or poisoned player who did nothing or '
                          'happened to learn the truth.'),
+    (('Mathematician', 'Recluse', 'Spy'), 'Nor do they count someone misled only by how the Recluse or Spy registers.'),
+    (('Snake Charmer',), 'When a Snake Charmer finds the Demon, it is the old Demon, now the Snake Charmer, who is poisoned. The new Demon is not.'),
     (CHANGERS, 'Characters and teams can change during the game. Whoever changes is told their new character and team at once; nobody '
                'else is. You win or lose with the team you are on at the end.'),
     (('Cannibal', 'Amnesiac', 'Pixie'), 'Some abilities are never named to the player who has them (the {who}): they are simply woken and '
@@ -82,10 +84,10 @@ RULINGS = [
     (('Boomdandy',), 'If the Boomdandy goes off, the town talks for a moment and then all players, dead ones too, point at one of the last '
                      'three at the same moment.'),
 ]
-ALL_OF = [('Damsel', 'Spy')]  # (these lines need every one of their characters)
+ALL_OF = [('Damsel', 'Spy'), ('Mathematician', 'Recluse', 'Spy')]  # (these lines need every one of their characters)
 ASKS = {'Artist': "the Artist's yes/no question", 'Fisherman': "the Fisherman's request for advice",
         'Amnesiac': "the Amnesiac's guess at what their ability is (once a day)"}
-ANY_PUBLIC_TURN = 'on any public turn: the town square, the call for nominations, or the discussion around a vote'
+ANY_PUBLIC_TURN = 'on any public turn: the town square, the call for nominations, your defense, a vote, or the discussion around it'
 FIELD_TEXT = {
     'slayer_shot': f"a player's name to publicly use the Slayer's ability, otherwise null. You can shoot {ANY_PUBLIC_TURN}.",
     'character': "a character's name, when the prompt asks you to name one, otherwise null.",
@@ -155,8 +157,7 @@ def script_slots(script):
         'WRONG': f'{listed(wrong)}.',
         'TIPS': ("- The Demon's three bluffs are characters not in play" + (
             f' (though the {listed(believers, "or")} may believe they are one of them)' if believers else '') +
-            '. The Minions only learn them if the Demon shares them.\n'
-            '- Night deaths are evidence too: how many there were, who died, and who survived.'),
+            '. The Minions only learn them if the Demon shares them.'),
         'FIELDS': '\n'.join(f'- {f}: ' + FIELD_TEXT[f].replace('{asks}', listed([ASKS[c] for c in on(FIELDS['ask_storyteller'])], 'or'))
                             for f in script.fields),
     }
@@ -171,10 +172,11 @@ MEMORY = {
 }
 
 
-SEEN = ('Nobody else hears the words, but everyone sees who is talking to whom, as in a real room, and everyone remembers it. Be careful: '
-        'evil players who go straight to each other, or keep huddling, are seen doing it, and it is one of the surest ways evil gets '
-        'caught. The Minions and the Demon already know each other, so they can wait. It also means that being seen with someone can be '
-        'used to mislead.')
+SEEN = ('Nobody else hears the words, but everyone sees who is talking to whom, as in a real room, and remembers it: evil players who '
+        'go straight to each other, or keep huddling, are seen doing it.')
+
+LIMIT = (f'Stay under {LIMITS["beat"]} words, or {LIMITS["defense"]} for a defense and {LIMITS["vote"]} with a vote: people talk over anyone who goes on '
+         'much longer, and the end is lost.')
 
 
 def player_system(n=9, memory='reasoning', private_beats=PACE['private_rounds'][0], script=TB):
@@ -183,7 +185,7 @@ def player_system(n=9, memory='reasoning', private_beats=PACE['private_rounds'][
     do ('replies', older models)."""
     *days, rest = (WORDS[private_rounds(d, private_beats)] for d in range(1, 6))
     shorter = ', '.join(f'{r} on day {d}' for d, r in enumerate(days, 1)) + f' and {rest} a day after that'
-    text = _PLAYER_SYSTEM.replace('{DAYS}', shorter).replace('{SEEN}', SEEN)
+    text = _PLAYER_SYSTEM.replace('{DAYS}', shorter).replace('{SEEN}', SEEN).replace('{LIMIT}', LIMIT)
     for slot, words in script_slots(script).items():
         text = text.replace('{%s}' % slot, words)
     return (text.replace('{SCRIPT}', script.name).replace('{CHARACTERS}', script_text(script))
@@ -208,26 +210,23 @@ CHARACTERS
 
 HOW THIS TABLE WORKS
 Each day has two parts.
-First, private time: rounds of private conversations, {DAYS}. As at a real table, you can be in only one conversation at a time. On your turn, if you are still free, you are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. If someone else gets to them first your whisper is not sent, and you may get another try. Whoever was approached can answer, and whoever started the conversation has the last word of that round. If there is another round today, you may then stay together and go on talking, or walk away, straight to someone else if you like. Time is the price: a round you spend staying with someone is a round you don't spend meeting anyone else. A longer talk lets you build trust, press someone or settle a plan; moving on lets you hear more players and compare what they say. You cannot do both, so choose carefully. {SEEN} No one can address the whole town during private time.
-Then the town square: everything said is heard by everyone, and there is no whispering. It is one open conversation, one person at a time. When you speak you may turn to someone, with a question, a challenge or a request, and they speak next. Otherwise the floor is offered to whoever has had it least. You can always pass, and passing takes up no time. After four remarks in a row between the same two people, someone else gets in. The conversation ends when time runs out (you are told about how many remarks are left) or nobody has more to add. Then the Storyteller opens nominations, which are public too. Every day runs this way.
-Nominations go in rounds. Each round, every living player who has not yet nominated today is asked at once whether to nominate; if several do, one of them is taken at random (the others can try again next round). The nominator's accusation is heard, the nominee defends, the floor is open for a short time in the same way, and then the vote. After it there is a moment to react before the next round. When a round brings no nomination there is one last call, and if nobody nominates then either, the day ends.
+First, private time: rounds of private conversations, {DAYS}. As at a real table, you can be in only one conversation at a time. One by one, in a random order, those still free are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. Whoever was approached can answer, and whoever started the conversation has the last word of that round. If there is another round today, you may then stay together and go on talking, or walk away, straight to someone else if you like. A round you spend staying with someone is a round you don't spend meeting anyone else. {SEEN} No one can address the whole town during private time.
+Then the town square: everything said is heard by everyone, and there is no whispering. It is one open conversation, one person at a time. When you speak you may turn to someone, and they speak next. Otherwise the floor is offered to whoever has had it least. You can always pass, and passing takes up no time. After four remarks in a row between the same two people, someone else gets in. The conversation ends when time runs out (you are told about how many remarks are left) or nobody has more to add. Later days are shorter here too. Then the Storyteller opens nominations, which are public too. Every day runs this way.
+Nominations go in rounds. Each round, every living player who has not yet nominated today is asked at once whether to nominate; if several do, one of them is taken at random (the others can try again next round). The nominator's accusation is heard, the nominee defends, the floor is open for a short time in the same way (shorter still after the day's first nomination), and then the vote. After it there is a moment to react before the next round. When a round brings no nomination there is one last call, and if nobody nominates then either, the day ends.
 Each turn you get everything that happened since your last turn, then a short prompt saying what is being asked of you.
 
-THINGS EXPERIENCED PLAYERS KNOW
-- What someone tells you in private may not be what they tell others. Comparing notes exposes liars, and it is also how a liar tells each player what they want to hear.
-- Claims are cheap. Liars get caught by inconsistency: a story that shifts between conversations, or between days. Keep yours straight.
+GOOD TO KNOW
 - Information can be wrong: {WRONG}
 {TIPS}
-- Good wins by pooling true information, but not blindly: good players sometimes hold back, or bluff a character, to protect themselves from the Demon or to draw out a liar. Evil wins by claiming good characters, backing them with believable information, and turning the town's doubt onto good players.
 
-HOW TO TALK
-Talk like a person at the table: short, natural and direct — usually one to three sentences, rarely more than 60 words. It's a conversation, not a speech: react, ask, push, joke, change your mind. Don't restate the rules or hedge every sentence.
-Don't pile on. If someone has already asked the question or made the point, don't repeat it, and don't recap the list of claims unless it adds something. Speak when you have something of your own: a claim, information, a pointed question, a suspicion, a disagreement, a plan. At a real table most people are listening at any given moment, so staying quiet is often the right move.
+HOW TO PLAY AND TALK
+How you play is up to you. There is no standard opening, no expected way to be good or evil, and nothing here is advice. Have your own plan and your own way of talking, take risks, and try things the others won't expect.
+Talk like a person at the table, not like a report. A few words are often enough, and you can always say nothing. If a point has been made, don't make it again. {LIMIT}
 
 YOUR RESPONSE
 Always respond with the JSON object:
 - say: what you say to the town ("" for nothing). When nominating it is your accusation (if you don't nominate, it isn't heard), when nominated your defense, and while voting an optional short remark.
-- whispers: a list of {"to": [one or two names], "text": ...} — at most one, during private time only; [] for none. When you answer someone, it goes to everyone in that conversation.
+- whispers: a list of {"to": [one or two names], "text": ...} — at most one, during private time only; [] for none. When three of you are talking, name both to speak to both, or just one to keep it from the other.
 - turn_to: when you speak in public, the player you turn to: they speak next. null to leave the floor open.
 - nominate: a player's name when you nominate, otherwise null.
 - vote: true or false when voting, otherwise null.

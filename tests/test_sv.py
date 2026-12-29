@@ -194,7 +194,7 @@ class InformationTests(unittest.TestCase):
             g.st = ScriptedStoryteller(random.Random(seed))
             play(g, 1, 'day', 2)
             shown += 'Gray is either the Juggler or the Vigormortis' in heard(g, A)
-        self.assertTrue(24 <= shown <= 39, shown)  # (0.8 of the time: POLICY['lie_backs_evil'])
+        self.assertTrue(30 <= shown <= 40, shown)  # (0.95 of the time: POLICY['lie_backs_evil'])
 
     def test_a_lie_backs_up_who_evil_players_claim_to_be(self):
         """Three guesses are right; had the evil players been who they claim, five would have been."""

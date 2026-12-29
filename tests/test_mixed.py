@@ -246,6 +246,22 @@ class ExtensionCordTests(unittest.TestCase):
         self.assertIn('A Damsel is in play', heard(g, G))
         self.assertNotIn('A Damsel is in play', heard(g, H))
 
+    def test_an_ability_counts_on_every_kind_of_turn(self):
+        for kind in ('beat', 'nominate', 'defense', 'comment', 'vote'):
+            g = table('ext', self.DAMSEL)
+
+            def policy(name, req, kind=kind):  # G guesses, B asks, and only on this kind of turn; G nominates B, who is then on trial
+                act = {'nominate': B if req.kind == 'nominate' and name == G else None}
+                if req.kind == kind and req.mode != 'private':
+                    act |= {B if kind == 'defense' else G: {'damsel_guess': C}}.get(name, {})
+                    act |= {B: {'ask_storyteller': 'Is Alex evil?'}}.get(name, {})
+                return {**BLANK, **act}
+            for seat in g.seats.values():
+                seat.policy = policy
+            play(g, 1, 'day')
+            self.assertIn('guesses that', heard(g, E), kind)
+            self.assertIn('Artist: you asked', heard(g, B), kind)
+
     def test_minions_share_one_guess_and_the_spy_spoils_it(self):
         g = play(table('ext', self.DAMSEL, day={G: {'damsel_guess': C}}), 1, 'day')
         g.g[G].memory.clear()

@@ -16,7 +16,7 @@ POLICY = {
     # impaired players
     'drunk_truthful': 0.05,   # per game: the Drunk gets true information (else from their false world)
     'poisoned_false': 0.95,   # per night: a poisoned player's information comes from a false world (else true)
-    'lie_backs_evil': 0.8,    # a wrong answer is what would be true if evil were who they claim to be (else just wrong)
+    'lie_backs_evil': 0.95,   # a wrong answer is what would be true if evil were who they claim to be (else just wrong)
     # registration (weighted toward evil, as a Storyteller balancing the game would)
     'spy_evil': 0.1,          # the Spy registers as evil
     'recluse_evil': 0.5,      # the Recluse registers as evil

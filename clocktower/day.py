@@ -11,6 +11,27 @@ from .storyteller import POLICY, yes_choice
 
 
 class Day:
+    async def turns(self, requests, heard=None):
+        """Every turn anyone takes by day. Those in `requests` answer at the same moment. Whatever ability they use in private
+        with the Storyteller happens first, then `heard(name, act)` puts what they said before the town, and then whatever they
+        claim to do out loud. A private turn has no `heard`, and nothing can be claimed on it."""
+        acts = await self.ask_many(requests)
+        for x in requests:
+            for role in self.script.all:
+                await ROLES[role].confide(self, self.g[x], acts[x])
+        if heard:
+            for x in requests:
+                heard(x, acts[x])
+            await self.claims(acts)
+        return acts
+
+    async def claims(self, acts):
+        """Abilities claimed out loud on these public turns, in order. Anyone may claim one."""
+        for x, act in acts.items():
+            for role in self.script.all:
+                if not self.g.winner:
+                    await ROLES[role].claim(self, self.g[x], act)
+
     def whispers(self, name, action):
         """One whisper a turn, to one or two players. Anything beyond that is dropped, and the
         sender is told (so they don't believe a player heard what they never received)."""
@@ -59,18 +80,18 @@ class Day:
             prompt = f'{head}: {caller + " turned to you, so you speak next" if caller else "the floor is yours"} ({left}). {tail}'
             if not g[x].seems_alive:
                 prompt += ' (You are dead, but you can still talk.)'
-            act = await self.ask(x, Request(kind, prompt, n, alive=g[x].seems_alive, mode='public'))
-            for role in self.script.all:
-                await ROLES[role].confide(self, g[x], act)
-            say = clip(act.get('say'), WORDS[kind])
-            to = self.turned_to(x, act) if say and time > 0 else None
-            if say:
-                self.emit('say', {'speaker': x, 'text': say, **({'to': to} if to else {})})
-                line.append(x)
-                passed, time = set(), time - 1
-            else:
-                passed.add(x)
-            await self.claims([x], {x: act})
+
+            def heard(x, act):
+                nonlocal to, passed, time
+                say = clip(act.get('say'), WORDS[kind])
+                to = self.turned_to(x, act) if say and time > 0 else None
+                if say:
+                    self.emit('say', {'speaker': x, 'text': say, **({'to': to} if to else {})})
+                    line.append(x)
+                    passed, time = set(), time - 1
+                else:
+                    passed.add(x)
+            await self.turns({x: Request(kind, prompt, n, alive=g[x].seems_alive, mode='public')}, heard)
 
     def turned_to(self, name, action):
         """Who a speaker turns to, if they name someone."""
@@ -81,25 +102,24 @@ class Day:
         """The town square: the open conversation of the day, before nominations."""
         self.emit('header', {'text': f'Day {n} · town square'})
         await self.floor(n, 'beat', f'Day {n}, town square', 'Say something to the town, or nothing. No whispering now.',
-                         remarks('town_square_day_1' if n == 1 else 'town_square', len(self.names), self.public_beats), 'before nominations')
+                         remarks('town_square', len(self.names), n, self.public_beats), 'before nominations')
 
     def private_rounds(self, day):
         return private_rounds(day, self.private_beats)
 
     async def talk(self, n, k):
         """One round of private conversations. A player is in one at a time, as at a real table. Those still talking when the
-        last round ended may stay together, which costs them this round too, or walk away (`stay`). Then, in a random order, a
-        few at a time, those still free see who else is free and may go up to one or two of them. Two after the same player at
-        the same moment: one gets there first, and the other may try again later in the round. Whoever was approached answers,
-        and whoever spoke first has the last word."""
+        last round ended may stay together, which costs them this round too, or walk away (`stay`). Then, one by one
+        in a random order, those still free see who else is free and may go up to one or two of them. Whoever was approached
+        answers, and whoever spoke first has the last word."""
         self.emit('header', {'text': f'Day {n} · private time {k}'})
         total = self.private_rounds(n)
         left = total - k
         head = f'Day {n}, private time {k} of {total} ({left} more round{"" if left == 1 else "s"} today after this one)'
         stayed, leaving = await self.stay(n, k, head)
-        queue, size = list(self.names), math.ceil(len(self.names) / self.waves)
+        queue = list(self.names)
         self.rng.shuffle(queue)
-        talks, busy, missed = [], {x for first, answered in stayed for x in first | answered}, set()
+        talks, busy, missed = [], set(stayed), set()
 
         def approach(x, w):
             gone = [t for t in w['to'] if t in busy]
@@ -121,29 +141,37 @@ class Day:
             for w in self.whispers(x, {'whispers': leaving[x]}):
                 approach(x, w)
         while queue := [x for x in queue if x not in busy]:
-            free = [x for x in self.names if x not in busy]
-            if len(free) < 2:
+            x = queue.pop(0)
+            free = [y for y in self.names if y != x and y not in busy]
+            if not free:
                 break
-            group, queue = queue[:size], queue[size:]
-            others = {x: [y for y in free if y != x] for x in group}
-            acts = await self.private_turns(n, k, {
-                x: f'{head} — you are free. Also free: {", ".join(others[x])}. You may go up to one or two of them '
-                   'and whisper to them, or send nothing and wait to be approached.' for x in group}, others, picks=2)
-            for x in group:
-                if (acts[x].get('say') or '').strip() and not acts[x].get('whispers'):
-                    self.emit('notice', {'text': '(Nothing is said aloud in private time: to talk to someone, whisper to them.)'}, [x])
-                for w in self.whispers(x, acts[x]):
-                    approach(x, w)
-        partners = {t: [x, *(u for u in to if u != t)] for x, to in talks for t in to}
-        spoke = await self.reply(n, k, partners, {t: f'{head} — {who[0]} has come to talk to you{" and " + who[1] if who[1:] else ""}. '
-                                                  'Answer, or send nothing to end the conversation.' for t, who in partners.items()})
-        going = stayed + [({x}, spoke & set(to)) for x, to in talks if spoke & set(to)]
+            act = (await self.private_turns(n, k, {
+                x: f'{head} — you are free. Also free: {", ".join(free)}. You may go up to one or two of them and whisper to them, or send '
+                   'nothing and wait to be approached.'}, {x: free}, picks=2))[x]
+            if (act.get('say') or '').strip() and not act.get('whispers'):
+                self.emit('notice', {'text': '(Nothing is said aloud in private time: to talk to someone, whisper to them.)'}, [x])
+            for w in self.whispers(x, act):
+                approach(x, w)
+        opened = {x: set(to) for x, to in talks}
+        ears = {t: self.with_(t, opened) for t in self.names if self.with_(t, opened)}
+        answers = await self.reply(n, k, ears, {
+            t: f'{head} — {who[0]} has come to talk to you{" and " + who[1] if who[1:] else ""}. Answer, or send nothing to end the conversation.'
+            for t, who in ((t, [x for x in ears[t] if t in opened.get(x, ())] + [y for y in ears[t] if t not in opened.get(y, ())]) for t in ears)})
+        said = {**stayed, **self.present(answers, ears)}
+        starters = [x for x in self.names if (x in opened or x in self.began) and self.with_(x, said)]
         more = ' If they want to go on, you can both stay for the next round, instead of talking to others in it.' if left else ''
-        last = {x: self.listed((first | answered) - {x}) for first, answered in going for x in self.listed(first)}
-        spoke = await self.reply(n, k, last, {
-            x: f'{head} — {" and ".join(y for y in last[x] if y in answered)} answered you. You may have the last word this round, or '
-               f'send nothing to end the conversation.{more}' for first, answered in going for x in self.listed(first)})
-        self.talking = [(first & spoke, answered) for first, answered in going if first & spoke] if left else []
+        last = await self.reply(n, k, {x: self.with_(x, said) for x in starters}, {
+            x: f'{head} — {" and ".join(y for y in self.names if x in said.get(y, ()))} answered you. You may have the last word this round, or '
+               f'send nothing to end the conversation.{more}' for x in starters})
+        self.talking = last if left else {}
+
+    def present(self, said, asked):
+        """What was said, to those who hadn't walked away: whoever was `asked` and says nothing has left."""
+        return {x: {y for y in to if y in said or y not in asked} for x, to in said.items()}
+
+    def with_(self, x, said):
+        """Who is in the conversation, as far as x has heard: those who spoke to x, and whoever they were speaking to as well."""
+        return self.listed({z for y, to in said.items() if x in to for z in (y, *to)} - {x})
 
     def listed(self, names):
         """Some of the players, in seating order."""
@@ -151,38 +179,50 @@ class Day:
 
     async def stay(self, n, k, head):
         """Conversations still going when the last round ended. Those who didn't have the last word choose first: reply, and
-        spend this round on it too, or walk away. If anyone replied, the others choose the same way. Returns the ones that go
-        on, as (who replied first, who answered), and what those who left for someone else want to whisper to them."""
-        leaving = {}
-        talking, self.talking = self.talking if k > 1 else [], []
+        spend this round on it too, or walk away. If anyone replied, the others choose the same way. Returns who said something to
+        whom in the ones that go on, and what those who left for someone else want to whisper to them."""
+        leaving, self.began = {}, []
+        last, self.talking = self.talking if k > 1 else {}, {}
         choice = ('so you will not talk to anyone else in it. Or send nothing: you walk away, and are free to talk to someone else '
                   'this round. To go straight to someone else, whisper to them instead.')
-        to = {x: self.listed((spoke | heard) - {x}) for spoke, heard in talking for x in self.listed(heard)}
-        replied = await self.reply(n, k, to, {
-            x: f'{head} — {" and ".join(self.listed(spoke))} had the last word with you. Reply, and you stay and spend this round on this '
-               f'conversation too, {choice}' for spoke, heard in talking for x in self.listed(heard)}, leaving)
-        going = [(replied & heard, spoke) for spoke, heard in talking if replied & heard]
-        to = {x: self.listed((first | others) - {x}) for first, others in going for x in self.listed(others)}
-        answered = await self.reply(n, k, to, {
-            x: f'{head} — {" and ".join(self.listed(first))} stayed to go on talking to you. Answer, and you spend this round on this '
-               f'conversation too, {choice}' for first, others in going for x in self.listed(others)}, leaving)
-        for first, others in going:
-            if not others & answered:
-                gone = self.listed(others)
-                self.emit('notice', {'text': f'({" and ".join(gone)} walked away, so you are free this round.)'}, self.listed(first))
-        going = [(first, others & answered) for first, others in going if others & answered]
-        for first, others in going:
-            self.meeting(self.listed(first | others), still=True)
-        return going, leaving
+        ears = {x: self.with_(x, last) for x in self.names if self.with_(x, last)}
+        by = lambda x, said: ' and '.join(y for y in self.names if x in said.get(y, ()))
+        replied = await self.reply(n, k, ears, {
+            x: f'{head} — {by(x, last)} had the last word with you. Reply, and you stay and spend this round on this '
+               f'conversation too, {choice}' for x in ears}, leaving)
+        here = self.present(replied, ears)
+        ears = {x: self.with_(x, here) for x in last if x not in ears and self.with_(x, here)}
+        said = {**here, **await self.reply(n, k, ears, {
+            x: f'{head} — {by(x, here)} stayed to go on talking to you. Answer, and you spend this round on this '
+               f'conversation too, {choice}' for x in ears}, leaving)}
+        # whoever spoke to each other is still in a conversation, and whoever only spoke to somebody who has left is not
+        groups = {}
+        for x in self.names:
+            for y in said.get(x, ()):
+                if x in said.get(y, ()):
+                    whole = groups.get(x, {x}) | groups.get(y, {y})
+                    groups.update({z: whole for z in whole})
+        for x in replied:
+            if x not in groups:
+                gone = self.listed(replied[x])
+                self.emit('notice', {'text': f'({" and ".join(gone)} walked away, so you are free this round.)'}, [x])
+        for x in self.names:
+            if x in groups and x == self.listed(groups[x])[0]:
+                self.meeting(self.listed(groups[x]), still=True)
+        self.began = [x for x in replied if x in groups]
+        return {x: to & groups[x] for x, to in said.items() if x in groups}, leaving
 
     def meeting(self, players, still=False):
         """Everyone sees who is talking to whom, though not the words."""
         self.emit('meeting', {'players': players, 'still': still})
 
     async def reply(self, n, k, partners, prompts, leaving=None):
-        """Each of these players may speak once more to the others in their conversation, all at the same moment. Returns who did.
-        Writing to someone else is walking away: it is kept in `leaving`, for the round about to start, or else never sent."""
-        acts, spoke = await self.private_turns(n, k, prompts, partners), set()
+        """Each of these players may speak once more to the others in their conversation, all at the same moment, or to just one of
+        them, which the other doesn't hear. Returns who spoke to whom. Writing to someone else is walking away: it is kept in
+        `leaving`, for the round about to start, or else never sent."""
+        prompts = {x: f'{prompt} (Only {" and ".join(partners[x])} will hear you' + ('; to leave one of them out, name only the other.)' if
+                   partners[x][1:] else '.)') for x, prompt in prompts.items()}
+        acts, spoke = await self.private_turns(n, k, prompts, partners), {}
         for x, who in partners.items():
             sent = [w for w in acts[x].get('whispers') or [] if isinstance(w, dict) and w.get('text')]
             # a whisper that names only people outside the conversation is not for these ears: it is never delivered to them
@@ -195,28 +235,20 @@ class Day:
                                              f'{" and ".join(who)}, and have now left them.)'}, [x])
                 continue
             said = [w['text'] for w in sent] + [acts[x].get('say')]
-            for msg in self.whispers(x, {'whispers': [{'to': who, 'text': next((t for t in said if t), '')}]}):
+            to = [t for t in who if t in others] or who
+            if missing := [t for t in dict.fromkeys(others) if t not in who]:
+                self.emit('notice', {'text': f'({" and ".join(missing)} did not hear you: you were talking to {" and ".join(who)}.)'}, [x])
+            for msg in self.whispers(x, {'whispers': [{'to': to, 'text': next((t for t in said if t), '')}]}):
                 self.emit('whisper', {'from': x, **msg}, [x, *msg['to']])
-                spoke.add(x)
+                spoke[x] = set(msg['to'])
         return spoke
 
     async def private_turns(self, n, k, prompts, to, picks=0):
         """A private turn for each player in `prompts`. `to`: whom each may talk to, for a person's page: they pick up to
         `picks` of them, or with 0 it goes to all of them (a reply)."""
-        acts = await self.ask_many({x: Request('beat', prompt + ('' if self.g[x].seems_alive else ' (You are dead, but you can still whisper.)'),
+        return await self.turns({x: Request('beat', prompt + ('' if self.g[x].seems_alive else ' (You are dead, but you can still whisper.)'),
                                                n, beat=k, alive=self.g[x].seems_alive, mode='private', options=to[x], n_targets=picks)
-                                    for x, prompt in prompts.items()})
-        for x in prompts:
-            for role in self.script.all:
-                await ROLES[role].confide(self, self.g[x], acts[x])
-        return acts
-
-    async def claims(self, names, acts):
-        """Abilities claimed out loud on these public turns, in order. Anyone may claim one."""
-        for name in names:
-            for role in self.script.all:
-                if not self.g.winner:
-                    await ROLES[role].claim(self, self.g[name], acts[name])
+                                 for x, prompt in prompts.items()})
 
     async def madness(self):
         """Whether a "mad" player has broken their madness and is executed for it, which ends the day. Asked before
@@ -312,13 +344,13 @@ class Day:
         g, n = self.g, self.day
         needed = math.ceil(len(g.seeming_alive()) / 2)
         required = max(needed, top + 1)
-        yes, voted, early = [], set(), {}
+        yes, acts, early = [], {}, {}
 
         async def ask_vote(voter):
             p = g[voter]
             lines = [f'Vote: should {nominee} be executed? It takes {required} yes votes to put them on the block']
             if block:
-                lines[0] += f' (replacing {block}, who has {top})'
+                lines[0] += f' (replacing {block}, who has {top}; {top} would be a tie, and nobody would be executed)'
             elif top:
                 lines[0] += f' (more than the {top} of an earlier tied vote)'
             lines[0] += '.'
@@ -330,11 +362,11 @@ class Day:
                 up = leader in yes or early.get(leader, (False,))[0]
                 lines.append(f'Your master is {leader}: their hand is {"up, so you may vote" if up else "down, so you may not vote yes"}.')
             lines.append('Set `vote` to true or false; `say` may hold a very short remark (optional; don\'t just restate your vote).')
-            a = await self.ask(voter, Request('vote', ' '.join(lines), n, options=[nominee]))
+            a = (await self.turns({voter: Request('vote', ' '.join(lines), n, options=[nominee])}))[voter]
             if not isinstance(a.get('vote'), bool):  # no vote given: ask once more rather than assume no
-                a = await self.ask(voter, Request('vote', 'Your vote was missing. Set `vote` to true (yes) or '
-                                                          f'false (no): should {nominee} be executed?', n,
-                                                  options=[nominee]))
+                again = f'Your vote was missing. Set `vote` to true (yes) or false (no): should {nominee} be executed?'
+                a = (await self.turns({voter: Request('vote', again, n, options=[nominee])}))[voter]
+            acts[voter] = a
             return a.get('vote') is True, clip(a.get('say'), WORDS['vote'])
 
         def can_vote(q):
@@ -346,7 +378,7 @@ class Day:
                 continue
             leader = ROLES[p.ability].votes_with(self, p)
             master = g[leader] if leader else None
-            if master and master.name not in voted and master.name not in early and can_vote(master):
+            if master and master.name not in acts and can_vote(master):
                 # hands go up together: a master who votes later is asked now, so the Butler can see whether
                 # their hand is up (the master's vote is still shown at their own seat)
                 early[master.name] = await ask_vote(master.name)
@@ -358,7 +390,6 @@ class Day:
             if ghost:
                 p.ghost_vote = False
             self.emit('vote', {'voter': voter, 'nominee': nominee, 'yes': v, 'ghost': ghost, 'text': remark})
-            voted.add(voter)
             if v:
                 yes.append(voter)
                 self.today['demon_voted'] = self.today.get('demon_voted') or g.is_demon(p)
@@ -371,6 +402,7 @@ class Day:
             outcome = 'short'
         self.emit('vote_result', {'nominee': nominee, 'votes': count, 'needed': required, 'outcome': outcome,
                                   'voters': yes})
+        await self.claims({x: acts[x] for x in self.vote_order(nominee) if x in acts})  # (nobody interrupts a vote)
         return block, top
 
     async def nominations(self):
@@ -393,8 +425,7 @@ class Day:
             prompt = (f'Day {n}, {"last call for nominations: nobody nominated, and the day ends if nobody does now" if last_call else "nominations"}. {status} Already nominated today: {", ".join(sorted(nominees)) or "nobody"}. '
                       'You may nominate someone (set `nominate`; your `say` is the accusation), or pass. Only '
                       'nominations are heard now: the floor opens after the defense. No whispering now.')
-            acts = await self.ask_many({name: Request('nominate', prompt, n, options=options) for name in eligible})
-            await self.claims(eligible, acts)
+            acts = await self.turns({name: Request('nominate', prompt, n, options=options) for name in eligible}, lambda x, act: None)
             if g.winner:
                 return
             noms = [(name, acts[name]['nominate'], clip(acts[name].get('say'), WORDS['nominate']))
@@ -403,30 +434,34 @@ class Day:
                 break
             last_call = not noms
             if last_call:
+                self.emit('notice', {'text': '(Nobody nominates. Last call: if nobody does now, the day ends.)'})
                 continue
             nominator, nominee, accusation = self.rng.choice(noms)
             for other, t, _ in noms:
                 if other != nominator:
-                    self.emit('notice', {'text': f'(Your nomination of {t} was not taken: several players nominated at '
-                                                 f'once, and {nominator}\'s nomination of {nominee} was picked at '
-                                                 'random. You can nominate again later.)'}, [other])
+                    also = 'theirs' if t == nominee else f'their nomination of {nominee}'
+                    self.emit('notice', {'text': f'(You and {nominator} spoke at once, and {also} was taken, at random, not your '
+                                                 f'nomination of {t}. You can nominate again later.)'}, [other])
             nominators.add(nominator)
             self.today['minion_nominated'] = self.today.get('minion_nominated') or g[nominator].character in self.script.minions
             nominees.add(nominee)
             self.emit('nomination', {'nominator': nominator, 'nominee': nominee, 'text': accusation})
             if self.nominated(nominator, nominee) or g.winner:
                 return
-            d = await self.ask(nominee, Request('defense', f'Day {n}: {"you have nominated yourself" if nominator == nominee else nominator + " has nominated you"}. '
-                                                           'Give your defense in `say`.', n))
-            to = self.turned_to(nominee, d)
-            self.emit('defense', {'nominee': nominee, 'text': clip(d.get('say'), WORDS['defense']), **({'to': to} if to else {})})
+            by = 'you have nominated yourself' if nominator == nominee else f'{nominator} has nominated you'
+
+            def heard(x, act):
+                turned = self.turned_to(x, act)
+                self.emit('defense', {'nominee': x, 'text': clip(act.get('say'), WORDS['defense']), **({'to': turned} if turned else {})})
+            d = await self.turns({nominee: Request('defense', f'Day {n}: {by}. Give your defense in `say`.', n)}, heard)
+            to = self.turned_to(nominee, d[nominee])
             await self.floor(n, 'comment', f'Day {n}, the nomination of {nominee}',
                              'Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.',
-                             remarks('before_vote', len(self.names)), 'before the vote', [nominator, nominee], to)
+                             remarks('before_vote', len(self.names), len(nominees)), 'before the vote', [nominator, nominee], to)
             if g.winner:
                 return
             block, top = await self.vote(nominee, block, top)
-            if await self.madness():
+            if g.winner or await self.madness():
                 return
             await self.floor(n, 'comment', f'Day {n}, after the vote on {nominee}', 'React to it, or say nothing. No whispering now.',
                              remarks('after_vote', len(self.names)), 'before the next call for nominations')
@@ -448,7 +483,7 @@ class Day:
         requests = {x: Request('point', f'Day {n}, the countdown ends: point at the player you want to die (`targets`). Everyone '
                                         'points at the same moment, dead players too.', n, options=options, n_targets=1,
                                alive=self.g[x].seems_alive) for x in self.names}
-        acts = await self.ask_many(requests)
+        acts = await self.turns(requests)
         fingers = {x: self.targets(x, acts[x], requests[x])[0] for x in self.names}
         counts = sorted(((list(fingers.values()).count(x), x) for x in options), reverse=True)
         died = counts[0][1] if len(counts) == 1 or counts[0][0] > counts[1][0] else None
