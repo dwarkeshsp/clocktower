@@ -392,19 +392,17 @@ class DayTests(unittest.TestCase):
             self.assertEqual(any('walked away' in e['data'].get('text', '') for e in g.events if e['kind'] == 'notice'), stays == {C})
             self.assertEqual({x for k, x, prompt in self.asked if k == 2 and 'you are free' in prompt} >= {B, C}, True)
 
-    def test_meetings_are_seen_only_when_the_switch_is_on(self):
-        for on in (False, True):
-            def act(name, req):
-                return {'whispers': [{'to': [C], 'text': 'psst'}]} if name in (B, C) else None
-            g = self.prepared(BASE, act)
-            g.show_meetings = on
-            run(g.talk(1, 1))
-            run(g.talk(1, 2))
-            seen = [t for t in (*g.buf[A], *(t for name, _, t in g.texts if name == A)) if 'to talk.)' in t]
-            self.assertEqual([e['to'] for e in g.events if e['kind'] == 'meeting'][:1], ['public'] if on else [])
-            self.assertEqual(bool(seen), on)
-            self.assertFalse(any('psst' in t for t in g.buf[A]))
-            self.assertEqual('everyone sees who is talking' in player_system(show_meetings=on), on)
+    def test_everyone_sees_who_talks_to_whom_but_not_the_words(self):
+        def act(name, req):
+            return {'whispers': [{'to': [C], 'text': 'psst'}]} if name in (B, C) else None
+        g = self.prepared(BASE, act)
+        run(g.talk(1, 1))
+        run(g.talk(1, 2))
+        read = (*g.buf[A], *(t for name, _, t in g.texts if name == A))
+        self.assertEqual([e['to'] for e in g.events if e['kind'] == 'meeting'][:1], ['public'])
+        self.assertTrue(any('to talk.)' in t for t in read))
+        self.assertFalse(any('psst' in t for t in read))
+        self.assertIn('everyone sees who is talking', player_system())
 
     def test_a_whisper_for_someone_else_never_reaches_the_old_partner(self):
         asked = []
@@ -448,7 +446,7 @@ class DayTests(unittest.TestCase):
             s = player_system(10, script=script)
             self.assertIn('rounds of private conversations, four on day 1, three on day 2, two on day 3, two on day 4 and one a day '
                           'after that.', s)
-            self.assertIn('nobody else hears the words, or even that you talked', s)
+            self.assertIn('Nobody else hears the words, but everyone sees who is talking to whom', s)
             self.assertNotRegex(s, r'beats?\b|\{[A-Z]|\{who|\{asks|  ')
 
     def test_the_prompt_only_mentions_characters_on_the_script(self):

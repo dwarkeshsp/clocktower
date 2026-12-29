@@ -450,7 +450,7 @@ Readers went through every v18 game. They found no broken rules, and these fault
   before each vote, and a fifth after it, which is new. That adds up to about as much public talk as in v18.
 - **Madness is judged after every vote too**, not only before nominations, so it can't be broken during a vote for free.
 - Private rounds go in five groups, not three, so fewer people run into each other.
-- `--show-meetings` lets everyone see who talks to whom, with a plain warning to evil. It is a test, off by default.
+- `--show-meetings` lets everyone see who talks to whom, with a plain warning to evil. It was a test, off by default (v20 makes it the rule).
 
 **Tested on Opus 5.6** (Dec 29): 16 full Trouble Brewing games at f638cea, 8 deals played with meetings hidden and shown. Good won 6 and
 5 of 8. With them hidden, 18 of 24 evil players met a teammate first; shown, none did. One reader per deal found and we fixed:
@@ -466,4 +466,7 @@ Readers went through every v18 game. They found no broken rules, and these fault
 - **A last call.** One call that nobody answered ended the day, and players who were each waiting for somebody else to nominate lost
   their chance. Now nobody nominating brings one last call, which says so. A day can still pass without a nomination.
 - **Leaving a conversation for somebody goes straight to them**, if they are free, instead of being refused and asked for again.
+- **Everyone sees who is talking to whom**, though not the words, as in a real room. v15 tried this and evil gave itself away. With a
+  plain warning in the rules, no evil player of the four strongest models we tried went to a teammate first (0 of 36 on day 1, and 0 of 24 in full
+  Opus 5.6 games); GPT-6.1 Sol still did, 6 times of 9. The `--show-meetings` switch is gone.
 - No change to play: `game.py` is split into the day, the night and saving, and every round, remark and word limit is in `pace.py`.

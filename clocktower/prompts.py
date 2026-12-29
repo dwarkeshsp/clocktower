@@ -171,20 +171,19 @@ MEMORY = {
 }
 
 
-UNSEEN = 'A conversation is completely private: nobody else hears the words, or even that you talked.'
 SEEN = ('Nobody else hears the words, but everyone sees who is talking to whom, as in a real room, and everyone remembers it. Be careful: '
         'evil players who go straight to each other, or keep huddling, are seen doing it, and it is one of the surest ways evil gets '
         'caught. The Minions and the Demon already know each other, so they can wait. It also means that being seen with someone can be '
         'used to mislead.')
 
 
-def player_system(n=9, memory='reasoning', private_beats=PACE['private_rounds'][0], script=TB, show_meetings=False):
+def player_system(n=9, memory='reasoning', private_beats=PACE['private_rounds'][0], script=TB):
     """The player system prompt for an n-player game on `script` with `private_beats` rounds of private time on day 1. `memory`
     says truthfully whether the model's own earlier thinking carries over ('reasoning') or only its replies
     do ('replies', older models)."""
     *days, rest = (WORDS[private_rounds(d, private_beats)] for d in range(1, 6))
     shorter = ', '.join(f'{r} on day {d}' for d, r in enumerate(days, 1)) + f' and {rest} a day after that'
-    text = _PLAYER_SYSTEM.replace('{DAYS}', shorter).replace('{SEEN}', SEEN if show_meetings else UNSEEN)
+    text = _PLAYER_SYSTEM.replace('{DAYS}', shorter).replace('{SEEN}', SEEN)
     for slot, words in script_slots(script).items():
         text = text.replace('{%s}' % slot, words)
     return (text.replace('{SCRIPT}', script.name).replace('{CHARACTERS}', script_text(script))

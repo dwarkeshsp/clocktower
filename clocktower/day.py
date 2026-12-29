@@ -176,8 +176,8 @@ class Day:
         return going, leaving
 
     def meeting(self, players, still=False):
-        if self.show_meetings:
-            self.emit('meeting', {'players': players, 'still': still})
+        """Everyone sees who is talking to whom, though not the words."""
+        self.emit('meeting', {'players': players, 'still': still})
 
     async def reply(self, n, k, partners, prompts, leaving=None):
         """Each of these players may speak once more to the others in their conversation, all at the same moment. Returns who did.
