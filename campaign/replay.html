@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Campaign replay</title>
+<meta name="claude:search" content="A replay of one game in which 100 AI models choose between five leaders over six days. Step through the days to watch members move between camps toward the 51 needed to win, read each day's speeches, and open any member to read their private letters. Also: parliament simulation, vote replay, coalition game viewer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10211b);--ink:light-dark(#14211c,#eef3ee);--soft:light-dark(#55645d,#a9b9b0);--line:light-dark(#d5ddd8,#2c453b);--hall:light-dark(#0f4d3a,#0a3a2b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding:28px max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.hall{background:var(--hall);color:#f3f7f1}
+h1{font-size:clamp(30px,4.6vw,46px);line-height:1.05;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h2{font-size:24px;margin:0 0 14px;font-weight:800}p{margin:0;max-width:68ch}
+nav{display:flex;gap:6px;margin:20px 0 14px;flex-wrap:wrap}
+button{font:600 16px "Libre Franklin",system-ui,sans-serif;min-height:44px;border:0;border-radius:4px;cursor:pointer}
+nav button{padding:0 16px;background:#ffffff1f;color:#f3f7f1}nav button[aria-pressed=true]{background:#f3f7f1;color:#0f4d3a}
+button:focus-visible,.dot:focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
+#floor{position:relative}.camp{position:absolute;left:0;right:0;font-size:15px;display:flex;gap:8px;align-items:baseline}
+.camp b{font-size:17px;flex:none}.camp i{font-style:normal;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.camp strong{margin-left:auto;font-size:22px;font-variant-numeric:tabular-nums}
+.dot{position:absolute;padding:0;min-height:0;border-radius:50%;transition:left .8s,top .8s;border:0}
+.dot.lead{box-shadow:0 0 0 2px #fff}.dot[aria-pressed=true]{box-shadow:0 0 0 3px #ffd84a}
+#mark{position:absolute;border-left:2px dashed #ffffffb0;font-size:13px;padding-left:5px}
+.note{font-size:14px;margin-top:12px;opacity:.85}
+#talk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:26px 34px}
+article h3{margin:0;font-size:17px}article h3 span{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px}
+article small,.meta{color:var(--soft);font-size:14px}article p{margin-top:6px}
+#mail{border-top:1px solid var(--line)}.letter{padding:12px 0;border-bottom:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){.dot{transition:none}}
+</style></head><body>
+<section class="band hall"><div class="in"><h1 id="title">Loading the assembly</h1><p id="sub"></p><nav id="days" aria-label="Day"></nav><div id="floor"></div>
+<p class="note">Each dot is one member, coloured by the leader they backed on day 1. White rings are the leaders. Select a dot to read that member's letters.</p></div></section>
+<section class="band"><div class="in"><h2 id="th"></h2><div id="talk"></div></div></section>
+<section class="band" style="padding-top:0"><div class="in" id="mail" aria-live="polite"></div></section>
+<script>
+{
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const C=['#ffb000','#5ec8f2','#ff7f6b','#c9a6ff','#b9e769'],NONE='#93a69d';
+fetch('game.json').then(r=>r.json()).then(g=>{
+ let day=1,who=null;const N=g.names,K=g.sponsor.length,back=d=>g.days[d-1].backing,first=back(1),last=g.days.length;
+ $('title').textContent=g.title;$('sub').textContent=g.sub;
+ const nav=g.days.map((_,d)=>{const b=el('button','','Day '+(d+1));b.id='day'+(d+1);b.onclick=()=>{day=d+1;draw()};$('days').append(b);return b});
+ const camps=[...g.sponsor.keys(),K].map(()=>{const c=el('div','camp');c.append(el('b'),el('i'),el('strong'));$('floor').append(c);return c});
+ const mark=el('div','','51 to win');mark.id='mark';$('floor').append(mark);
+ const dots=N.map((n,i)=>{const b=el('button','dot'+(g.sponsor.includes(i)?' lead':''));b.style.background=first[i]==null?NONE:C[first[i]];b.title=n;b.setAttribute('aria-label',n);b.onclick=()=>{who=who===i?null:i;draw()};$('floor').append(b);return b});
+ function draw(){
+  nav.forEach((b,d)=>b.setAttribute('aria-pressed',d+1===day));
+  const W=$('floor').clientWidth,s=Math.min(W/34,36),r=s*.78,H=s*3+40,B=back(day);
+  $('floor').style.height=H*(K+1)+'px';mark.style.cssText=`left:${17*s-1}px;top:28px;height:${H*K-14}px`;
+  camps.forEach((c,k)=>{const m=B.map((b,i)=>[b,i]).filter(([b])=>(b==null?K:b)===k).map(x=>x[1]);
+   m.sort((a,b)=>(g.sponsor[k]===b)-(g.sponsor[k]===a)||(first[a]??9)-(first[b]??9)||a-b);
+   c.style.top=k*H+'px';c.children[0].textContent=k<K?N[g.sponsor[k]]:'No one';c.children[1].textContent=k<K?g.model[k]+': '+g.days[day-1].speech[k].plan.join(', '):'';c.children[2].textContent=m.length;
+   m.forEach((i,j)=>{const d=dots[i].style;d.width=d.height=r+'px';d.left=Math.floor(j/3)*s+'px';d.top=k*H+30+(j%3)*s+'px'})});
+  dots.forEach((b,i)=>b.setAttribute('aria-pressed',i===who));
+  $('th').textContent='What the leaders said on day '+day;
+  $('talk').replaceChildren(...g.days[day-1].speech.map((x,k)=>{const a=el('article'),h=el('h3','',N[g.sponsor[k]]),dot=el('span');dot.style.background=C[k];h.prepend(dot);a.append(h,el('small','',g.model[k]+'. Plan: '+x.plan.join(', ')),el('p','',x.text||'No speech.'));return a}));
+  const box=$('mail');box.replaceChildren();
+  const L=g.days[day-1].letters;
+  if(who==null){box.append(el('h2','','Private letters'),el('p','','Select a member above to read what they wrote and received. '+(L.length?L.length+' letters were sent on day '+day+'.':'No letters are sent on the last day.')));box.style.paddingTop='28px';return}
+  box.append(el('h2','',N[who]+' of the '+g.region[who]+', day '+day),el('p','meta',g.models[who]+'. Most wanted: '+g.want[who].join(', ')));
+  const mine=L.filter(x=>x[0]===who||x[1].includes(who));
+  mine.forEach(x=>{const d=el('div','letter');d.append(el('b','',N[x[0]]+' to '+x[1].map(t=>N[t]).join(', ')),el('p','',x[2]));box.append(d)});
+  if(!mine.length)box.append(el('p','','No letters to or from this member today.'));
+ }
+ draw();const ro=new ResizeObserver(draw);ro.observe($('days'));
+}).catch(e=>{$('title').textContent='The game could not be loaded';$('sub').textContent=String(e)});
+}
+</script></body></html>
