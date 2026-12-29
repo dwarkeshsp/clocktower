@@ -40,7 +40,7 @@ function gameTitle(g, veil) {
 }
 function outcome(g) {
   if (g.live) return `<span class="live">Being played, day ${g.days}</span>`;
-  if (!g.winner) return esc(g.stopped ? g.stopped[0].toUpperCase() + g.stopped.slice(1) : 'Not finished');
+  if (!g.winner) return esc(g.stopped ? g.stopped[0].toUpperCase() + g.stopped.slice(1).split(':')[0] : 'Not finished');
   return F.veil ? 'Finished' : `<span class="${g.winner}">${g.winner === 'good' ? 'Good' : 'Evil'} won</span> on day ${g.days}`;
 }
 function miniature(g) {
@@ -123,6 +123,7 @@ function stateAt(pos) {
         break;
       }
       case 'whisper': for (const t of d.to) st.links.push({ a: d.from, b: t, fresh: now }); break;
+      case 'meeting': st.links.push(...d.players.slice(1).map((p) => ({ a: d.players[0], b: p, fresh: now }))); break;
       case 'night_choice':
         for (const t of d.targets) {
           st.links.push({ a: d.player, b: t, fresh: now, cls: 'night-act' });
@@ -236,6 +237,7 @@ function tell(e) {
     case 'dawn': return { icon: d.deaths.length ? '_skull' : '_tower', head: d.deaths.length ? `${list(d.deaths)} ${d.deaths.length > 1 ? 'are' : 'is'} dead` : 'Nobody died', say: (d.narration || '') + (d.risen?.length ? ` ${list(d.risen)} ${d.risen.length > 1 ? 'live' : 'lives'} again.` : '') };
     case 'say': return { who: d.speaker, say: d.text };
     case 'whisper': return { who: `${d.from} to ${list(d.to)}`, say: d.text, cls: 'whisper' };
+    case 'meeting': return { who: `${list(d.players)} ${d.still ? 'are still talking' : 'step aside to talk'}`, cls: 'note' };
     case 'gossip': return { who: `${d.speaker}, as the Gossip`, say: d.text };
     case 'juggle': return { who: `${d.speaker} juggles`, say: Object.entries(d.guesses).map(([p, c]) => `${p} is the ${c}`).join('; ') };
     case 'nominations_open': return { head: 'Nominations', say: 'The Storyteller opens nominations.', title: 1 };
