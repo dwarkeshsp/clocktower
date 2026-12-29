@@ -100,6 +100,7 @@ python -m clocktower replay games/demo/random   # read it, with every seat's inf
 export ANTHROPIC_API_KEY=... OPENAI_API_KEY=...
 python -m clocktower run --good-model gpt-6.1-sol --evil-model claude-opus-5-5 --seed 1 --out games/demo/first
 python -m clocktower watch                       # spectator app at http://127.0.0.1:8800 (follows live games)
+python -m clocktower.grimoire                    # themed replays of every script at http://127.0.0.1:8900
 ```
 
 A game directory holds `transcript.md` (an omniscient replay with every seat's thinking), `events.jsonl` (every
@@ -223,6 +224,7 @@ There are three browser apps, each started by its own command:
 | Command | Local URL | Purpose |
 |---|---|---|
 | `python -m clocktower watch` | <http://127.0.0.1:8800> | Read-only spectator: follows live game logs and lets you inspect past games. You cannot join a seat or make moves. |
+| `python -m clocktower.grimoire [DIR ...]` | <http://127.0.0.1:8900> | The Grimoire: themed replays for every script, with whispers, votes, thoughts and beliefs, from anyone's eyes. Follows live games; `--out DIR` writes it as a static site. |
 | `python -m clocktower play` | <http://localhost:8765> | Interactive game: create a table, join a seat, receive private role information, whisper, nominate and vote. Choose models in the lobby. |
 | `python -m clocktower.export --serve` | <http://localhost:8000> | Leaderboard and replay website: builds a static snapshot from local logs. Its Play link opens the table on port 8765, which you start separately. Re-run to pick up new logs. |
 
