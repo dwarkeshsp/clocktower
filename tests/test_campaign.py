@@ -111,3 +111,15 @@ def test_a_sponsor_may_be_named_with_their_region():
     name = w.names[w.sponsor[2]]
     assert game.backed({'back': f'{name} of the Coast'}) == game.backed({'back': name}) == 2
     assert game.backed({'back': 'none'}) is None and not game.problems['unknown sponsor']
+
+
+def test_deals_script_reads_a_game(tmp_path):
+    import json
+    from campaign.deals import script
+    (tmp_path / 'config.json').write_text(json.dumps({'sponsor': [0, 2], 'names': ['Ann', 'Bob', 'Cy'], 'days': 1, 'projects': ['Dam']}))
+    events = [{'kind': 'speech', 'day': 1, 'member': 0, 'plan': [0], 'text': 'Back Cy.'},
+              {'kind': 'letter', 'day': 1, 'sender': 1, 'to': [0], 'text': 'from the crowd'},
+              {'kind': 'backing', 'day': 1, 'backing': [1, None, 1]}]
+    (tmp_path / 'events.jsonl').write_text('\n'.join(map(json.dumps, events)))
+    _, text, votes = script(tmp_path)
+    assert votes == {1: {'Ann': 'Cy', 'Cy': 'Cy'}} and 'Back Cy.' in text and 'crowd' not in text
