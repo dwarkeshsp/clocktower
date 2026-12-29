@@ -40,6 +40,7 @@ def test_plans_change_and_bad_ones_keep_the_last():
     a, b, c = (bots[w.sponsor[k]] for k in range(3))
     a.plan, b.plan = w.projects[:4], w.projects[:3]
     game = Campaign(w, bots)
+    game.when, game.fresh = 'day 1 of 2', True
 
     async def go():
         game.day = 1
@@ -58,7 +59,7 @@ def test_script_plays_through():
     s = w.sponsor[2]
     seats = [ScriptSeat(w, i) if i in w.sponsor else Bot(w.names[s]) for i in range(w.n)]
     r = asyncio.run(Campaign(w, seats).run())
-    assert r['adopted'] == 2 and r['shares'][-1] == [0, 0, 100, 0, 0]
+    assert r['decisions'][0]['adopted'] == 2 and r['shares'][-1] == [0, 0, 100, 0, 0]
 
 
 def test_rank_ignores_lucky_seats():
@@ -76,3 +77,29 @@ def test_most_backers_win_without_a_majority():
     assert score(w, plans, [3] * 40 + [1] * 40 + [None] * 20) == (None, [0] * 100)
     assert score(w, plans, [None] * 100)[0] is None
     assert '51' not in P.system(w) and '51' in P.system(make_world(1))
+
+
+def test_decisions_in_a_row():
+    w = make_world(4, days=2, projects=24, rule='most', decisions=3)
+    s = [w.names[x] for x in w.sponsor]
+    seats = [ScriptSeat(w, i) if i in w.sponsor else Bot(s[1]) for i in range(w.n)]
+    r = asyncio.run(Campaign(w, seats).run())
+    adopted = [set(d['plan']) for d in r['decisions']]
+    assert len(r['shares']) == 6 and len(set.union(*adopted)) == 12          # nothing is built twice
+    assert not r['problems'].get('bad plan')                                 # the script noticed what was gone
+    for day, plans in enumerate(r['plans']):
+        assert all(not set(p) & set().union(*adopted[:day // 2]) for p in plans)
+    assert r['points'] == [sum(d['points'][i] for d in r['decisions']) for i in range(w.n)]
+    crowd = next(b for b in seats if isinstance(b, Bot))
+    told = '\n'.join(t for _, t in crowd.seen)
+    assert told.count('Result of decision') == 2 and 'Backing on decision 1 of 3, day 2 of 2' in told
+    assert [step for step, _ in crowd.seen] == ['back', 'final'] * 3
+
+
+def test_a_plan_with_finished_projects_is_not_kept():
+    w = make_world(5, projects=24, rule='most', decisions=2)
+    game = Campaign(w, [Bot('')] * w.n)
+    game.plans[0], game.gone = [0, 1, 2, 3], {3, 4, 5, 6}
+    got = game.read_plan(0, {'plan': [w.projects[p] for p in (3, 7, 8, 9)]})
+    assert set(got) > {7, 8, 9} and not game.gone & set(got) and len(got) == 4
+    assert game.problems['bad plan'] == 1
