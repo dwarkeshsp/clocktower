@@ -46,7 +46,8 @@ What it writes: `data/ratings.json` (the fit plus head-to-head counts), `data/in
 the browser's `DecompressionStream` (and also accepts them if a host already decoded them).
 
 Which games: every game in the rating fit (`ratings.BATCHES` minus Opus 4.8's v16 games), those 20 Opus 4.8 games
-marked "not rated" (one is a highlight), and the mixed-team batches b1 and b2.
+marked "not rated" (one is a highlight), the mixed-team batches b1 and b2, and the rated games over several scripts
+(`seat_ratings.BATCHES`), which get their own table on the home page once `docs/plans/h1-ratings.json` exists.
 
 ## Config (`site/src/config.json`)
 

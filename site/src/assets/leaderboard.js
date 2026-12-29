@@ -8,6 +8,14 @@
   // Ranked table: the script sheet (CT.board in site.js).
   CT.board($('#table'), R);
 
+  // The newer ratings, over several scripts and with mixed seating, once there are any.
+  if (R.scripts) {
+    const N = R.scripts, names = Object.keys(N.edge);
+    $('#scripts').hidden = false;
+    $('#scripts-lede').textContent = `${words[N.models.length]} of the newest models, ${N.games} games over ${words[names.length].toLowerCase()} scripts: ${names.join(', ')}.`;
+    CT.board($('#scripts-table'), N, true);
+  }
+
   // Rating by date, with a metric switch.
   const host = $('#chart-date');
   const trendCap = (m) => {

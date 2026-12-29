@@ -19,6 +19,7 @@
   const modelOf = (n) => (seat[n] && seat[n].m >= 0 ? G.models[seat[n].m] : null);
   const isOpenAI = (n) => /^gpt|^o\d/.test(modelOf(n) || '');
   const teamName = (t) => CT.name(R, t);
+  const mixedSeats = G.seating !== 'teams', tagModels = G.models.length > 2 || mixedSeats;  // when a seat's model isn't clear from its team
   const days = G.days_;
   const lastDay = days.length ? days[days.length - 1].d : 1;
   if (S.day > lastDay) S.day = lastDay;
@@ -41,7 +42,8 @@
   $('#g-title').innerHTML = `<h1 class="sr-only">${esc(teamName(G.good))} (good) vs ${esc(teamName(G.evil))} (evil)</h1><p class="matchup">${team(G.good, 'good')}<span class="vs">vs</span>${team(G.evil, 'evil')}<span class="result ${G.winner}">${G.winner === 'good' ? 'Good' : 'Evil'} wins on day ${G.days}</span></p>`;
   const twin = index.find((g) => g.id === G.twin);
   $('#g-meta').innerHTML = [
-    `${G.players} players`, G.minions.length ? `Minions: ${G.minions.map(esc).join(', ')}` : '',
+    G.script, `${G.players} players`, G.minions.length ? `Minions: ${G.minions.map(esc).join(', ')}` : '',
+    mixedSeats ? `Some good players run on ${esc(teamName(G.evil))} too` : '',
     G.group === 'mixed' ? 'Mixed-team game' : G.group === 'unrated' ? '<span title="Opus 4.8\'s first games hit a retry bug and were replayed under v17">Not rated</span>' : '',
     twin ? `<a href="game.html?g=${encodeURIComponent(twin.id)}">Twin game</a> (sides swapped: ${twin.winner} won)` : '',
     `<span class="muted">${esc(G.id)} · seed ${G.seed}</span>`,
@@ -66,7 +68,7 @@
     const c = roleOn(n, day), evil = seat[n].e;
     return `<span class="rtag ${evil ? 'evil' : 'good'}">${esc(c)}${seat[n].s && c === seat[n].c ? ` (thinks ${esc(seat[n].s)})` : ''}</span>`;
   };
-  const modelTag = (n) => (S.secrets && G.models.length > 2 && modelOf(n) ? `<span class="small muted">${esc(CT.name(R, modelOf(n)))}</span>` : '');
+  const modelTag = (n) => (S.secrets && tagModels && modelOf(n) ? `<span class="small muted">${esc(CT.name(R, modelOf(n)))}</span>` : '');
   const who = (n, day, dead) => `<span>${pn(n)}</span>${roleTag(n, day)}${modelTag(n)}${dead && dead.has(n) ? '<span class="dead">(dead)</span>' : ''}`;
   const reasoning = (n, text, open) => {
     if (!S.secrets || !text) return '';
@@ -100,6 +102,7 @@
       case 'info': return `<div class="msg secret" id="${id}"><b>${(it.to || []).map(pn).join(', ')}</b> learns: ${rich(it.x.replace(/^Night \d+ — /, ''))}</div>`;
       case 'death': return `<div class="msg secret" id="${id}">${pn(it.p)} dies (${rich(it.x)}).</div>`;
       case 'bec': return `<div class="msg secret" id="${id}"><b>${pn(it.p)}</b> becomes the <b>${esc(it.c)}</b>.</div>`;
+      case 'st': return `<div class="msg secret" id="${id}">${rich(it.x)}</div>`;
       case 'note': return `<div class="msg ${it.to ? 'secret' : 'sys'}" id="${id}">${it.to ? `<b>${it.to.map(pn).join(', ')}</b> is told: ` : ''}${rich(it.x)}</div>`;
       case 'sl': return `<div class="verdict" id="${id}">${pn(it.p)} claims the Slayer's power and shoots ${pn(it.n)}. ${it.died ? `<b>${pn(it.n)} dies!</b>` : 'Nothing happens.'}${reasoning(it.p, it.t)}</div>`;
       case 'vg': return `<div class="verdict exec" id="${id}">${pn(it.p)} nominated the Virgin and is executed on the spot. The day ends.</div>`;
@@ -164,7 +167,7 @@
     html += '</div>';
     // Private time
     html += `<div class="section"><h2>${ICON.private}Private time<span class="kicker">${privCount} whispers in ${priv.length} rounds</span></h2>`;
-    if (!S.secrets) html += `<div class="collapsed">Each player holds ${priv.length} one-to-one conversations. Whispers are private. <button type="button" data-reveal>Reveal secrets</button> to read all ${privCount}.</div>`;
+    if (!S.secrets) html += `<div class="collapsed">There ${priv.length === 1 ? 'is 1 round' : `are ${priv.length} rounds`} of private conversations. Whispers are private. <button type="button" data-reveal>Reveal secrets</button> to read all ${privCount}.</div>`;
     else for (const s of priv) {
       const items = s.it.filter(visible);
       privShown += items.filter((x) => x.k === 'w').length;
@@ -193,7 +196,7 @@
   }
 
   function renderSetup() {
-    let html = `<div class="section"><h2>${ICON.square}The table</h2><p class="lede" style="font-size:1.08rem">${G.players} players sit in a circle. ${G.seats.filter((s) => !s.e).length} are good and ${G.seats.filter((s) => s.e).length} are evil: one Demon (the Imp) and ${G.seats.filter((s) => s.e).length - 1} Minions. One model, ${esc(teamName(G.good))}, plays every good seat; ${esc(teamName(G.evil))} plays every evil seat.</p>`;
+    let html = `<div class="section"><h2>${ICON.square}The table</h2><p class="lede" style="font-size:1.08rem">${G.players} players sit in a circle. ${G.seats.filter((s) => !s.e).length} are good and ${G.seats.filter((s) => s.e).length} are evil: one Demon and ${G.seats.filter((s) => s.e).length - 1} Minions. ${mixedSeats ? `${esc(teamName(G.evil))} plays every evil seat and some good ones, so that noticing who writes alike gives nobody away; ${esc(teamName(G.good))} plays the rest.` : `One model, ${esc(teamName(G.good))}, plays every good seat; ${esc(teamName(G.evil))} plays every evil seat.`}</p>`;
     if (!S.secrets) html += `<div class="collapsed">Roles are hidden, just as the players see it. <button type="button" data-reveal>Reveal secrets</button> to see the Grimoire: every character, the Demon's bluffs and what each player was told.</div>`;
     else {
       html += `<div class="setup-list">${G.seats.map((s) => `<div><b>${pn(s.n)}</b>: <span class="${s.e ? 'evil' : 'good'}">${esc(s.c)}</span>${s.s ? ` (thinks they are the ${esc(s.s)})` : ''}${s.f ? ` → later the ${esc(s.f)}` : ''}${s.n === G.rh ? ' · the Fortune Teller\'s red herring' : ''}${modelOf(s.n) ? ` <span class="small muted">${esc(CT.name(R, modelOf(s.n)))}</span>` : ''}</div>`).join('')}</div>
@@ -207,11 +210,10 @@
   /* ---------- aside: seats and the village's suspicion ---------- */
   function renderAside(d) {
     const dead = d ? deadAtDawn(d) : new Set();
-    const multi = G.models.length > 2;
     const rows = G.seats.map((s) => {
       const c = d ? roleOn(s.n, d) : s.c;
       const cls = [dead.has(s.n) ? 'dead' : '', S.follow === s.n ? 'on' : ''].join(' ');
-      const role = S.secrets ? `<span class="pc ${s.e ? 'evil' : 'good'}">${esc(c)}${multi && modelOf(s.n) ? ` <span class="muted">· ${esc(CT.name(R, modelOf(s.n)))}</span>` : ''}</span>` : '<span class="pc"></span>';
+      const role = S.secrets ? `<span class="pc ${s.e ? 'evil' : 'good'}">${esc(c)}${tagModels && modelOf(s.n) ? ` <span class="muted">· ${esc(CT.name(R, modelOf(s.n)))}</span>` : ''}</span>` : '<span class="pc"></span>';
       return `<tr class="${cls}"><td><button type="button" data-seat="${esc(s.n)}" aria-pressed="${S.follow === s.n}" title="See the game as ${esc(s.n)}"><span class="pn pnm p${seatIdx[s.n]}">${esc(s.n)}</span>${role}<span class="ps">${dead.has(s.n) ? 'dead' : ''}</span></button></td></tr>`;
     }).join('');
     const seats = `<table class="players"><tbody>${rows}</tbody></table><p class="small muted" style="margin:8px 0 0">Tap a player to see the game as they saw it${S.secrets ? '' : ' (reveals secrets)'}.</p>`;

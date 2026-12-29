@@ -18,13 +18,18 @@ from . import export
 from .store import REPO
 
 LOG_FILES = ('events.jsonl', 'probes.jsonl')
+UNPROBED = tuple(export.seat_ratings.BATCHES)  # played with the belief probes off
+
+
+def log_files(game):
+    return LOG_FILES[:1] if any(fnmatch.fnmatchcase(game.rsplit('/', 1)[0], b) for b in UNPROBED) else LOG_FILES
 
 
 def manifest_games(root):
     """Finished game IDs from the exporter's batches, independent of downloaded logs."""
     root = Path(root)
     games = set()
-    for batch in (*export.BATCHES, *export.MIXED_BATCHES):
+    for batch in (b for b, _ in export.GROUPS):
         for result in root.glob(batch + '/game-*/result.json'):
             if json.loads(result.read_text()).get('winner') not in ('good', 'evil'):
                 continue
@@ -39,7 +44,7 @@ def manifest_games(root):
 def prepare_games(manifests, snapshot, destination, games):
     """Stage exactly the committed games; never export extra games left in a download cache."""
     manifests, snapshot, destination = map(Path, (manifests, snapshot, destination))
-    missing = [f'{game}/{name}' for game in games for name in LOG_FILES
+    missing = [f'{game}/{name}' for game in games for name in log_files(game)
                if not (snapshot / game / name).is_file()]
     if missing:
         raise ValueError(f'Missing {len(missing)} required game logs: ' + ', '.join(missing[:5]))
@@ -48,7 +53,7 @@ def prepare_games(manifests, snapshot, destination, games):
         target.mkdir(parents=True, exist_ok=True)
         for name in ('config.json', 'result.json'):
             shutil.copyfile(manifests / game / name, target / name)
-        for name in LOG_FILES:
+        for name in log_files(game):
             shutil.copyfile(snapshot / game / name, target / name)
 
 
@@ -64,13 +69,13 @@ def build(out=export.SITE / 'dist', revision='main', manifests=export.ROOT / 'ga
     revision = dataset_revision(revision)
     print(f'Building {len(games)} games from {REPO}@{revision}', flush=True)
     # One batch at a time, using the HF cache for unchanged files. No calls or conversations.
-    for batch in (*export.BATCHES, *export.MIXED_BATCHES):
+    for batch in (b for b, _ in export.GROUPS):
         members = [game for game in games if fnmatch.fnmatchcase(game.rsplit('/', 1)[0], batch)]
         if not members:
             continue
         snapshot = snapshot_download(
             REPO, repo_type='dataset', revision=revision, token=False, max_workers=8,
-            allow_patterns=[f'{game}/{name}' for game in members for name in LOG_FILES],
+            allow_patterns=[f'{game}/{name}' for game in members for name in log_files(game)],
         )
     with tempfile.TemporaryDirectory(prefix='clocktower-site-') as temporary:
         staged = Path(temporary) / 'games'

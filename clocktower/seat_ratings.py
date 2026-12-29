@@ -13,6 +13,7 @@ the older games keep counting once it has been estimated.
 Seats are credited with the team they started on, unless `final` is set: then a player who changed sides counts for the side
 they ended on (the Goon, the Snake Charmer, the Fang Gu).
 
+    python -m clocktower seat-ratings --out docs/plans/h1-ratings.json   # the rated games over several scripts (BATCHES)
     python -m clocktower seat-ratings 'games/v17/f9*/game-*' 'games/v18/d1/game-*' [--boot 500] [--final]
 """
 from __future__ import annotations
@@ -29,6 +30,8 @@ import numpy as np
 from .benchmark import uses_cli, why_not
 from .characters import EVERY_EVIL
 
+ROOT = Path(__file__).resolve().parent.parent
+BATCHES = ['v23/h*-*']      # the rated games over several scripts (Dec 2026 on); the website reads this list too
 K = 400 / math.log(10)      # logits -> Elo points
 RATING_SD, TERM_SD = 1.5, 3  # priors, in logits, as in ratings.py
 VOICE_SD = 50 / K           # how much models are expected to differ in reading, or giving away, a voice
@@ -106,12 +109,16 @@ def table(games, boot=500, seed=0):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='clocktower seat-ratings', description=__doc__.split('\n\n')[0])
-    ap.add_argument('paths', nargs='+', help='game folders (globs)')
+    ap.add_argument('paths', nargs='*', help='game folders (globs); the rated games if none are given')
     ap.add_argument('--boot', type=int, default=500)
     ap.add_argument('--final', action='store_true', help='credit the team a player ended on, not the one they started on')
     ap.add_argument('--trial', action='store_true', help="include API games that can't count for the benchmark (benchmark.py)")
+    ap.add_argument('--out', help='also write the result here, for the website')
     args = ap.parse_args(argv)
-    games = load(args.paths, args.final, args.trial)
+    games = load(args.paths or [f'{ROOT}/games/{b}/game-*' for b in BATCHES], args.final, args.trial)
     if not games:
         raise SystemExit('no finished games there')
-    print(json.dumps(table(games, args.boot), indent=1))
+    text = json.dumps(table(games, args.boot), indent=1)
+    print(text)
+    if args.out:
+        Path(args.out).write_text(text + '\n')
