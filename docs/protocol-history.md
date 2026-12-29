@@ -525,6 +525,10 @@ Three things from the first 7 games of v22, all read; nothing else changed.
   Spy may register as good, so the lie had to be an evil character, the one that hurts evil most.
 - A rescued Damsel also doesn't become a character an evil player is claiming to be, as well as the Demon's bluffs.
 
-Checked on four one-day games: none of 102 public speeches was cut (79 of 526 on v22), and the usual length fell from 119 words to 95. No full game has been
-played on v23 yet. Over v21 and v22, 50 games finished: good won 38 and evil 12. Six more were stopped on day 5 or 6 for cost or time, and among the finished games
+Checked on four one-day games: none of 102 public speeches was cut (79 of 526 on v22), and the usual length fell from 119 words to 95. Over v21 and v22, 50 games finished: good won 38 and evil 12. Six more were stopped on day 5 or 6 for cost or time, and among the finished games
 that got to day 5 evil won 9 of 15, so good's real share is probably a little over 70%. Good won all 6 finished Sects & Violets games.
+
+**v23 is final** (Dec 29, 2026; engine `6aaf8d7ede54`). The first 30 rated games on it (`experiments/h1-scripts.json`) all finished, and all were read in full with bugs as the
+first question. None needed a fix: every ability readers doubted had followed the rules players are given, and no speech was cut. Good won 20 and evil 10. Left as they are, since changing
+them would start the ratings again: a Damsel notice that says a guess wins at once even when a Spy is in play (the rules sheet says it does nothing then), and an Artist's answer coming
+just before the speech sent with the question.

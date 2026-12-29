@@ -28,7 +28,7 @@ UNMARKED = ('v16', 'v17')
 SETTINGS = {'player_effort': 'high', 'good_effort': 'high', 'evil_effort': 'high', 'max_output_tokens': 16000,
             'private_beats': 4, 'public_beats': 1, 'max_days': 15, 'characters': None}
 V17 = {'max_output_tokens': 8000, 'private_beats': 6, 'public_beats': 3, 'waves': 3, 'conversations': False}  # (what differed then)
-FINAL = {'v17': ('ce0551612dd2',)}
+FINAL = {'v17': ('ce0551612dd2',), 'v23': ('6aaf8d7ede54',)}
 
 
 def engine(root=HERE):
