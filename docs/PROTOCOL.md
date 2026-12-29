@@ -32,9 +32,10 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
 - **The open floor**: everyone hears everything, and one person speaks at a time. A speaker may turn to someone, who goes next;
   otherwise the floor is offered to whoever has had it least. Passing takes no time. After four remarks in a row between the same
   two, someone else gets in. It ends when time is up (whoever was just turned to may still answer) or nobody has more to add. Players are told all of this.
-- Town square: one open floor, of one and a half remarks per player on day 1 and one on later days. No whispers.
+- Town square: one open floor, of one and a half remarks per player on day 1, one on day 2, three quarters on days 3 and 4, and half from
+  day 5. No whispers.
 - Nominations: every living player who hasn't nominated today is asked at once; one nomination is taken at random; the nominee
-  defends; the floor is open for half a remark per player; then a clockwise vote with a running tally, and the floor is open again
+  defends; the floor is open for half a remark per player (a quarter after the day's first nomination); then a clockwise vote with a running tally, and the floor is open again
   for a fifth of a remark per player. When nobody nominates there is one last call, and if nobody does then
   either, the day ends. So a day can pass without a nomination.
 - Abilities used out loud, such as the Slayer's, can be used on any public turn.

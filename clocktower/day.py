@@ -81,7 +81,7 @@ class Day:
         """The town square: the open conversation of the day, before nominations."""
         self.emit('header', {'text': f'Day {n} · town square'})
         await self.floor(n, 'beat', f'Day {n}, town square', 'Say something to the town, or nothing. No whispering now.',
-                         remarks('town_square_day_1' if n == 1 else 'town_square', len(self.names), self.public_beats), 'before nominations')
+                         remarks('town_square', len(self.names), n, self.public_beats), 'before nominations')
 
     def private_rounds(self, day):
         return private_rounds(day, self.private_beats)
@@ -433,7 +433,7 @@ class Day:
             await self.used([nominee], {nominee: d})
             await self.floor(n, 'comment', f'Day {n}, the nomination of {nominee}',
                              'Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.',
-                             remarks('before_vote', len(self.names)), 'before the vote', [nominator, nominee], to)
+                             remarks('before_vote', len(self.names), len(nominees)), 'before the vote', [nominator, nominee], to)
             if g.winner:
                 return
             block, top = await self.vote(nominee, block, top)

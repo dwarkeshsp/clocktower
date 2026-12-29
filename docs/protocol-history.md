@@ -480,4 +480,8 @@ Readers went through every v18 game. They found no broken rules, and these fault
   - Players are told that a Snake Charmer's swap poisons the old Demon, not the new one. Most of one table got it backwards.
   - Unlike the official ruling, our Mathematician doesn't count someone misled only by how the Recluse or Spy registers. Where it can
     matter (Extension Cord), players are told so.
+- **Less talk once there is less new to say.** Readers of those 20 games rated repetition 2.9 of 5, mostly for late days that restated
+  a settled case, and for full debates on nominations nobody supported: of 40 made with someone already on the block, 21 got two votes
+  or fewer. But 8 changed or blocked the execution, so none are ruled out. From day 3 the town square is shorter, as private time
+  already was, and after a day's first nomination the talk before a vote is half as long. Accusations, defenses and votes are unchanged.
 - No change to play: `game.py` is split into the day, the night and saving, and every round, remark and word limit is in `pace.py`.

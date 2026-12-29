@@ -438,7 +438,9 @@ class DayTests(unittest.TestCase):
     def test_days_get_shorter(self):
         g = Game({}, seed=1)
         self.assertEqual([g.private_rounds(d) for d in range(1, 7)], [4, 3, 2, 2, 1, 1])
-        self.assertEqual([remarks(w, 10) for w in ("town_square_day_1", "town_square", "before_vote", "after_vote")], [15, 10, 5, 2])
+        self.assertEqual([remarks('town_square', 10, d) for d in range(1, 7)], [15, 10, 8, 8, 5, 5])
+        self.assertEqual([remarks('before_vote', 10, k) for k in (1, 2, 3)], [5, 3, 3])
+        self.assertEqual(remarks('after_vote', 10), 2)
 
     def test_the_prompt_states_how_days_run_the_same_way_on_every_script(self):
         from clocktower.prompts import player_system
