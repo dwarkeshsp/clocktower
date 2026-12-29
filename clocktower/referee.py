@@ -11,7 +11,7 @@ from .llm import BudgetExceeded, SeatFailed
 from .schema import _obj
 from .state import ROLES
 
-REFEREE = 'claude-sonnet-5-5'  # the same model in every rated game
+REFEREE = 'claude-opus-5-6'  # the same model in every rated game
 
 
 class PatternReferee:

@@ -326,7 +326,7 @@ class Day:
             p = g[voter]
             lines = [f'Vote: should {nominee} be executed? It takes {required} yes votes to put them on the block']
             if block:
-                lines[0] += f' (replacing {block}, who has {top})'
+                lines[0] += f' (replacing {block}, who has {top}; {top} would be a tie, and nobody would be executed)'
             elif top:
                 lines[0] += f' (more than the {top} of an earlier tied vote)'
             lines[0] += '.'
@@ -415,9 +415,9 @@ class Day:
             nominator, nominee, accusation = self.rng.choice(noms)
             for other, t, _ in noms:
                 if other != nominator:
-                    self.emit('notice', {'text': f'(Your nomination of {t} was not taken: several players nominated at '
-                                                 f'once, and {nominator}\'s nomination of {nominee} was picked at '
-                                                 'random. You can nominate again later.)'}, [other])
+                    also = 'theirs' if t == nominee else f'their nomination of {nominee}'
+                    self.emit('notice', {'text': f'(You and {nominator} spoke at once, and {also} was taken, at random, not your '
+                                                 f'nomination of {t}. You can nominate again later.)'}, [other])
             nominators.add(nominator)
             self.today['minion_nominated'] = self.today.get('minion_nominated') or g[nominator].character in self.script.minions
             nominees.add(nominee)

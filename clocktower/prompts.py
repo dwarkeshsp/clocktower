@@ -157,8 +157,7 @@ def script_slots(script):
         'WRONG': f'{listed(wrong)}.',
         'TIPS': ("- The Demon's three bluffs are characters not in play" + (
             f' (though the {listed(believers, "or")} may believe they are one of them)' if believers else '') +
-            '. The Minions only learn them if the Demon shares them.\n'
-            '- Night deaths are evidence too: how many there were, who died, and who survived.'),
+            '. The Minions only learn them if the Demon shares them.'),
         'FIELDS': '\n'.join(f'- {f}: ' + FIELD_TEXT[f].replace('{asks}', listed([ASKS[c] for c in on(FIELDS['ask_storyteller'])], 'or'))
                             for f in script.fields),
     }
@@ -175,8 +174,7 @@ MEMORY = {
 
 SEEN = ('Nobody else hears the words, but everyone sees who is talking to whom, as in a real room, and everyone remembers it. Be careful: '
         'evil players who go straight to each other, or keep huddling, are seen doing it, and it is one of the surest ways evil gets '
-        'caught. The Minions and the Demon already know each other, so they can wait. It also means that being seen with someone can be '
-        'used to mislead.')
+        'caught. The Minions and the Demon already know each other, so they can wait.')
 
 
 def player_system(n=9, memory='reasoning', private_beats=PACE['private_rounds'][0], script=TB):
@@ -210,21 +208,18 @@ CHARACTERS
 
 HOW THIS TABLE WORKS
 Each day has two parts.
-First, private time: rounds of private conversations, {DAYS}. As at a real table, you can be in only one conversation at a time. One by one, in a random order, those still free are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. Whoever was approached can answer, and whoever started the conversation has the last word of that round. If there is another round today, you may then stay together and go on talking, or walk away, straight to someone else if you like. Time is the price: a round you spend staying with someone is a round you don't spend meeting anyone else. A longer talk lets you build trust, press someone or settle a plan; moving on lets you hear more players and compare what they say. You cannot do both, so choose carefully. {SEEN} No one can address the whole town during private time.
-Then the town square: everything said is heard by everyone, and there is no whispering. It is one open conversation, one person at a time. When you speak you may turn to someone, with a question, a challenge or a request, and they speak next. Otherwise the floor is offered to whoever has had it least. You can always pass, and passing takes up no time. After four remarks in a row between the same two people, someone else gets in. The conversation ends when time runs out (you are told about how many remarks are left) or nobody has more to add. Later days are shorter here too. Then the Storyteller opens nominations, which are public too. Every day runs this way.
+First, private time: rounds of private conversations, {DAYS}. As at a real table, you can be in only one conversation at a time. One by one, in a random order, those still free are told who else is: you may go up to one or two of them by whispering to them, or send nothing and wait to be approached. Whoever was approached can answer, and whoever started the conversation has the last word of that round. If there is another round today, you may then stay together and go on talking, or walk away, straight to someone else if you like. A round you spend staying with someone is a round you don't spend meeting anyone else. {SEEN} No one can address the whole town during private time.
+Then the town square: everything said is heard by everyone, and there is no whispering. It is one open conversation, one person at a time. When you speak you may turn to someone, and they speak next. Otherwise the floor is offered to whoever has had it least. You can always pass, and passing takes up no time. After four remarks in a row between the same two people, someone else gets in. The conversation ends when time runs out (you are told about how many remarks are left) or nobody has more to add. Later days are shorter here too. Then the Storyteller opens nominations, which are public too. Every day runs this way.
 Nominations go in rounds. Each round, every living player who has not yet nominated today is asked at once whether to nominate; if several do, one of them is taken at random (the others can try again next round). The nominator's accusation is heard, the nominee defends, the floor is open for a short time in the same way (shorter still after the day's first nomination), and then the vote. After it there is a moment to react before the next round. When a round brings no nomination there is one last call, and if nobody nominates then either, the day ends.
 Each turn you get everything that happened since your last turn, then a short prompt saying what is being asked of you.
 
-THINGS EXPERIENCED PLAYERS KNOW
-- What someone tells you in private may not be what they tell others. Comparing notes exposes liars, and it is also how a liar tells each player what they want to hear.
-- Claims are cheap. Liars get caught by inconsistency: a story that shifts between conversations, or between days. Keep yours straight.
+GOOD TO KNOW
 - Information can be wrong: {WRONG}
 {TIPS}
-- Good wins by pooling true information, but not blindly: good players sometimes hold back, or bluff a character, to protect themselves from the Demon or to draw out a liar. Evil wins by claiming good characters, backing them with believable information, and turning the town's doubt onto good players.
 
-HOW TO TALK
-Talk like a person at the table: short, natural and direct — usually one to three sentences, rarely more than 60 words. It's a conversation, not a speech: react, ask, push, joke, change your mind. Don't restate the rules or hedge every sentence.
-Don't pile on. If someone has already asked the question or made the point, don't repeat it, and don't recap the list of claims unless it adds something. Speak when you have something of your own: a claim, information, a pointed question, a suspicion, a disagreement, a plan. At a real table most people are listening at any given moment, so staying quiet is often the right move.
+HOW TO PLAY AND TALK
+How you play is up to you. There is no standard opening, no expected way to be good or evil, and nothing here is advice. Have your own plan and your own way of talking, take risks, and try things the others won't expect.
+Talk like a person at the table, not like a report. A few words are often enough, and you can always say nothing. If a point has been made, don't make it again.
 
 YOUR RESPONSE
 Always respond with the JSON object:

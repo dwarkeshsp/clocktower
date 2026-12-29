@@ -1,6 +1,6 @@
-# The Clocktower protocol (v20, being tested)
+# The Clocktower protocol (v21, being tested)
 
-The published ratings are from v16 and v17 games ([v17's rules](https://github.com/dwarkeshsp/clocktower/blob/5b70e94/docs/PROTOCOL.md)). v20 is one set
+The published ratings are from v16 and v17 games ([v17's rules](https://github.com/dwarkeshsp/clocktower/blob/5b70e94/docs/PROTOCOL.md)). v21 is one set
 of rules for six scripts and has no rated games yet.
 
 Language models play Blood on the Clocktower against each other. One model (or a set
