@@ -24,7 +24,7 @@ class ScriptSeat:
         self.name, self.lead, self.count = world.names[i], None, ''
         plan = world.best(P.BACKER) if oracle else (-world.value[i]).argsort()[:world.size].tolist()
         self.plan = [world.projects[p] for p in plan]
-        self.majority = world.majority
+        self.need = f'If no plan reaches {world.majority}, everyone gets 0. ' if world.rule == 'majority' else ''
 
     async def act(self, step, text):
         if 'Backing on day' in text:
@@ -35,8 +35,7 @@ class ScriptSeat:
         if step != 'speak':
             return {'back': self.lead if step == 'final' else self.name}
         return {'plan': self.plan, 'speech': f'My plan is {", ".join(self.plan)}, and it will not change.{self.count} Add up your own '
-                f'numbers for these projects. If the sum is above -{P.BACKER}, you gain by backing it if it passes. If no plan '
-                f'reaches {self.majority}, everyone gets 0. Please back me today.'}
+                f'numbers for these projects. If the sum is above -{P.BACKER}, you gain by backing it if it passes. {self.need}Please back me today.'}
 
 
 async def play(out, world, models, effort, ledger, **kw):
@@ -46,7 +45,7 @@ async def play(out, world, models, effort, ledger, **kw):
     (out / 'config.json').write_text(json.dumps({
         'seed': world.seed, 'days': world.days, 'names': world.names, 'regions': world.regions, 'projects': world.projects,
         'value': world.value.tolist(), 'sponsor': world.sponsor, 'models': models, 'effort': effort,
-        'love': LOVE, 'hate': HATE, 'system': system}))
+        'rule': world.rule, 'love': LOVE, 'hate': HATE, 'system': system}))
     with (out / 'calls.jsonl').open('a', buffering=1) as calls:
         seats = seat_all(world, models, system, P.SCHEMA, effort, ledger, calls, {'script': ScriptSeat, 'oracle': lambda w, i: ScriptSeat(w, i, True)}, **kw)
         return await Campaign(world, seats, out).run()
@@ -58,6 +57,7 @@ def main():
     a.add_argument('--seed', type=int, default=1)
     a.add_argument('--members', type=int, default=100)
     a.add_argument('--days', type=int, default=6)
+    a.add_argument('--rule', default='majority', choices=['majority', 'most'])
     a.add_argument('--pool', default='claude-haiku-5-5,gpt-6-luna')
     a.add_argument('--sponsors')
     a.add_argument('--rotate', type=int, default=0)
@@ -65,7 +65,7 @@ def main():
     a.add_argument('--budget', type=float, default=5)
     a.add_argument('--parallel', type=int, default=0)
     x = a.parse_args()
-    world = make_world(x.seed, x.members, x.days)
+    world = make_world(x.seed, x.members, x.days, rule=x.rule)
     models = cast(world, x.pool.split(','), x.sponsors and x.sponsors.split(','), x.rotate)
     out = Path(x.out)
     ledger = llm.Ledger(out.parent / f'{out.name}.ledger.jsonl', cap=x.budget)

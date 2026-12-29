@@ -67,3 +67,12 @@ def test_rank_ignores_lucky_seats():
     data = [{'seat': s, 'model': m, 'won': False, 'support': 10 + 30 * (s == 0) + 4 * (m == 'b')} for s in range(4) for m in 'ab']
     got = rank(data)
     assert list(got) == ['b', 'a'] and got['b'][:2] == (2.0, 0.0)
+
+
+def test_most_backers_win_without_a_majority():
+    w = make_world(1, rule='most')
+    plans = [[k, k + 1, k + 2, k + 3] for k in range(5)]
+    assert score(w, plans, [3] * 40 + [1] * 39 + [None] * 21)[0] == 3
+    assert score(w, plans, [3] * 40 + [1] * 40 + [None] * 20) == (None, [0] * 100)
+    assert score(w, plans, [None] * 100)[0] is None
+    assert '51' not in P.system(w) and '51' in P.system(make_world(1))

@@ -7,6 +7,8 @@ PRIZE, BACKER = 100, 5
 
 def system(w):
     roster = '\n'.join(f'{r}: ' + ', '.join(n for n, g in zip(w.names, w.regions) if REGIONS[g] == r) for r in REGIONS)
+    win = (f'If at least {w.majority} members back the same sponsor, that sponsor\'s plan is adopted. If nobody has {w.majority}, nothing is adopted and everyone gets 0.'
+           if w.rule == 'majority' else 'The plan of the sponsor with the most backers is adopted. If two or more tie for the most, nothing is adopted and everyone gets 0.')
     return f'''You are a member of an assembly of {w.n}. It has {w.days} days to adopt a plan.
 
 PLANS AND SPONSORS
@@ -15,7 +17,7 @@ A plan is exactly {w.size} of them. {len(w.sponsor)} members are sponsors, and e
 Every project is worth some number of points to you, positive or negative, if it is part of the adopted plan. Every member has their own numbers, between -{HATE[1]} and +{LOVE[1]}, and is shown only their own. Members of the same region are somewhat more likely to want the same projects.
 
 POINTS
-On the last day every member backs one sponsor or none. If at least {w.majority} members back the same sponsor, that sponsor's plan is adopted. If nobody has {w.majority}, nothing is adopted and everyone gets 0.
+On the last day every member backs one sponsor or none. {win}
 If a plan is adopted:
 - every member gets the sum of their own numbers for its {w.size} projects, whether they backed it or not;
 - every member who backed its sponsor on the last day gets {BACKER} more;

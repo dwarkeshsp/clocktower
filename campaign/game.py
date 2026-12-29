@@ -10,7 +10,8 @@ from . import prompts as P
 def score(w, plans, final):
     """(winning sponsor's number or None, points per member) from the last day's plans and backing."""
     tally = Counter(b for b in final if b is not None)
-    won = next((k for k, c in tally.items() if c >= w.majority), None)
+    top = [k for k, c in tally.items() if c == max(tally.values())]
+    won = top[0] if len(top) == 1 and (w.rule == 'most' or tally[top[0]] >= w.majority) else None
     if won is None:
         return None, [0] * w.n
     return won, [w.worth(i, plans[won]) + P.BACKER * (b == won) + P.PRIZE * (i == w.sponsor[won]) for i, b in enumerate(final)]

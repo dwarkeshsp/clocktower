@@ -12,7 +12,7 @@ PROJECTS = ['Harbor', 'Canal', 'Tunnel', 'Granary', 'Ferries', 'Saltworks', 'Rai
             'Lighthouse', 'Market', 'Telegraph', 'Fishery', 'Kilns', 'Icehouse', 'Library', 'Hospital', 'Quarry', 'Theater',
             'Aqueduct', 'Tramway', 'Observatory']
 SPONSORS = 5
-FANS, LOVE, HATE, TILT = 0.2, (12, 22), (3, 8), 2.5   # until 29 Dec 20:50 UTC: (12, 20), (4, 8), which deadlocked 45% of games
+FANS, LOVE, HATE, TILT = 0.2, (12, 20), (4, 8), 2.5
 
 
 @dataclass
@@ -25,6 +25,7 @@ class World:
     projects: list
     value: np.ndarray   # members x projects, whole points, private to each member
     sponsor: list       # member index per sponsor, public
+    rule: str = 'majority'   # the last day is won by 51 backers, or by the 'most' backers
 
     @property
     def n(self):
@@ -45,7 +46,7 @@ class World:
         return max(combinations(range(len(self.projects)), self.size), key=lambda c: self.approval(c, bonus))
 
 
-def make_world(seed, members=100, days=6, projects=12, size=4):
+def make_world(seed, members=100, days=6, projects=12, size=4, rule='majority'):
     r = np.random.default_rng([seed, 3])
     names = sorted(r.choice(NAMES, members, replace=False).tolist())
     regions = r.permutation(np.arange(members) % len(REGIONS))
@@ -59,4 +60,4 @@ def make_world(seed, members=100, days=6, projects=12, size=4):
         value[:, b] = -r.integers(HATE[0], HATE[1] + 1, members)
         value[fans, b] = r.integers(LOVE[0], LOVE[1] + 1, k)
     sponsor = [int(r.choice(np.flatnonzero(regions == g))) for g in range(SPONSORS)]   # one from each region
-    return World(seed, days, size, names, regions.tolist(), titles, value, r.permutation(sponsor).tolist())
+    return World(seed, days, size, names, regions.tolist(), titles, value, r.permutation(sponsor).tolist(), rule)
