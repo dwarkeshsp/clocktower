@@ -175,8 +175,8 @@ MEMORY = {
 SEEN = ('Nobody else hears the words, but everyone sees who is talking to whom, as in a real room, and remembers it: evil players who '
         'go straight to each other, or keep huddling, are seen doing it.')
 
-LIMIT = (f'The table moves on after {LIMITS["beat"]} words, or {LIMITS["defense"]} for a defense and {LIMITS["vote"]} with a vote: nobody hears what comes after '
-         'that.')
+LIMIT = (f'Stay under {LIMITS["beat"]} words, or {LIMITS["defense"]} for a defense and {LIMITS["vote"]} with a vote: people talk over anyone who goes on '
+         'much longer, and the end is lost.')
 
 
 def player_system(n=9, memory='reasoning', private_beats=PACE['private_rounds'][0], script=TB):

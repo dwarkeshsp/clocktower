@@ -501,7 +501,7 @@ Readers went through every v18 game. They found no broken rules, and these fault
   handling its answer separately; `game.py` is split into the day, the night and saving, and every round, remark and word limit is in `pace.py`.
 
 ## v22: what the first 33 games of v21 showed (Dec 29, 2026)
-Good won 27 and evil 6 (Opus 5.6, GPT-6.1 Sol and Gemini 4 Neon against themselves, and Fable 5.2 against GPT-6.3 Astra, over all six
+Good won 27 and evil 6, and 30 to 11 once the longest games were in (Opus 5.6, GPT-6.1 Sol and Gemini 4 Neon against themselves, and Fable 5.2 against GPT-6.3 Astra, over all six
 scripts). On the 18 deals Opus 5.6 had also played before v21 it was 14 to 4, against 13 to 5. Every game was read.
 - **When three talk, a line can be for one of them.** Whatever a player answered went to both of the others, even when they had named only
   one. It was rare (6 of 1,560 lines in such conversations), but in two games an evil player told a teammate which character they were, in front
@@ -515,3 +515,12 @@ scripts). On the 18 deals Opus 5.6 had also played before v21 it was 14 to 4, ag
 - A rescued Damsel doesn't become one of the Demon's bluffs if anything else is free.
 - The ceiling on one turn's output is 16,000 tokens, not 8,000: Fable 5.2 and Gemini 4 Neon ran into it on about 2% of turns, mostly
   late in a game, and played those again with little thought.
+
+## v23: the word limit (Dec 29, 2026)
+Three things from the first 7 games of v22, all read; nothing else changed.
+- **Players are given a length to stay under (120 words, 160 for a defense, 50 with a vote), and stopped only at half as much again, after their last
+  whole sentence.** Telling Opus 5.6 that it would be cut at exactly 150 made it worse: it aimed for 150, can't count words exactly, and 15% of its public
+  speeches lost their ending, against 3% before.
+- A drunk or poisoned Undertaker or Ravenkeeper can be shown a Spy as the good character they claim to be. That counted as a true answer, since a
+  Spy may register as good, so the lie had to be an evil character, the one that hurts evil most.
+- A rescued Damsel also doesn't become a character an evil player is claiming to be, as well as the Demon's bluffs.

@@ -157,7 +157,9 @@ def character_choice(g, p, ability, target):
     def false(r):
         return {'character': r.choice([g.fake_good(r, (script.townsfolk, script.outsiders), avoid=(p.shown,), bluffs=t.evil),
                                        g.evil_character(r, demon_fits)])}
-    return answers(g, p, ability, [{'character': c} for c in g.registers_as(t)], everything, read, false)
+    # (a good character is true of a healthy Undertaker's Spy, but it is also the lie that helps evil most)
+    truths = {t.character} if t.evil and g.impaired(p) and not vortox(g) else g.registers_as(t)
+    return answers(g, p, ability, [{'character': c} for c in truths], everything, read, false)
 
 
 def heir_choice(minions):

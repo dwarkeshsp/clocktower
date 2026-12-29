@@ -13,7 +13,9 @@ PACE = {
     'countdown': (1,),      # the Boomdandy's
     'same_two': 4,          # remarks in a row between the same two people, before someone else gets in
 }
-WORDS = {'beat': 150, 'whisper': 150, 'nominate': 150, 'defense': 200, 'comment': 150, 'vote': 60}  # the most in one turn
+# What players are told to stay under in one turn. Nobody counts words exactly, so they are stopped only `GRACE` times later.
+WORDS = {'beat': 120, 'whisper': 120, 'nominate': 120, 'defense': 160, 'comment': 120, 'vote': 50}
+GRACE = 1.5
 
 
 def private_rounds(day, first=PACE['private_rounds'][0]):
@@ -44,6 +46,11 @@ def plain(text):
 
 
 def clip(text, words):
+    """What is heard of a turn meant to stay under `words`: one that runs far over ends with its last whole sentence."""
     text = plain(text)
     w = text.split(' ')
-    return text if len(w) <= words else ' '.join(w[:words]) + '...'  # the same for every model
+    if len(w) <= words * GRACE:
+        return text
+    heard = ' '.join(w[:int(words * GRACE)])
+    whole = re.match(r'.*[.?!]["\')]*(?= |$)', heard)
+    return whole[0] if whole else heard + '...'  # the same for every model

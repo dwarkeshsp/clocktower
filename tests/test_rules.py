@@ -1286,7 +1286,9 @@ class TellTests(unittest.TestCase):
         from clocktower.pace import clip
         self.assertEqual(clip('non‑breaking • point → next \U0001F600 ok ✅', 60),
                          'non-breaking - point -> next ok')
-        self.assertEqual(clip('word ' * 10, 3), 'word word word...')
+        self.assertEqual(clip('word ' * 10, 4), 'word word word word word word...')
+        self.assertEqual(clip('Is it "Kit?" I think so, and here is why, at length.', 4), 'Is it "Kit?"')  # ends on a whole sentence
+        self.assertEqual(clip('Is it Kit? Yes, I think so.', 5), 'Is it Kit? Yes, I think so.')  # nobody counts exactly
 
     def test_speech_in_private_time_is_answered_with_a_notice(self):
         def policy(name, req):

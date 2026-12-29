@@ -43,7 +43,7 @@ from .schema import player_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 GAMES = ROOT / 'games'
-PROTOCOL = 'v22'  # one version for the whole engine; a change that affects play bumps it and adds to docs/protocol-history.md
+PROTOCOL = 'v23'  # one version for the whole engine; a change that affects play bumps it and adds to docs/protocol-history.md
 
 
 @dataclass
