@@ -8,7 +8,7 @@ the full logs (transcripts, events, every API call, probes) are in the Hugging F
 (`python -m clocktower fetch v17/f3-*`).
 
 The protocol is frozen per batch (see [`docs/PROTOCOL.md`](../docs/PROTOCOL.md) and
-[`docs/protocol-history.md`](../docs/protocol-history.md)): the current code plays v19 only. Plans for earlier
+[`docs/protocol-history.md`](../docs/protocol-history.md)): the current code plays v23 only. Plans for earlier
 versions record what was run; replaying them exactly needs the code as it was at that version.
 
 ## Plans
@@ -41,6 +41,7 @@ versions record what was run; replaying them exactly needs the code as it was at
 | [`f9-opus56.json`](f9-opus56.json) | Dec 21 | 62 | v17 | Opus 5.6, the day it came out: 8 pairs against GPT-6.1 Sol, 6 each against GPT-5.6 Sol and Opus 5.5, 5 against Gemini 4 Neon, 4 against GPT-6.2 Astra, 2 against Fable 5.2; the rest allocated after a refit | 884 |
 | [`f9b-opus56.json`](f9b-opus56.json) | Dec 21 | 114 | v17 | Opus 5.6, stage 2: allocated after the f9 refit to a 90% half-width of about 65; 20 pairs against GPT-6.3 Astra, 16 against GPT-6.2 Astra, 12 against GPT-6.1 Sol, 4 against GPT-6 Astra, 3 against GPT-5.6 Sol, 2 against Opus 5.5 | 1,394 |
 | [`d1-decoy-pilot.json`](d1-decoy-pilot.json) | Dec 27 | 36 | v17, bmr-1, sv-2 | Decoy seating (some good players on the evil team's model) on three scripts: GPT-6.1 Sol against Opus 5.6 and against Gemini 4 Neon. Test games, not rated. After 34 games, good players who were not on the evil team's model gave its good players a 27% chance of being evil and the rest 22% (difference per game 4.8 points, standard error 1.9), while almost never mentioning writing style | about 550 |
+| [`h1-scripts.json`](h1-scripts.json) | Dec 29 | 30 | v23 | First round of the ratings over five scripts: Opus 5.6, GPT-6.3 Astra and Gemini 4 Neon, one side-swapped pair per matchup and script, decoy seating. Every game is read before v23 is made final | running |
 
 Costs are summed from each game's `calls.jsonl` (resumed games replay from their last dusk, so these slightly
 undercount). The 2026 ratings use f2 (minus Opus 4.8's 20 v16 games), f3, f3b, f4, f5 (386 games, the original
