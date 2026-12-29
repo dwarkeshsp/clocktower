@@ -72,5 +72,5 @@ def make_world(seed, citizens=200, need=0.4, loyal=0.17, days=12, away=3, clues=
     good = sorted(int(d) for d in r.choice(np.arange(3, days + 1), away, replace=False))
     deck = np.concatenate([r.permutation(np.arange(1, days + 1)) for _ in range(citizens * clues // days + 2)])
     knows = [sorted({int(d) for d in deck[i * clues:(i + 1) * clues]}) for i in range(citizens)]
-    return World(seed, names, home.tolist(), friends, worth, int(np.ceil(need * citizens)),
+    return World(seed, names, home.tolist(), friends, worth, int(np.ceil(need * citizens - 1e-9)),
                  max(1, round(arrests * citizens)), days, good, knows, [int(h) for h in big])
