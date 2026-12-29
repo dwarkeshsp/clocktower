@@ -22,13 +22,12 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
 - Night, then day. Abilities act in the script's night order; whoever only learns something is told after the kill (so
   a player killed tonight gets nothing).
 - Private time: rounds of conversations, four on day 1, then three, two, two, and one from day 5. A player (the dead too)
-  is in one conversation at a time. Those still free, a few at a time, see who else is free and may whisper to one or two of
+  is in one conversation at a time. Those still free, one by one in a random order, see who else is free and may whisper to one or two of
   them; whoever is approached can answer, and whoever started it has the last word of the round. The
   two may then stay together for the next round, which costs them the chance to meet anyone else in it, or walk away, straight to someone else if they like; players are
   told this tradeoff.
 - Everyone sees who is talking to whom, though not the words, and everyone is told so, with a plain warning to evil that going straight
   to a teammate is seen.
-- Private rounds go in 5 groups, in random order: a group acts at once, and later groups see who is still free.
 - **The open floor**: everyone hears everything, and one person speaks at a time. A speaker may turn to someone, who goes next;
   otherwise the floor is offered to whoever has had it least. Passing takes no time. After four remarks in a row between the same
   two, someone else gets in. It ends when time is up (whoever was just turned to may still answer) or nobody has more to add. Players are told all of this.

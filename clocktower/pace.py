@@ -6,7 +6,6 @@ import re
 
 PACE = {
     'private_rounds': (4, 3, 2, 2, 1),  # rounds of private conversations on day 1, 2, 3, 4, and every day after that
-    'approach_groups': 5,   # those free in a round choose whom to go up to in this many groups, one after another
     # remarks in an open conversation, per player at the table: the first time, the second, and so on (the last figure stands for the rest)
     'town_square': (1.5, 1, 0.75, 0.75, 0.5),  # on day 1, 2, ...
     'before_vote': (0.5, 0.25),  # for the day's first nomination, and every one after it

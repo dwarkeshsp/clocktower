@@ -167,7 +167,7 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
     script = SCRIPTS[getattr(args, 'script', 'tb')]
     names = ALL_NAMES[:len(characters) if characters else table_size(args.players, seed)]
     game = Game({}, None, names=names, seed=seed, private_beats=args.private_beats,
-                public_beats=args.public_beats, max_days=args.days, waves=args.waves, characters=characters,
+                public_beats=args.public_beats, max_days=args.days, characters=characters,
                 minion=minion, out=out, probes=getattr(args, 'probes', False), script=script.key, demon=demon)
     if env is None:  # sim: random players, no API
         rng = random.Random(seed + 1)
@@ -216,7 +216,7 @@ def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, 
               'storyteller': 'scripted', 'seating': getattr(args, 'seating', 'teams'),
               'seed': seed,
               'private_beats': game.private_beats, 'public_beats': args.public_beats,
-              'whispers': 'private', 'waves': args.waves, 'minion': minion,
+              'whispers': 'private', 'minion': minion,
               'max_days': args.days, 'human': bool(humans), 'characters': characters, 'probes': args.probes,
               'openai_tier': 'flex' if args.flex else 'default',
               'players': len(names), 'players_arg': str(args.players),
@@ -403,7 +403,6 @@ def main(argv=None):
         p.add_argument('--minions', help='comma-separated guaranteed Minion for game 1, 2, ... (tournament passes a balanced choice; '
                                             'default for a bare run: by seed)')
         p.add_argument('--public-beats', type=int, default=1, help='town-square remarks per player (half as many again on day 1)')
-        p.add_argument('--waves', type=int, default=5, help='groups per round of private time; later groups see who is still free')
         p.add_argument('--days', type=int, default=15, help='stop after this many days')
         p.add_argument('--players', default='10-12', metavar='N or A-B',
                        help='table size, 5-15 (official Trouble Brewing setup for that count); a range such as '

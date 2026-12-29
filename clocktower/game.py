@@ -40,7 +40,7 @@ def fmt(value):
 
 class Game(Night, Day, Saving):
     def __init__(self, seats, storyteller=None, *, names=NAMES, seed=None, private_beats=PACE['private_rounds'][0], public_beats=1, max_days=10,
-                 waves=PACE['approach_groups'], characters=None, minion=None, out=None, seat_factory=None, probes=False, script='tb', demon=None,
+                 characters=None, minion=None, out=None, seat_factory=None, probes=False, script='tb', demon=None,
                  referee=None):
         """`seats` maps names to seats; alternatively `seat_factory(name, team)` creates them once the
         characters are dealt (so, for example, the evil team can use a different model). `probes` asks
@@ -59,7 +59,7 @@ class Game(Night, Day, Saving):
         self.st = storyteller or ScriptedStoryteller(random.Random(self.seed ^ 0x5eed))
         self.referee = referee or PatternReferee()
         self.private_beats, self.public_beats, self.minion = private_beats, public_beats, minion
-        self.max_days, self.waves, self.forced = max_days, waves, characters
+        self.max_days, self.forced = max_days, characters
         self.script, self.demon = SCRIPTS[script], demon
         self.out = Path(out) if out else None
         if self.out:

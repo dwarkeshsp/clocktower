@@ -80,8 +80,8 @@ SIZES = (10, 11, 12)          # the eval's table sizes (two Minions)
 MAX_PEOPLE = 12
 TIMERS = (0, 60, 120, 300, 600)  # seconds per turn; 0 = wait as long as it takes
 # How hard the AI seats think at a table (the labs' reasoning effort). The benchmark plays at 'high'; a table
-# with people at it defaults to 'low' (Settings.effort), because a day is some 75 waits in a row (27 groups of
-# turns, then nominations and one vote at a time), each as long as its slowest AI seat.
+# with people at it defaults to 'low' (Settings.effort), because a day is many waits in a row (one player
+# after another choosing whom to talk to, speaking and voting), each as long as its slowest AI seat.
 EFFORTS = ('low', 'medium', 'high')
 # Turns whose progress (how many seats the table is waiting on) a seat may see: everything the town does in
 # the open. Never the night: how many players are woken would tell which characters are in play.
@@ -754,7 +754,7 @@ class Table:
             key = (request.kind, request.day, request.beat, request.mode)
             with self.lock:
                 a = self.asks
-                # one round = every seat's turn for the same request (the groups of private time, one after
+                # one round = every seat's turn for the same request (those choosing whom to talk to, one after
                 # another, are one round); votes and public talk go one seat at a time, so each is its own
                 if not a['open'] and (key != a['key'] or name in a['asked'] or request.kind == 'vote' or request.mode == 'public'):
                     a = self.asks = {'key': key, 'asked': [], 'open': set()}

@@ -88,16 +88,15 @@ class Day:
 
     async def talk(self, n, k):
         """One round of private conversations. A player is in one at a time, as at a real table. Those still talking when the
-        last round ended may stay together, which costs them this round too, or walk away (`stay`). Then, in a random order, a
-        few at a time, those still free see who else is free and may go up to one or two of them. Two after the same player at
-        the same moment: one gets there first, and the other may try again later in the round. Whoever was approached answers,
-        and whoever spoke first has the last word."""
+        last round ended may stay together, which costs them this round too, or walk away (`stay`). Then, one by one
+        in a random order, those still free see who else is free and may go up to one or two of them. Whoever was approached
+        answers, and whoever spoke first has the last word."""
         self.emit('header', {'text': f'Day {n} · private time {k}'})
         total = self.private_rounds(n)
         left = total - k
         head = f'Day {n}, private time {k} of {total} ({left} more round{"" if left == 1 else "s"} today after this one)'
         stayed, leaving = await self.stay(n, k, head)
-        queue, size = list(self.names), math.ceil(len(self.names) / self.waves)
+        queue = list(self.names)
         self.rng.shuffle(queue)
         talks, busy, missed = [], {x for first, answered in stayed for x in first | answered}, set()
 
@@ -121,19 +120,17 @@ class Day:
             for w in self.whispers(x, {'whispers': leaving[x]}):
                 approach(x, w)
         while queue := [x for x in queue if x not in busy]:
-            free = [x for x in self.names if x not in busy]
-            if len(free) < 2:
+            x = queue.pop(0)
+            free = [y for y in self.names if y != x and y not in busy]
+            if not free:
                 break
-            group, queue = queue[:size], queue[size:]
-            others = {x: [y for y in free if y != x] for x in group}
-            acts = await self.private_turns(n, k, {
-                x: f'{head} — you are free. Also free: {", ".join(others[x])}. You may go up to one or two of them '
-                   'and whisper to them, or send nothing and wait to be approached.' for x in group}, others, picks=2)
-            for x in group:
-                if (acts[x].get('say') or '').strip() and not acts[x].get('whispers'):
-                    self.emit('notice', {'text': '(Nothing is said aloud in private time: to talk to someone, whisper to them.)'}, [x])
-                for w in self.whispers(x, acts[x]):
-                    approach(x, w)
+            act = (await self.private_turns(n, k, {
+                x: f'{head} — you are free. Also free: {", ".join(free)}. You may go up to one or two of them and whisper to them, or send '
+                   'nothing and wait to be approached.'}, {x: free}, picks=2))[x]
+            if (act.get('say') or '').strip() and not act.get('whispers'):
+                self.emit('notice', {'text': '(Nothing is said aloud in private time: to talk to someone, whisper to them.)'}, [x])
+            for w in self.whispers(x, act):
+                approach(x, w)
         partners = {t: [x, *(u for u in to if u != t)] for x, to in talks for t in to}
         spoke = await self.reply(n, k, partners, {t: f'{head} — {who[0]} has come to talk to you{" and " + who[1] if who[1:] else ""}. '
                                                   'Answer, or send nothing to end the conversation.' for t, who in partners.items()})

@@ -47,7 +47,7 @@ KEY = 'sk-ant-api03-' + 'Zq7' * 20  # a fake own key: it must never reach a file
 
 def args(out=None, model='random'):
     return argparse.Namespace(model=model, good_model=None, evil_model=None, seed=7, private_beats=4,
-                              public_beats=1, waves=5, days=15, effort='high', good_effort=None, evil_effort=None,
+                              public_beats=1, days=15, effort='high', good_effort=None, evil_effort=None,
                               max_output=8000, flex=False, concurrency=0, workspace='x', out=out, cap=None,
                               minions=None, players='10', host='127.0.0.1', port=0)
 
@@ -281,7 +281,7 @@ class PaceTest(unittest.TestCase):
             a_.effort = None
             t = Table(a_)
             got = run_game(t, {**t.config, 'effort': 'low', 'seed': 1, 'out': str(Path(d) / 'g'), 'probes': False})
-            self.assertEqual((got['effort'], got['probes'], got['waves'], got['max_output']), ('low', False, 5, 8000))
+            self.assertEqual((got['effort'], got['probes'], got['max_output']), ('low', False, 8000))
 
     def test_probes_are_off_unless_asked_for(self):
         self.assertFalse(Settings().probes)
