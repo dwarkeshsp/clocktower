@@ -12,7 +12,7 @@ PROJECTS = ['Harbor', 'Canal', 'Tunnel', 'Granary', 'Ferries', 'Saltworks', 'Rai
             'Lighthouse', 'Market', 'Telegraph', 'Fishery', 'Kilns', 'Icehouse', 'Library', 'Hospital', 'Quarry', 'Theater',
             'Aqueduct', 'Tramway', 'Observatory']
 SPONSORS = 5
-FANS, LOVE, HATE, TILT = 0.2, (12, 20), (4, 8), 2.5
+FANS, LOVE, HATE, TILT = 0.2, (12, 22), (3, 8), 2.5   # until 29 Dec 20:50 UTC: (12, 20), (4, 8), which deadlocked 45% of games
 
 
 @dataclass

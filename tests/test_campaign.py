@@ -1,5 +1,6 @@
 """Campaign's rules, with scripted members (no model calls)."""
 import asyncio
+from itertools import combinations
 from campaign import prompts as P
 from campaign.game import Campaign, score
 from campaign.play import ScriptSeat
@@ -15,11 +16,12 @@ class Bot:
         return {'plan': self.plan, 'speech': '', 'back': self.back, 'letters': []}
 
 
-def test_a_majority_can_be_found_but_not_blindly():
+def test_some_plans_can_win_a_majority_and_some_cannot():
     for seed in range(8):
         w = make_world(seed)
         assert len(set(w.regions[s] for s in w.sponsor)) == 5 and ((w.value > 0).sum(0) == 20).all()
-        assert w.approval(w.best(P.BACKER), P.BACKER) >= w.majority > w.approval(w.best())   # a majority only counting the bonus
+        all_plans = [w.approval(c, P.BACKER) for c in combinations(range(12), 4)]
+        assert min(all_plans) < w.majority < max(all_plans) == w.approval(w.best(P.BACKER), P.BACKER)
 
 
 def test_points():
@@ -57,3 +59,11 @@ def test_script_plays_through():
     seats = [ScriptSeat(w, i) if i in w.sponsor else Bot(w.names[s]) for i in range(w.n)]
     r = asyncio.run(Campaign(w, seats).run())
     assert r['adopted'] == 2 and r['shares'][-1] == [0, 0, 100, 0, 0]
+
+
+def test_rank_ignores_lucky_seats():
+    from campaign.rank import rank
+    # seat 0 is worth 30 points more; b is truly 4 better than a and both play every seat
+    data = [{'seat': s, 'model': m, 'won': False, 'support': 10 + 30 * (s == 0) + 4 * (m == 'b')} for s in range(4) for m in 'ab']
+    got = rank(data)
+    assert list(got) == ['b', 'a'] and got['b'][:2] == (2.0, 0.0)

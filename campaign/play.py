@@ -12,7 +12,7 @@ from clocktower import llm
 from soapbox.play import cast, efforts, seat_all
 from . import prompts as P
 from .game import Campaign
-from .world import make_world
+from .world import HATE, LOVE, make_world
 
 
 class ScriptSeat:
@@ -45,7 +45,8 @@ async def play(out, world, models, effort, ledger, **kw):
     system = P.system(world)
     (out / 'config.json').write_text(json.dumps({
         'seed': world.seed, 'days': world.days, 'names': world.names, 'regions': world.regions, 'projects': world.projects,
-        'value': world.value.tolist(), 'sponsor': world.sponsor, 'models': models, 'effort': effort, 'system': system}))
+        'value': world.value.tolist(), 'sponsor': world.sponsor, 'models': models, 'effort': effort,
+        'love': LOVE, 'hate': HATE, 'system': system}))
     with (out / 'calls.jsonl').open('a', buffering=1) as calls:
         seats = seat_all(world, models, system, P.SCHEMA, effort, ledger, calls, {'script': ScriptSeat, 'oracle': lambda w, i: ScriptSeat(w, i, True)}, **kw)
         return await Campaign(world, seats, out).run()
