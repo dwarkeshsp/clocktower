@@ -103,3 +103,11 @@ def test_a_plan_with_finished_projects_is_not_kept():
     got = game.read_plan(0, {'plan': [w.projects[p] for p in (3, 7, 8, 9)]})
     assert set(got) > {7, 8, 9} and not game.gone & set(got) and len(got) == 4
     assert game.problems['bad plan'] == 1
+
+
+def test_a_sponsor_may_be_named_with_their_region():
+    w = make_world(1, members=20, days=2)
+    game = Campaign(w, [Bot('')] * w.n)
+    name = w.names[w.sponsor[2]]
+    assert game.backed({'back': f'{name} of the Coast'}) == game.backed({'back': name}) == 2
+    assert game.backed({'back': 'none'}) is None and not game.problems['unknown sponsor']

@@ -55,7 +55,7 @@ class Campaign(Assembly):
         self.tell(f'Sponsors on {self.when}:\n' + '\n'.join(said))
 
     def backed(self, reply):
-        name = str(reply.get('back', '')).strip().lower()
+        name = str(reply.get('back', '')).strip().lower().split(' of the ')[0]
         if name not in self.sponsors and name not in ('', 'none'):
             self.problems['unknown sponsor'] += 1
         return self.sponsors.get(name)

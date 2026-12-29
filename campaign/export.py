@@ -12,7 +12,7 @@ LABEL = {'claude-opus-5-6': 'Claude Opus 5.6', 'claude-sonnet-5-6': 'Claude Sonn
 def export(folder, title, sub):
     c = json.loads((folder / 'config.json').read_text())
     P, models = c['projects'], [LABEL.get(m, m) for m in c['models']]
-    days = [{'speech': [None] * len(c['sponsor']), 'letters': []} for _ in range(c['days'])]
+    days = [{'speech': [None] * len(c['sponsor']), 'letters': []} for _ in range(c['days'] * c.get('decisions', 1))]
     for line in (folder / 'events.jsonl').read_text().splitlines():
         e = json.loads(line)
         d = days[e['day'] - 1]
@@ -23,7 +23,7 @@ def export(folder, title, sub):
         else:
             d['backing'] = e['backing']
     want = [[f'{P[p]} {v[p]:+d}' for p in sorted(range(len(P)), key=lambda p: -v[p])[:3]] for v in c['value']]
-    return {'most': c.get('rule') == 'most', 'title': title, 'sub': sub, 'names': c['names'], 'region': [REGIONS[g] for g in c['regions']], 'sponsor': c['sponsor'],
+    return {'decision': c['days'], 'most': c.get('rule') == 'most', 'title': title, 'sub': sub, 'names': c['names'], 'region': [REGIONS[g] for g in c['regions']], 'sponsor': c['sponsor'],
             'model': [models[s] for s in c['sponsor']], 'models': models, 'want': want, 'days': days}
 
 
