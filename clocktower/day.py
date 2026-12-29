@@ -11,6 +11,27 @@ from .storyteller import POLICY, yes_choice
 
 
 class Day:
+    async def turns(self, requests, heard=None):
+        """Every turn anyone takes by day. Those in `requests` answer at the same moment. Whatever ability they use in private
+        with the Storyteller happens first, then `heard(name, act)` puts what they said before the town, and then whatever they
+        claim to do out loud. A private turn has no `heard`, and nothing can be claimed on it."""
+        acts = await self.ask_many(requests)
+        for x in requests:
+            for role in self.script.all:
+                await ROLES[role].confide(self, self.g[x], acts[x])
+        if heard:
+            for x in requests:
+                heard(x, acts[x])
+            await self.claims(acts)
+        return acts
+
+    async def claims(self, acts):
+        """Abilities claimed out loud on these public turns, in order. Anyone may claim one."""
+        for x, act in acts.items():
+            for role in self.script.all:
+                if not self.g.winner:
+                    await ROLES[role].claim(self, self.g[x], act)
+
     def whispers(self, name, action):
         """One whisper a turn, to one or two players. Anything beyond that is dropped, and the
         sender is told (so they don't believe a player heard what they never received)."""
@@ -59,18 +80,18 @@ class Day:
             prompt = f'{head}: {caller + " turned to you, so you speak next" if caller else "the floor is yours"} ({left}). {tail}'
             if not g[x].seems_alive:
                 prompt += ' (You are dead, but you can still talk.)'
-            act = await self.ask(x, Request(kind, prompt, n, alive=g[x].seems_alive, mode='public'))
-            for role in self.script.all:
-                await ROLES[role].confide(self, g[x], act)
-            say = clip(act.get('say'), WORDS[kind])
-            to = self.turned_to(x, act) if say and time > 0 else None
-            if say:
-                self.emit('say', {'speaker': x, 'text': say, **({'to': to} if to else {})})
-                line.append(x)
-                passed, time = set(), time - 1
-            else:
-                passed.add(x)
-            await self.claims([x], {x: act})
+
+            def heard(x, act):
+                nonlocal to, passed, time
+                say = clip(act.get('say'), WORDS[kind])
+                to = self.turned_to(x, act) if say and time > 0 else None
+                if say:
+                    self.emit('say', {'speaker': x, 'text': say, **({'to': to} if to else {})})
+                    line.append(x)
+                    passed, time = set(), time - 1
+                else:
+                    passed.add(x)
+            await self.turns({x: Request(kind, prompt, n, alive=g[x].seems_alive, mode='public')}, heard)
 
     def turned_to(self, name, action):
         """Who a speaker turns to, if they name someone."""
@@ -201,27 +222,9 @@ class Day:
     async def private_turns(self, n, k, prompts, to, picks=0):
         """A private turn for each player in `prompts`. `to`: whom each may talk to, for a person's page: they pick up to
         `picks` of them, or with 0 it goes to all of them (a reply)."""
-        acts = await self.ask_many({x: Request('beat', prompt + ('' if self.g[x].seems_alive else ' (You are dead, but you can still whisper.)'),
+        return await self.turns({x: Request('beat', prompt + ('' if self.g[x].seems_alive else ' (You are dead, but you can still whisper.)'),
                                                n, beat=k, alive=self.g[x].seems_alive, mode='private', options=to[x], n_targets=picks)
-                                    for x, prompt in prompts.items()})
-        for x in prompts:
-            for role in self.script.all:
-                await ROLES[role].confide(self, self.g[x], acts[x])
-        return acts
-
-    async def used(self, names, acts):
-        """Whatever abilities these players used on this public turn: in private with the Storyteller, or out loud."""
-        for name in names:
-            for role in self.script.all:
-                await ROLES[role].confide(self, self.g[name], acts[name])
-        await self.claims(names, acts)
-
-    async def claims(self, names, acts):
-        """Abilities claimed out loud on these public turns, in order. Anyone may claim one."""
-        for name in names:
-            for role in self.script.all:
-                if not self.g.winner:
-                    await ROLES[role].claim(self, self.g[name], acts[name])
+                                 for x, prompt in prompts.items()})
 
     async def madness(self):
         """Whether a "mad" player has broken their madness and is executed for it, which ends the day. Asked before
@@ -335,11 +338,10 @@ class Day:
                 up = leader in yes or early.get(leader, (False,))[0]
                 lines.append(f'Your master is {leader}: their hand is {"up, so you may vote" if up else "down, so you may not vote yes"}.')
             lines.append('Set `vote` to true or false; `say` may hold a very short remark (optional; don\'t just restate your vote).')
-            a = await self.ask(voter, Request('vote', ' '.join(lines), n, options=[nominee]))
+            a = (await self.turns({voter: Request('vote', ' '.join(lines), n, options=[nominee])}))[voter]
             if not isinstance(a.get('vote'), bool):  # no vote given: ask once more rather than assume no
-                a = await self.ask(voter, Request('vote', 'Your vote was missing. Set `vote` to true (yes) or '
-                                                          f'false (no): should {nominee} be executed?', n,
-                                                  options=[nominee]))
+                again = f'Your vote was missing. Set `vote` to true (yes) or false (no): should {nominee} be executed?'
+                a = (await self.turns({voter: Request('vote', again, n, options=[nominee])}))[voter]
             acts[voter] = a
             return a.get('vote') is True, clip(a.get('say'), WORDS['vote'])
 
@@ -376,7 +378,7 @@ class Day:
             outcome = 'short'
         self.emit('vote_result', {'nominee': nominee, 'votes': count, 'needed': required, 'outcome': outcome,
                                   'voters': yes})
-        await self.used([x for x in self.vote_order(nominee) if x in acts], acts)
+        await self.claims({x: acts[x] for x in self.vote_order(nominee) if x in acts})  # (nobody interrupts a vote)
         return block, top
 
     async def nominations(self):
@@ -399,8 +401,7 @@ class Day:
             prompt = (f'Day {n}, {"last call for nominations: nobody nominated, and the day ends if nobody does now" if last_call else "nominations"}. {status} Already nominated today: {", ".join(sorted(nominees)) or "nobody"}. '
                       'You may nominate someone (set `nominate`; your `say` is the accusation), or pass. Only '
                       'nominations are heard now: the floor opens after the defense. No whispering now.')
-            acts = await self.ask_many({name: Request('nominate', prompt, n, options=options) for name in eligible})
-            await self.used(eligible, acts)
+            acts = await self.turns({name: Request('nominate', prompt, n, options=options) for name in eligible}, lambda x, act: None)
             if g.winner:
                 return
             noms = [(name, acts[name]['nominate'], clip(acts[name].get('say'), WORDS['nominate']))
@@ -423,11 +424,13 @@ class Day:
             self.emit('nomination', {'nominator': nominator, 'nominee': nominee, 'text': accusation})
             if self.nominated(nominator, nominee) or g.winner:
                 return
-            d = await self.ask(nominee, Request('defense', f'Day {n}: {"you have nominated yourself" if nominator == nominee else nominator + " has nominated you"}. '
-                                                           'Give your defense in `say`.', n))
-            to = self.turned_to(nominee, d)
-            self.emit('defense', {'nominee': nominee, 'text': clip(d.get('say'), WORDS['defense']), **({'to': to} if to else {})})
-            await self.used([nominee], {nominee: d})
+            by = 'you have nominated yourself' if nominator == nominee else f'{nominator} has nominated you'
+
+            def heard(x, act):
+                turned = self.turned_to(x, act)
+                self.emit('defense', {'nominee': x, 'text': clip(act.get('say'), WORDS['defense']), **({'to': turned} if turned else {})})
+            d = await self.turns({nominee: Request('defense', f'Day {n}: {by}. Give your defense in `say`.', n)}, heard)
+            to = self.turned_to(nominee, d[nominee])
             await self.floor(n, 'comment', f'Day {n}, the nomination of {nominee}',
                              'Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.',
                              remarks('before_vote', len(self.names), len(nominees)), 'before the vote', [nominator, nominee], to)
@@ -456,7 +459,7 @@ class Day:
         requests = {x: Request('point', f'Day {n}, the countdown ends: point at the player you want to die (`targets`). Everyone '
                                         'points at the same moment, dead players too.', n, options=options, n_targets=1,
                                alive=self.g[x].seems_alive) for x in self.names}
-        acts = await self.ask_many(requests)
+        acts = await self.turns(requests)
         fingers = {x: self.targets(x, acts[x], requests[x])[0] for x in self.names}
         counts = sorted(((list(fingers.values()).count(x), x) for x in options), reverse=True)
         died = counts[0][1] if len(counts) == 1 or counts[0][0] > counts[1][0] else None

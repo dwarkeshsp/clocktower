@@ -9,7 +9,6 @@ TOWNSFOLK = ['Washerwoman', 'Librarian', 'Investigator', 'Chef', 'Empath', 'Fort
 OUTSIDERS = ['Butler', 'Drunk', 'Recluse', 'Saint']
 MINIONS = ['Poisoner', 'Spy', 'Scarlet Woman', 'Baron']
 DEMONS = ['Imp']
-ALL = TOWNSFOLK + OUTSIDERS + MINIONS + DEMONS
 GOOD = TOWNSFOLK + OUTSIDERS
 # Official Trouble Brewing setup by player count: (Townsfolk, Outsiders, Minions), plus one Demon.
 # The Baron turns two Townsfolk into Outsiders.

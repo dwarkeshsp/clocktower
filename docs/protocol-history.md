@@ -486,4 +486,5 @@ Readers went through every v18 game. They found no broken rules, and these fault
   already was, and after a day's first nomination the talk before a vote is half as long. Accusations, defenses and votes are unchanged.
 - **People choose whom to talk to one at a time.** A few at once meant they went for the same person: 963 approaches failed for the 924
   conversations of those 20 games, a wasted turn each. Now nobody is asked once they are busy, and there are no groups to set.
-- No change to play: `game.py` is split into the day, the night and saving, and every round, remark and word limit is in `pace.py`.
+- No change to play: every daytime turn now goes through one path (`Day.turns`), because both bugs above came from each kind of turn
+  handling its answer separately; `game.py` is split into the day, the night and saving, and every round, remark and word limit is in `pace.py`.

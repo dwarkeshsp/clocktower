@@ -387,7 +387,7 @@ class GossipTests(unittest.TestCase):
             await g.setup()
             await g.night(1)
             for s in statements:
-                await g.claims([speaker], {speaker: {**BLANK, 'gossip': s}})
+                await g.claims({speaker: {**BLANK, 'gossip': s}})
             g.died_today = ['nobody in particular']  # keeps the Zombuul asleep
             for n in steps:
                 await g.night(n)
@@ -413,7 +413,7 @@ class GossipTests(unittest.TestCase):
             async def go(g=g):
                 await g.setup()
                 await g.night(1)
-                await g.claims([A], {A: {**BLANK, 'gossip': f'{G} is evil'}})
+                await g.claims({A: {**BLANK, 'gossip': f'{G} is evil'}})
                 g.died_today = ['x']
                 await g.night(2)
             run(go())
