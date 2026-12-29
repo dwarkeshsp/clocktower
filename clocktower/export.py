@@ -135,7 +135,7 @@ def select(games_root):
 
 ACTOR = {'say': 'speaker', 'whisper': 'from', 'vote': 'voter', 'nomination': 'nominator', 'defense': 'nominee',
          'night_choice': 'player', 'slayer': 'shooter'}
-SECTION = re.compile(r'Day (\d+) · (private time|town square|beat) (\d+)')  # v1-v2 had one kind of round: 'beat'
+SECTION = re.compile(r'Day (\d+) · (private time|town square|beat)(?: (\d+))?')  # v1-v2 had one kind of round: 'beat'
 
 
 def item(ev):
@@ -272,7 +272,7 @@ def export_game(d, gid, group=None):
                 open_section(n, 'square', int(m.group(3)))
                 wsec = w
             elif m:
-                open_section(n, 'private' if m.group(2) == 'private time' else 'square', int(m.group(3)))
+                open_section(n, 'private' if m.group(2) == 'private time' else 'square', int(m.group(3) or 1))
             continue
         if k == 'nominations_open':
             open_section(n, 'noms')

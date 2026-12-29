@@ -47,7 +47,7 @@ KEY = 'sk-ant-api03-' + 'Zq7' * 20  # a fake own key: it must never reach a file
 
 def args(out=None, model='random'):
     return argparse.Namespace(model=model, good_model=None, evil_model=None, seed=7, private_beats=4,
-                              public_beats=3, waves=5, days=15, effort='high', good_effort=None, evil_effort=None,
+                              public_beats=1, waves=5, days=15, effort='high', good_effort=None, evil_effort=None,
                               max_output=8000, flex=False, concurrency=0, workspace='x', out=out, cap=None,
                               minions=None, players='10', host='127.0.0.1', port=0)
 
@@ -322,8 +322,8 @@ class PaceTest(unittest.TestCase):
                     seen[tok] = s['next']
                     p, g = s['pending'], s['progress']
                     if g:
-                        self.assertEqual(set(g), {'kind', 'waiting', 'you', 'done', 'of', 'groups'})
-                        self.assertTrue(all(isinstance(g[k], (int, bool)) for k in ('waiting', 'you', 'done', 'of', 'groups')), g)
+                        self.assertEqual(set(g), {'kind', 'waiting', 'you', 'done', 'of'})
+                        self.assertTrue(all(isinstance(g[k], (int, bool)) for k in ('waiting', 'you', 'done', 'of')), g)
                         self.assertLessEqual(g['done'] + g['waiting'], g['of'])
                     if not p:
                         self.assertFalse(g and g['you'])
@@ -333,8 +333,8 @@ class PaceTest(unittest.TestCase):
                     else:
                         self.assertEqual((g['kind'], g['you']), (p['kind'], True), g)
                         self.assertGreaterEqual(g['waiting'], 1)
-                        if p['kind'] == 'beat' and p['mode'] == 'public':  # (in private time and for comments only some are asked)
-                            self.assertEqual((g['of'], g['groups']), (10, True))
+                        if p['mode'] == 'public':  # one person speaks at a time
+                            self.assertEqual((g['of'], g['waiting']), (1, 1))
                         kinds.add(p['kind'])
                     if tok == a and p['kind'] == 'beat' and p['mode'] == 'public' and held is None:
                         held = (s['next'], time.time())
@@ -702,7 +702,7 @@ const flush = () => new Promise((r) => setImmediate(r));
             let sent; const post = api; api = (path, body) => { if (path === 'act') sent = body; return post(path); };
             T.form.text = 'hello'; replies = [state(1, [], 0)]; submit(false);
             return [free, reply, sent.action.whispers];""")
-        self.assertEqual(got, [[['Cy'], [], True], [['Bo'], '', False, 9], [{'to': ['Bo'], 'text': 'hello'}]])
+        self.assertEqual(got, [[['Cy'], [], True], [['Bo'], '', False, 7], [{'to': ['Bo'], 'text': 'hello'}]])
 
     def test_whisper_kept_when_the_turn_passes(self):
         got = self.page("""

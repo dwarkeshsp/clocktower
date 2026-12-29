@@ -82,6 +82,8 @@ class RandomSeat:
             text = f"{guess['player']} is {r.choice(['evil', 'good', guess['character']])}"
             field = r.choice(sorted(spoken))
             a[field] = [guess] if field == 'juggle' else guess['player'] if field.endswith('_guess') else text
+        if a['say'] and request.mode == 'public' and r.random() < 0.3:
+            a['turn_to'] = r.choice(others)
         return Reply(a)
 
 

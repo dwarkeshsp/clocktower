@@ -430,15 +430,11 @@ Readers went through every v18 game. They found no broken rules, and these fault
   a lie at a table whose count allows it.
 - The referee took a result someone reported ("I saw a Soldier") for a claim to be the Soldier, and read whispers to teammates who
   had since changed sides. It is told the difference, and each night it is shown only what players who were good heard that day.
-- Someone asked a question by name in an accusation or a defense often wasn't drawn to comment. Whoever was just named now
-  goes first, and the number of comments stays the same.
 - A Dreamer poisoned for several nights got clashing answers about one player. Asked about the same player again, the Storyteller
   now repeats the lie.
 - Players are told that dead Townsfolk count as the No Dashii's neighbours.
 - A Sage was shown the Demon beside a player who had been dead since day 2, which gave the Demon away. The other name is now a
   living player whenever there is one.
-- The most common request, in 8 of 38 reports, was for fewer turns in the town square once day 1 is over, because later rounds
-  mostly repeat. It has three rounds on day 1 and now two on later days.
 - The night order put the Amnesiac before the Demon without saying that they learn their answer after it, and a town used the
   missing answer as evidence against an honest Amnesiac. Their note now says so.
 - **Conversations can go on.** Every private exchange was cut off at three messages: in v18, 96% of day-1 conversations used
@@ -446,5 +442,12 @@ Readers went through every v18 game. They found no broken rules, and these fault
   together for the next one, or walk away. Staying costs them the chance to meet anyone else in that round, and they are told so.
   The number of rounds is unchanged, so good gets no more talk to pool facts with. Who talks to whom stays hidden: showing it
   was tried in v15, and evil went straight to its teammates in plain sight.
-- **Smaller groups.** Players act in five groups a round, not three, so fewer people make the same point at the same moment.
-- **Accuser and accused** may each respond once more after the defense.
+- **One person speaks at a time.** In the town square a third of the table spoke at the same moment, three times each, so the same
+  point came two or three times over; 8 of 38 reports asked for fewer turns. Before a vote, a third of the table was drawn to
+  comment, and someone just asked a question by name often wasn't. Now both are one open floor (`Game.floor`): a speaker may turn
+  to someone, who goes next; otherwise it is offered to whoever has had it least; passing takes no time. What is limited is time,
+  not who may speak: about one and a half remarks per player in the town square on day 1 and one later, half a remark per player
+  before each vote, and a fifth after it, which is new. That adds up to about as much public talk as in v18.
+- **Madness is judged after every vote too**, not only before nominations, so it can't be broken during a vote for free.
+- Private rounds go in five groups, not three, so fewer people run into each other.
+- `--show-meetings` lets everyone see who talks to whom, with a plain warning to evil. It is a test, off by default.

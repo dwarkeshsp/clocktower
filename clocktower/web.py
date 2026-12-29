@@ -393,7 +393,7 @@ def clean(a):
     one = lambda v: v[:NAME_LEN] if isinstance(v, str) else None
     whispers = [{'to': names(w.get('to')), 'text': clean_text(w.get('text'))}
                 for w in (a.get('whispers') or [])[:1] if isinstance(w, dict)] if isinstance(a.get('whispers'), list) else []
-    return {'say': clean_text(a.get('say')), 'whispers': whispers, 'nominate': one(a.get('nominate')),
+    return {'say': clean_text(a.get('say')), 'whispers': whispers, 'nominate': one(a.get('nominate')), 'turn_to': one(a.get('turn_to')),
             'vote': a.get('vote') if isinstance(a.get('vote'), bool) else None,
             'targets': names(a.get('targets')), 'slayer_shot': one(a.get('slayer_shot')), 'character': one(a.get('character')),
             'damsel_guess': one(a.get('damsel_guess')), 'puzzle_guess': one(a.get('puzzle_guess')),
@@ -754,9 +754,9 @@ class Table:
             key = (request.kind, request.day, request.beat, request.mode)
             with self.lock:
                 a = self.asks
-                # one round = every seat's turn for the same request (a beat's groups, one after another, are
-                # one round); a vote is asked one seat at a time, so each is its own
-                if not a['open'] and (key != a['key'] or name in a['asked'] or request.kind == 'vote'):
+                # one round = every seat's turn for the same request (the groups of private time, one after
+                # another, are one round); votes and public talk go one seat at a time, so each is its own
+                if not a['open'] and (key != a['key'] or name in a['asked'] or request.kind == 'vote' or request.mode == 'public'):
                     a = self.asks = {'key': key, 'asked': [], 'open': set()}
                 a['key'] = key
                 a['asked'].append(name)
@@ -779,10 +779,8 @@ class Table:
             kind, asked, open_ = (a['key'] or (None,))[0], len(a['asked']), set(a['open'])
         if kind not in OPEN_KINDS or not open_:
             return None
-        # in the town square everyone gets one turn, a few seats at a time; in private time and for comments only some are asked
-        every = kind == 'beat' and a['key'][3] != 'private'
         return {'kind': kind, 'waiting': len(open_), 'you': seat in open_, 'done': asked - len(open_),
-                'of': n if every else asked, 'groups': every}
+                'of': asked}
 
     def client(self):
         """The API client for this game: the house's keys, or the host's own (never the house's then)."""
@@ -1021,8 +1019,7 @@ class Table:
                 'deadline': human.deadline, 'words': WORDS['vote' if req.kind == 'vote' else
                                                            'defense' if req.kind == 'defense' else 'beat'],
                 'whisper_words': WORDS['whisper']},
-            'script': self.config['script'], 'rounds': game.private_rounds(max(day, 1)) if game else None,
-            'squares': game.public_rounds(max(day, 1)) if game else None, 'waiting': req is None and not over, 'timer': self.config['timer'],
+            'script': self.config['script'], 'rounds': game.private_rounds(max(day, 1)) if game else None, 'waiting': req is None and not over, 'timer': self.config['timer'],
             'progress': self.progress(seat, len(players)) if game and not over else None,
             'spent': spent, 'paid_by': self.paid_by, 'over': over, 'error': self.error, 'host': p['host'], 'home': HOME,
         }

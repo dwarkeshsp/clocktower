@@ -1,12 +1,9 @@
 """The table: setup, nights, beats, nominations and votes.
 
-A day has two parts, each a series of beats: private time (whispers only; nobody
-else sees them, or that they happened) and then the town square (public talk only).
-In a beat every seat gets one turn, in a random order, a wave of a few seats at a
-time: a wave acts in parallel and later waves see what earlier ones said. Then
-nominations: each round, living players who have not nominated may nominate (or
-just speak); one nomination is taken, the nominee defends, and votes go clockwise
-one at a time with a running tally.
+A day has private time, rounds of conversations that nobody else hears of (`talk`), then the town square, one open
+conversation that everyone hears (`floor`). Then nominations: each round, living players who have not nominated may; one
+nomination is taken, the nominee defends, the floor is open for a while, votes go clockwise one at a time with a running
+tally, and the floor is open again for a moment.
 """
 from __future__ import annotations
 import asyncio
@@ -16,6 +13,7 @@ import math
 import random
 import re
 import time
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -27,7 +25,7 @@ from .llm import BudgetExceeded, SeatFailed
 class Halted(RuntimeError):
     """An operator asked this one game to stop (a STOP file in its folder); it resumes from its checkpoint."""
 from . import probe
-from .prompts import dawn_narration, private_rounds, public_rounds
+from .prompts import dawn_narration, private_rounds, public_time
 from .referee import PatternReferee
 from .render import render
 from .roles.tb import bluffs_choice
@@ -66,15 +64,15 @@ def fmt(value):
 
 
 class Game:
-    def __init__(self, seats, storyteller=None, *, names=NAMES, seed=None, private_beats=4, public_beats=3, max_days=10,
-                 waves=5, characters=None, minion=None, out=None, seat_factory=None, probes=False, script='tb', demon=None,
+    def __init__(self, seats, storyteller=None, *, names=NAMES, seed=None, private_beats=4, public_beats=1, max_days=10,
+                 waves=5, characters=None, minion=None, out=None, seat_factory=None, probes=False, script='tb', demon=None, show_meetings=False,
                  referee=None):
         """`seats` maps names to seats; alternatively `seat_factory(name, team)` creates them once the
         characters are dealt (so, for example, the evil team can use a different model). `probes` asks
         seats that support it for their beliefs at dawn of day 1 and before each day's nominations,
         outside the game (probe.py). Day 1 has
         `private_beats` rounds of private conversations, and later days fewer (prompts.private_rounds), then
-        `public_beats` rounds of town square, and one fewer on later days. `minion` forces the Minion
+        a town square of `public_beats` remarks per player, and fewer on later days (prompts.public_time). `minion` forces the Minion
         character of a random setup (batches rotate it so every Minion is covered), `demon` its Demon.
         `script` is a key of characters.SCRIPTS. The Storyteller defaults to the scripted one
         (storyteller.POLICY).
@@ -86,6 +84,7 @@ class Game:
         self.st = storyteller or ScriptedStoryteller(random.Random(self.seed ^ 0x5eed))
         self.referee = referee or PatternReferee()
         self.private_beats, self.public_beats, self.minion = private_beats, public_beats, minion
+        self.show_meetings = show_meetings  # everyone sees who is talking to whom, though not the words (a test; off as a rule)
         self.max_days, self.waves, self.forced = max_days, waves, characters
         self.script, self.demon = SCRIPTS[script], demon
         self.out = Path(out) if out else None
@@ -549,47 +548,55 @@ class Game:
             self.emit('notice', {'text': f'({text[:1].upper()}{text[1:]}.)'}, [name])
         return out
 
-    async def turns(self, n, order, kind, head, tail, words, beat=None):
-        """One turn each for `order`, a wave of a few players at a time: a wave acts simultaneously
-        and later waves see what earlier ones said, and any ability they claim out loud."""
-        g = self.g
-        size = math.ceil(len(order) / self.waves)
-        waves = [order[i:i + size] for i in range(0, len(order), size)]
-        for w, wave in enumerate(waves, start=1):
-            requests = {}
-            for name in wave:
-                prompt = f'{head} — your turn. {tail}'
-                if not g[name].seems_alive:
-                    prompt += ' (You are dead, but you can still talk.)'
-                requests[name] = Request(kind, prompt, n, beat=beat, alive=g[name].seems_alive, mode='public')
-            acts = await self.ask_many(requests)
-            for name in wave:
-                for role in self.script.all:
-                    await ROLES[role].confide(self, g[name], acts[name])
-            for name in wave:
-                say = clip(acts[name].get('say'), words)
-                if say:
-                    self.emit('say', {'speaker': name, 'text': say})
-            await self.claims(wave, acts)
-            if g.winner:
-                return
+    async def floor(self, n, kind, head, tail, time, before='', line=(), to=None):
+        """An open conversation that everyone hears, one person at a time. Whoever speaks may turn to someone, who goes next
+        (`to` is who goes first, if anyone was turned to). Otherwise the floor is offered to whoever has had it least. Passing
+        takes no time. After four remarks in a row between the same two, `line` being who spoke last, someone else gets in. It
+        ends after `time` remarks, or once nobody has anything to add."""
+        g, line = self.g, list(line)
+        offered, passed = Counter(line), set()
+        while time > 0 and not g.winner:
+            pair = set(line[-4:]) if len(line) >= 4 and len(set(line[-4:])) == 2 else set()
+            caller = line[-1] if line and to and to not in pair and to != line[-1] else None
+            if caller:
+                x = to
+            else:
+                free = [x for x in self.names if x not in passed and x not in pair and x not in line[-1:]]
+                if not free:
+                    return
+                least = min(offered[x] for x in free)
+                x = self.rng.choice([x for x in free if offered[x] == least])
+            offered[x] += 1
+            left = f'about {time} more remark{"" if time == 1 else "s"} {before}'
+            prompt = f'{head}: {caller + " turned to you, so you speak next" if caller else "the floor is yours"} ({left}). {tail}'
+            if not g[x].seems_alive:
+                prompt += ' (You are dead, but you can still talk.)'
+            act = await self.ask(x, Request(kind, prompt, n, alive=g[x].seems_alive, mode='public'))
+            for role in self.script.all:
+                await ROLES[role].confide(self, g[x], act)
+            say = clip(act.get('say'), WORDS[kind])
+            to = self.turned_to(x, act) if say else None
+            if say:
+                self.emit('say', {'speaker': x, 'text': say, **({'to': to} if to else {})})
+                line.append(x)
+                passed, time = set(), time - 1
+            else:
+                passed.add(x)
+            await self.claims([x], {x: act})
 
-    async def beat(self, n, k):
-        """A round of the town square: everyone gets one turn to speak, in a random order."""
-        order = list(self.names)
-        self.rng.shuffle(order)
-        self.emit('header', {'text': f'Day {n} · town square {k}'})
-        tail = 'Say something to the town, or nothing. No whispering now.'
-        total = self.public_rounds(n)
-        if k == total:
-            tail += ' This is the last chance to speak before nominations.'
-        await self.turns(n, order, 'beat', f'Day {n}, town square {k} of {total}', tail, WORDS['beat'], beat=k)
+    def turned_to(self, name, action):
+        """Who a speaker turns to, if they name someone."""
+        to = action.get('turn_to')
+        return to if to in self.names and to != name else None
+
+    async def square(self, n):
+        """The town square: the open conversation of the day, before nominations."""
+        self.emit('header', {'text': f'Day {n} · town square'})
+        await self.floor(n, 'beat', f'Day {n}, town square', 'Say something to the town, or nothing. No whispering now.',
+                         public_time(n, len(self.names), self.public_beats), 'before nominations')
 
     def private_rounds(self, day):
         return private_rounds(day, self.private_beats)
-
-    def public_rounds(self, day):
-        return public_rounds(day, self.public_beats)
 
     async def talk(self, n, k):
         """One round of private conversations. A player is in one at a time, as at a real table. Those still talking when the
@@ -622,6 +629,7 @@ class Game:
                     if x not in busy and not gone:
                         busy.update((x, *w['to']))
                         talks.append((x, w['to']))
+                        self.meeting([x, *w['to']])
                         self.emit('whisper', {'from': x, **w}, [x, *w['to']])
                         continue
                     why = (f'{" and ".join(gone)} {"is" if len(gone) == 1 else "are"} already talking to someone else'
@@ -665,7 +673,14 @@ class Game:
             if not others & answered:
                 gone = self.listed(others)
                 self.emit('notice', {'text': f'({" and ".join(gone)} walked away, so you are free this round.)'}, self.listed(first))
-        return [(first, others & answered) for first, others in going if others & answered]
+        going = [(first, others & answered) for first, others in going if others & answered]
+        for first, others in going:
+            self.meeting(self.listed(first | others), still=True)
+        return going
+
+    def meeting(self, players, still=False):
+        if self.show_meetings:
+            self.emit('meeting', {'players': players, 'still': still})
 
     async def reply(self, n, k, partners, prompts):
         """Each of these players may speak once more to the others in their conversation, all at the same moment. Returns who did."""
@@ -853,8 +868,8 @@ class Game:
     async def nominations(self):
         """Rounds until a call gets no nomination. Each round: every living player who hasn't
         nominated today is asked at once whether to nominate (if several do, one is taken at random,
-        as when hands go up together); then the accusation, the defense, a short exchange between
-        the two, comments from a few others, and the clockwise vote."""
+        as when hands go up together); then the accusation, the defense, an open floor, the
+        clockwise vote, and a shorter open floor to react to it."""
         g, n = self.g, self.day
         self.phase = 'nominations'
         self.emit('nominations_open', {})
@@ -887,30 +902,23 @@ class Game:
             nominators.add(nominator)
             self.today['minion_nominated'] = self.today.get('minion_nominated') or g[nominator].character in self.script.minions
             nominees.add(nominee)
-            heard = len(self.events)
             self.emit('nomination', {'nominator': nominator, 'nominee': nominee, 'text': accusation})
             if self.nominated(nominator, nominee) or g.winner:
                 return
             d = await self.ask(nominee, Request('defense', f'Day {n}: {"you have nominated yourself" if nominator == nominee else nominator + " has nominated you"}. '
                                                            'Give your defense in `say`.', n))
-            self.emit('defense', {'nominee': nominee, 'text': clip(d.get('say'), WORDS['defense'])})
-            head, tail = f'Day {n}, the nomination of {nominee}', ' No whispering now.'
-            if nominator != nominee:  # a short exchange, as at a real table: the accuser may come back, and the accused has the last word
-                before = len(self.events)
-                await self.turns(n, [nominator], 'comment', head, f'{nominee} has answered you. You may respond once, briefly, or say nothing.{tail}', WORDS['comment'])
-                if any(e['kind'] == 'say' for e in self.events[before:]) and not g.winner:
-                    await self.turns(n, [nominee], 'comment', head, f'{nominator} has responded to your defense. You may answer once more, briefly, or say nothing.{tail}', WORDS['comment'])
-                if g.winner:
-                    return
-            # not everyone gets a word in before a vote: a third of the table, dead or alive, those just spoken of first
-            others = self.rng.sample([x for x in self.names if x not in (nominator, nominee)], len(self.names) - len({nominator, nominee}))
-            spoken_of = set(re.findall(r'\w+', ' '.join(e['data']['text'] for e in self.events[heard:] if e['kind'] in ('nomination', 'defense', 'say'))))
-            order = sorted(others, key=lambda x: x not in spoken_of)[:math.ceil(len(self.names) / 3)]
-            await self.turns(n, order, 'comment', f'Day {n}, comments on the nomination of {nominee}',
-                             'You are one of the few who get a word in. Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.', WORDS['comment'])
+            to = self.turned_to(nominee, d)
+            self.emit('defense', {'nominee': nominee, 'text': clip(d.get('say'), WORDS['defense']), **({'to': to} if to else {})})
+            await self.floor(n, 'comment', f'Day {n}, the nomination of {nominee}',
+                             'Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.',
+                             math.ceil(len(self.names) / 2), 'before the vote', [nominator, nominee], to)
             if g.winner:
                 return
             block, top = await self.vote(nominee, block, top)
+            if await self.madness():
+                return
+            await self.floor(n, 'comment', f'Day {n}, after the vote on {nominee}', 'React to it, or say nothing. No whispering now.',
+                             math.ceil(len(self.names) / 5), 'before the next call for nominations')
         if g.winner:
             return
         if block:
@@ -922,10 +930,8 @@ class Game:
         """The Boomdandy's countdown: everybody, dead or alive, points at a player at the same moment, and whoever has
         the most fingers pointing at them dies. A tie kills nobody."""
         n = self.day
-        order = list(self.names)
-        self.rng.shuffle(order)
-        await self.turns(n, order, 'comment', f'Day {n}, the countdown has begun', 'Say who the town should point at, or nothing. '
-                         'After this everyone points at once.', WORDS['comment'])
+        await self.floor(n, 'comment', f'Day {n}, the countdown has begun', 'Say who the town should point at, or nothing. '
+                         'After this everyone points at once.', len(self.names), 'before everyone points')
         if self.g.winner:
             return
         requests = {x: Request('point', f'Day {n}, the countdown ends: point at the player you want to die (`targets`). Everyone '
@@ -943,11 +949,12 @@ class Game:
     async def daytime(self, n):
         g = self.g
         g.executed_death, self.executed_today = None, False
-        for private, total in ((True, self.private_rounds(n)), (False, self.public_rounds(n))):
-            for k in range(1, total + 1):
-                await (self.talk(n, k) if private else self.beat(n, k))
-                if g.winner:
-                    return
+        for k in range(1, self.private_rounds(n) + 1):
+            await self.talk(n, k)
+        if self.public_beats:
+            await self.square(n)
+        if g.winner:
+            return
         self.probe('nominations')
         if not await self.madness():
             await self.nominations()
