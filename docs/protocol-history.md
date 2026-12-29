@@ -469,4 +469,15 @@ Readers went through every v18 game. They found no broken rules, and these fault
 - **Everyone sees who is talking to whom**, though not the words, as in a real room. v15 tried this and evil gave itself away. With a
   plain warning in the rules, no evil player of the four strongest models we tried went to a teammate first (0 of 36 on day 1, and 0 of 24 in full
   Opus 5.6 games); GPT-6.1 Sol still did, 6 times of 9. The `--show-meetings` switch is gone.
+- **After reading 20 games** (Opus 5.6 in every seat, four on each of the five newer scripts, commit 49aa113; good 13, evil 7):
+  - An ability named while voting or defending was ignored. In one game two Minions guessed the Damsel right during a vote and nothing
+    happened, which misled the whole town. Now every public turn counts.
+  - A Drunk or Marionette who learns something every night has one false world all game, but it could match the truth from the start: a
+    Marionette Empath got the true number twice. Its first answer is now always false.
+  - Someone the Pit-Hag makes the Drunk is never told they are the character they already were.
+  - In private, players are told exactly who will hear them, because they talked to people who had already left.
+  - The last call is announced, so it shows in the log.
+  - Players are told that a Snake Charmer's swap poisons the old Demon, not the new one. Most of one table got it backwards.
+  - Unlike the official ruling, our Mathematician doesn't count someone misled only by how the Recluse or Spy registers. Where it can
+    matter (Extension Cord), players are told so.
 - No change to play: `game.py` is split into the day, the night and saving, and every round, remark and word limit is in `pace.py`.

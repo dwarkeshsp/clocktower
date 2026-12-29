@@ -325,16 +325,17 @@ class Grimoire:
     def lie(self, p, r, read, legal, truths):
         """What an ability (`read(r)`) shows in p's false world, or None when the Storyteller doesn't use one this time or
         it has no lie to offer. The world is drawn again until it gives one. But a Drunk who is told something night after
-        night needs a story that holds together, so theirs is one world all game, even where it happens to be true."""
+        night needs a story that holds together, so theirs is one world all game: false the first time, and kept
+        even where it later happens to be true."""
         nightly = p.acting in self.script.other_info or p.acting not in self.script.first_info
-        settled = p.deluded and nightly
+        settled, new = p.deluded and nightly, p.name not in self.decoys
         if settled or r.random() < POLICY['lie_backs_evil']:
             for _ in range(30):
                 with self.imagined(p, r):
                     v = norm(read(r))
-                if _key(v) in legal and (settled or _key(v) not in truths):
+                if _key(v) in legal and (_key(v) not in truths or settled and not new):
                     return v
-                if not settled:
+                if new or not settled:
                     del self.decoys[p.name]
         return None
 

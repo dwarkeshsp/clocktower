@@ -8,9 +8,9 @@ from clocktower.game import NAMES, Game
 from clocktower.llm import Reply
 from clocktower.pace import remarks
 from clocktower.prompts import player_system
-from clocktower.roles.tb import chef_choice, info_text, pair_choice
+from clocktower.roles.tb import chef_choice, empath_choice, info_text, pair_choice
 from clocktower.state import Grimoire, setup_error
-from clocktower.storyteller import POLICY
+from clocktower.storyteller import POLICY, _key, norm
 
 A, B, C, D, E, F, G, H, I = NAMES
 BLANK = {'say': '', 'whispers': [], 'nominate': None, 'vote': None, 'targets': [], 'slayer_shot': None}
@@ -472,6 +472,7 @@ class DayTests(unittest.TestCase):
             run(g.nominations())
             self.assertEqual(['last call' in p for p in prompts], [False, True] * (calls // 2))
             self.assertEqual(len([e for e in g.events if e['kind'] == 'nomination']), int(late))
+            self.assertEqual(sum('Last call' in e['data'].get('text', '') for e in g.events if e['to'] == 'public'), calls // 2)
 
     def test_tie_means_no_execution(self):
         def policy(name, req):
@@ -501,17 +502,19 @@ class DayTests(unittest.TestCase):
         self.assertEqual(kinds[:2], ['nomination', 'defense'])
         self.assertEqual(kinds[2:], ['say'] * 5 + ['vote'] * 9 + ['say'] * 2)
 
-    def test_slayer_can_shoot_during_nominations(self):
+    def test_slayer_can_shoot_on_every_turn_of_a_nomination(self):
         chars = ['Imp', 'Poisoner', 'Slayer', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Recluse']
-        def policy(name, req):
-            if req.kind == 'nominate' and name == D and req.options and E in req.options:
-                return {'nominate': E}
-            if req.kind == 'comment' and name == C:
-                return {'slayer_shot': A}
-        g = self.prepared(chars, policy)
-        run(g.nominations())
-        self.assertEqual(g.g.winner, 'good')
-        self.assertFalse(any(e['kind'] == 'vote' for e in g.events))
+        for kind, who in (('nominate', C), ('defense', E), ('comment', C), ('vote', C)):
+            chars[2], chars[4] = ('Chef', 'Slayer') if who == E else ('Slayer', 'Chef')
+            def policy(name, req):
+                if req.kind == 'nominate' and name == D and req.options and E in req.options:
+                    return {'nominate': E}
+                if req.kind == kind and name == who:
+                    return {'slayer_shot': A}
+            g = self.prepared(chars, policy)
+            run(g.nominations())
+            self.assertEqual(g.g.winner, 'good')
+            self.assertEqual(any(e['kind'] == 'vote' for e in g.events), kind == 'vote')
 
     def test_every_day_runs_all_beats_even_when_silent(self):
         g = self.prepared(BASE, lambda n, r: None)  # nobody ever says or whispers anything
@@ -638,6 +641,17 @@ class ScriptedStorytellerTests(unittest.TestCase):
         self.assertEqual(len(answers), 1)
         self.assertFalse(any(g[x].evil for x in g.decoy(g[D], r)))  # the real evil players look good
 
+    def test_a_drunk_empath_starts_with_a_lie_and_keeps_that_world(self):
+        chars = ['Imp', 'Poisoner', 'Monk', 'Spy', 'Drunk', 'Imp', 'Soldier', 'Butler', 'Saint']
+        chars[5] = 'Baron'
+        with policy(drunk_truthful=0):
+            for seed in range(200):
+                g, r = Grimoire(NAMES, chars, drunk_as='Empath'), random.Random(seed)
+                first = empath_choice(g, g[E])
+                shown = first.options(r)
+                self.assertNotIn(_key(norm(shown)), first.truths)
+                self.assertEqual(empath_choice(g, g[E]).options(r), shown)
+
     def test_drunk_washerwoman_vouches_for_evil(self):
         chars = ['Imp', 'Poisoner', 'Monk', 'Drunk', 'Chef', 'Empath', 'Soldier', 'Butler', 'Saint']
         g = Grimoire(NAMES, chars, drunk_as='Washerwoman')
@@ -690,7 +704,7 @@ class ScriptedStorytellerTests(unittest.TestCase):
                 answers = {empath_choice(g, g[D]).options(r)['number'] for _ in range(5)}
                 self.assertEqual(len(answers), 1)  # consistent either way
                 truthful += answers == {0}  # the Drunk's real neighbours are good
-        self.assertTrue(20 < truthful < 120, truthful)
+        self.assertTrue(2 < truthful < 25, truthful)  # about 5%
 
 
 class WholeGameTests(unittest.TestCase):

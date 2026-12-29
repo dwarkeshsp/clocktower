@@ -243,8 +243,8 @@ class Drunk(Role):
         self.disguise(game, p)
 
     def disguise(self, game, p):
-        in_play = {q.character for q in game.g.players}
-        p.shown = game.decide(drunk_as_choice([c for c in game.g.script.townsfolk if c not in in_play]))['character']
+        out = {q.character for q in game.g.players} | {p.memory.get('was')}  # (told they are something new, if they changed)
+        p.shown = game.decide(drunk_as_choice([c for c in game.g.script.townsfolk if c not in out]))['character']
 
 
 class Info(Role):

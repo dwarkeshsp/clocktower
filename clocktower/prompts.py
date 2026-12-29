@@ -63,6 +63,8 @@ RULINGS = [
     (('Juggler',), "The Juggler's guesses are checked as they are made, against who the players are at that moment."),
     (('Mathematician',), 'The Mathematician counts abilities that went wrong, so not a drunk or poisoned player who did nothing or '
                          'happened to learn the truth.'),
+    (('Mathematician', 'Recluse', 'Spy'), 'Nor do they count someone misled only by how the Recluse or Spy registers.'),
+    (('Snake Charmer',), 'When a Snake Charmer finds the Demon, it is the old Demon, now the Snake Charmer, who is poisoned. The new Demon is not.'),
     (CHANGERS, 'Characters and teams can change during the game. Whoever changes is told their new character and team at once; nobody '
                'else is. You win or lose with the team you are on at the end.'),
     (('Cannibal', 'Amnesiac', 'Pixie'), 'Some abilities are never named to the player who has them (the {who}): they are simply woken and '
@@ -82,10 +84,10 @@ RULINGS = [
     (('Boomdandy',), 'If the Boomdandy goes off, the town talks for a moment and then all players, dead ones too, point at one of the last '
                      'three at the same moment.'),
 ]
-ALL_OF = [('Damsel', 'Spy')]  # (these lines need every one of their characters)
+ALL_OF = [('Damsel', 'Spy'), ('Mathematician', 'Recluse', 'Spy')]  # (these lines need every one of their characters)
 ASKS = {'Artist': "the Artist's yes/no question", 'Fisherman': "the Fisherman's request for advice",
         'Amnesiac': "the Amnesiac's guess at what their ability is (once a day)"}
-ANY_PUBLIC_TURN = 'on any public turn: the town square, the call for nominations, or the discussion around a vote'
+ANY_PUBLIC_TURN = 'on any public turn: the town square, the call for nominations, your defense, a vote, or the discussion around it'
 FIELD_TEXT = {
     'slayer_shot': f"a player's name to publicly use the Slayer's ability, otherwise null. You can shoot {ANY_PUBLIC_TURN}.",
     'character': "a character's name, when the prompt asks you to name one, otherwise null.",

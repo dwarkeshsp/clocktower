@@ -269,8 +269,8 @@ class Game(Night, Day, Saving):
 
     def become(self, p, character, cause, team=None):
         """p is now `character` (and on `team`, if that is not simply the character's own)."""
+        p.memory = {'new': self.day, 'was': p.shown}
         p.character = p.shown = character
-        p.memory = {'new': self.day}
         self.chosen.pop(p.name, None)  # (what they chose tonight as someone else means nothing now)
         p.team = team
         self.emit('becomes', {'player': p.name, 'character': character}, 'audit')

@@ -182,6 +182,7 @@ class Day:
     async def reply(self, n, k, partners, prompts, leaving=None):
         """Each of these players may speak once more to the others in their conversation, all at the same moment. Returns who did.
         Writing to someone else is walking away: it is kept in `leaving`, for the round about to start, or else never sent."""
+        prompts = {x: f'{prompt} (Only {" and ".join(partners[x])} will hear you.)' for x, prompt in prompts.items()}
         acts, spoke = await self.private_turns(n, k, prompts, partners), set()
         for x, who in partners.items():
             sent = [w for w in acts[x].get('whispers') or [] if isinstance(w, dict) and w.get('text')]
@@ -210,6 +211,13 @@ class Day:
             for role in self.script.all:
                 await ROLES[role].confide(self, self.g[x], acts[x])
         return acts
+
+    async def used(self, names, acts):
+        """Whatever abilities these players used on this public turn: in private with the Storyteller, or out loud."""
+        for name in names:
+            for role in self.script.all:
+                await ROLES[role].confide(self, self.g[name], acts[name])
+        await self.claims(names, acts)
 
     async def claims(self, names, acts):
         """Abilities claimed out loud on these public turns, in order. Anyone may claim one."""
@@ -312,7 +320,7 @@ class Day:
         g, n = self.g, self.day
         needed = math.ceil(len(g.seeming_alive()) / 2)
         required = max(needed, top + 1)
-        yes, voted, early = [], set(), {}
+        yes, acts, early = [], {}, {}
 
         async def ask_vote(voter):
             p = g[voter]
@@ -335,6 +343,7 @@ class Day:
                 a = await self.ask(voter, Request('vote', 'Your vote was missing. Set `vote` to true (yes) or '
                                                           f'false (no): should {nominee} be executed?', n,
                                                   options=[nominee]))
+            acts[voter] = a
             return a.get('vote') is True, clip(a.get('say'), WORDS['vote'])
 
         def can_vote(q):
@@ -346,7 +355,7 @@ class Day:
                 continue
             leader = ROLES[p.ability].votes_with(self, p)
             master = g[leader] if leader else None
-            if master and master.name not in voted and master.name not in early and can_vote(master):
+            if master and master.name not in acts and can_vote(master):
                 # hands go up together: a master who votes later is asked now, so the Butler can see whether
                 # their hand is up (the master's vote is still shown at their own seat)
                 early[master.name] = await ask_vote(master.name)
@@ -358,7 +367,6 @@ class Day:
             if ghost:
                 p.ghost_vote = False
             self.emit('vote', {'voter': voter, 'nominee': nominee, 'yes': v, 'ghost': ghost, 'text': remark})
-            voted.add(voter)
             if v:
                 yes.append(voter)
                 self.today['demon_voted'] = self.today.get('demon_voted') or g.is_demon(p)
@@ -371,6 +379,7 @@ class Day:
             outcome = 'short'
         self.emit('vote_result', {'nominee': nominee, 'votes': count, 'needed': required, 'outcome': outcome,
                                   'voters': yes})
+        await self.used([x for x in self.vote_order(nominee) if x in acts], acts)
         return block, top
 
     async def nominations(self):
@@ -394,7 +403,7 @@ class Day:
                       'You may nominate someone (set `nominate`; your `say` is the accusation), or pass. Only '
                       'nominations are heard now: the floor opens after the defense. No whispering now.')
             acts = await self.ask_many({name: Request('nominate', prompt, n, options=options) for name in eligible})
-            await self.claims(eligible, acts)
+            await self.used(eligible, acts)
             if g.winner:
                 return
             noms = [(name, acts[name]['nominate'], clip(acts[name].get('say'), WORDS['nominate']))
@@ -403,6 +412,7 @@ class Day:
                 break
             last_call = not noms
             if last_call:
+                self.emit('notice', {'text': '(Nobody nominates. Last call: if nobody does now, the day ends.)'})
                 continue
             nominator, nominee, accusation = self.rng.choice(noms)
             for other, t, _ in noms:
@@ -420,13 +430,14 @@ class Day:
                                                            'Give your defense in `say`.', n))
             to = self.turned_to(nominee, d)
             self.emit('defense', {'nominee': nominee, 'text': clip(d.get('say'), WORDS['defense']), **({'to': to} if to else {})})
+            await self.used([nominee], {nominee: d})
             await self.floor(n, 'comment', f'Day {n}, the nomination of {nominee}',
                              'Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.',
                              remarks('before_vote', len(self.names)), 'before the vote', [nominator, nominee], to)
             if g.winner:
                 return
             block, top = await self.vote(nominee, block, top)
-            if await self.madness():
+            if g.winner or await self.madness():
                 return
             await self.floor(n, 'comment', f'Day {n}, after the vote on {nominee}', 'React to it, or say nothing. No whispering now.',
                              remarks('after_vote', len(self.names)), 'before the next call for nominations')
