@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from clocktower.characters import MINIONS
+from clocktower.characters import MINIONS, SCRIPTS
 from clocktower.ratings import fit, load, ratings
 from clocktower.tournament import assign_minions, commands, make_plan
 
@@ -56,6 +56,16 @@ class MinionTests(unittest.TestCase):
         full = minion_flags(plan)
         for name, cmd in commands(plan, per_game=True):
             self.assertEqual(cmd[cmd.index('--minions') + 1].split(','), full[name.split('/')[0]])
+
+    def test_a_plan_can_name_its_script_and_seating(self):
+        plan = {**make_plan(['a', 'b', 'c'], pairs=4, out='x'), 'script': 'sv', 'seating': 'decoy'}
+        plan['matchups'][2]['script'] = 'tb'
+        cmds = dict(commands(plan))
+        self.assertEqual(sorted(minion_flags(plan)['a-v-b']), sorted(SCRIPTS['sv'].minions))
+        self.assertEqual(sorted(minion_flags(plan)['b-v-c']), sorted(MINIONS))
+        flag = lambda name, f: cmds[name][cmds[name].index(f) + 1]
+        self.assertEqual([flag('a-v-b', '--script'), flag('b-v-c', '--script'), flag('a-v-b', '--seating')], ['sv', 'tb', 'decoy'])
+        self.assertNotIn('--script', dict(commands(make_plan(['a', 'b'], out='x')))['a-v-b'])
 
     def test_forced_setups_get_no_minion(self):
         plan = make_plan(['a', 'b'], out='x')

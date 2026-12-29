@@ -17,10 +17,10 @@ import statistics
 from collections import defaultdict
 from pathlib import Path
 from . import probe
+from .characters import EVERY_EVIL, SCRIPTS
 
-EVIL = {'Imp', 'Poisoner', 'Spy', 'Scarlet Woman', 'Baron'}
-from .characters import GOOD as _GOOD
-TEAM_CHARACTERS = {'evil': EVIL, 'good': set(_GOOD)}  # `--seat-model CHARACTER:MODEL` overrides, by team
+EVIL = EVERY_EVIL
+TEAM_CHARACTERS = {'evil': EVIL, 'good': {c for s in SCRIPTS.values() for c in s.good}}  # `--seat-model CHARACTER:MODEL` overrides, by team
 
 
 def wilson(k, n, z=1.96):

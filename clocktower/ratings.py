@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .benchmark import uses_cli, why_not
+from .benchmark import why_not
 
 ROOT = Path(__file__).resolve().parent.parent
 K = 400 / math.log(10)  # logits -> Elo points
@@ -38,9 +38,6 @@ BATCHES = ['v16/f2-*', 'v17/f3*-*', 'v17/f4-*', 'v17/f5-*',  # the 2026 study
            'v17/f8*-*',  # GPT-6.3 Astra (Dec 2026)
            'v17/f9*-*']  # Opus 5.6 (Dec 2026)
 DROPPED = ('/v16/', 'claude-opus-4-8')  # Opus 4.8's 20 v16 games (bugged retries; replayed under v17)
-
-
-uses_claude_code = uses_cli  # the name seat_ratings.py imports
 
 
 def load(games_root=ROOT / 'games', batches=BATCHES):

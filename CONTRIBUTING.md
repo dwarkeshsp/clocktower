@@ -46,7 +46,7 @@ python -m clocktower ratings --no-page --out /tmp/f2.json && cmp /tmp/f2.json do
 
 ## Changing the rules (the protocol)
 
-The rules are versioned (`PROTOCOL` in `clocktower/cli.py`, currently v17) and **frozen per batch**: every game in a
+The rules are versioned (`PROTOCOL` in `clocktower/cli.py`, currently v19, for every script) and **frozen per batch**: every game in a
 batch, and every game behind a published rating, is played under the same version. Ratings compare models only
 because they played the same game; a change to prompts, word limits, turn order, Storyteller weights, retries or
 anything else that affects play would make new games incomparable with old ones. Even "fixes" shift balance:
@@ -73,6 +73,32 @@ finalise a protocol, add its fingerprint there. Trial games played on that same 
 
 Harness changes that don't affect play (logging, telemetry, cost accounting, resuming) need no version bump; say so
 in the pull request and show that a seed replays identically.
+
+## Scripts and characters
+
+Trouble Brewing (`tb`) is the rated script. Five more are in development, with their own protocol versions: Bad Moon Rising
+(`bmr`), Sects & Violets (`sv`), and three that mix characters from several sets, Everyone Can Play (`ecp`), Catfishing
+(`cat`) and Extension Cord (`ext`). They play with `run --script bmr` or, free, `sim --script bmr`. Travellers and Fabled
+(such as Extension Cord's Sentinel) are left out.
+
+A script is data (`characters.Script`): its characters, the rounds of the night, and what changes its Outsider count. A
+character is a card in `clocktower/roles/`, which fills in only the moments that matter to it (`roles/__init__.py` lists
+them). The engine never names a character. To keep the rules coherent as characters are added:
+
+- **Follow the official rule wherever code can.** A stand-in is only for something physical at a real table, fits in one
+  sentence, is told to the players, and is the same in every game.
+- **Drunkenness, poison and protection are effects with a source and an end** (`Grimoire.add_effect`). They lapse by
+  themselves when the source dies, changes or is impaired. Nothing else tracks them.
+- **Every death goes through `Game.strike`, `attack` or `kill`,** so every protection applies to every cause.
+- **Every bit of Storyteller discretion is a `Choice`** listing all legal values, with its weight in `POLICY`. It never
+  looks at which team is winning. Information that is meant to be false is actually false.
+- **Who a player thinks they are, the ability they have and the part they play at night are three things**
+  (`Player.shown`, `ability`, `acting`). The Drunk, Lunatic, Marionette, Philosopher, Cannibal, Pixie and Amnesiac are all
+  just different combinations of them, so any of them works with any other character.
+- **The referee answers one narrow question about words.** It never decides who dies.
+- Each character gets a rule test on a forced setup, and a few thousand random games check that nothing breaks.
+
+`tests/test_replay.py` holds fingerprints of Trouble Brewing games: a change that alters them changes the rated game.
 
 ## Running experiments that cost money
 

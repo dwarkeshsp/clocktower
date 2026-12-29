@@ -22,11 +22,12 @@ from pathlib import Path
 from .llm import CLI_PREFIXES
 
 HERE = Path(__file__).resolve().parent
-ENGINE = ('agents.py', 'characters.py', 'game.py', 'prompts.py', 'referee.py', 'roles/*.py', 'schema.py', 'state.py',
-          'storyteller.py')  # not llm.py or cli.py, which change with every new model and flag: config.json has the settings
+ENGINE = ('agents.py', 'characters.py', 'day.py', 'game.py', 'night.py', 'pace.py', 'prompts.py', 'referee.py', 'roles/*.py',
+          'saving.py', 'schema.py', 'state.py', 'storyteller.py')  # not llm.py or cli.py, which change with every new model and flag: config.json has the settings
 UNMARKED = ('v16', 'v17')
-SETTINGS = {'player_effort': 'high', 'good_effort': 'high', 'evil_effort': 'high', 'max_output_tokens': 8000,
-            'private_beats': 6, 'public_beats': 3, 'waves': 3, 'max_days': 15, 'characters': None}
+SETTINGS = {'player_effort': 'high', 'good_effort': 'high', 'evil_effort': 'high', 'max_output_tokens': 16000,
+            'private_beats': 4, 'public_beats': 1, 'max_days': 15, 'characters': None}
+V17 = {'max_output_tokens': 8000, 'private_beats': 6, 'public_beats': 3, 'waves': 3, 'conversations': False}  # (what differed then)
 FINAL = {'v17': ('ce0551612dd2',)}
 
 
@@ -54,7 +55,8 @@ def why_not(config):
     protocol, engines = config.get('protocol'), config.get('engines')
     if not engines:
         return '' if protocol in UNMARKED else 'no engine recorded'
-    if changed := [k for k, v in SETTINGS.items() if config.get(k, v) != v]:
+    standard = {**SETTINGS, **(V17 if protocol == 'v17' else {})}
+    if changed := [k for k, v in standard.items() if config.get(k, v) != v]:
         return 'non-standard ' + ', '.join(changed)
     if protocol not in FINAL:
         return f'protocol {protocol} is not final'

@@ -2,7 +2,7 @@
 
 `python -m clocktower play` is one Python process (stdlib HTTP server, no other dependencies beyond the
 package) that hosts many tables at once. People open the home page, open a table, share its link, and play
-10–12-player Trouble Brewing games with friends and AI seats. Code: `clocktower/web.py` (API, limits, storage),
+10–12-player games (on any script in `characters.SCRIPTS`) with friends and AI seats. Code: `clocktower/web.py` (API, limits, storage),
 `clocktower/table/` (the page). Tests: `tests/test_web.py`.
 
 ## What it keeps, and where
@@ -94,11 +94,10 @@ and pages are served with a strict Content-Security-Policy (scripts from the ser
 
 ## How long a game takes
 
-A day is a long chain of waits, each as long as its slowest AI seat: 9 rounds of turns (6 of whispers, 3 in the
-town square), each taken by three groups one after another (a group answers at once, and the next group sees
-what it said), then for every nomination one call to all, the defense, three groups of comments and the votes
-one seat at a time. That is about 75 waits in a day with three nominations at a table of 10. A person is in one
-group of each round: the AI seats in their group think while they do, the later groups wait for them.
+A day is a long chain of waits, each as long as its slowest AI seat: rounds of private conversations (four on day 1, fewer later),
+each taken by five groups one after another, then an open conversation in the town square where one person speaks at a time, then
+for every nomination one call to all, the defense, more open conversation and the votes, one seat at a time. That is about 100 waits
+on day 1 with three nominations at a table of 10.
 
 - **AI thinking** (`PLAY_EFFORT`, or per table in the lobby) is the main lever: `low` by default. At `high`
   (the benchmark's setting, which the lobby's ratings were measured at) a day against GPT-6.1 Sol took about an
@@ -106,9 +105,6 @@ group of each round: the AI seats in their group think while they do, the later 
 - **Belief probes** are off by default (`PLAY_PROBES`). They never held a turn up, but each day they sent nine
   more full-context requests on the same key at the same moment as the game's own, and the day's checkpoint
   waits for them.
-- `--waves 1` on the server's command line makes every round one group (everyone answers at once: a third of
-  the waits in the rounds, and the AI seats never wait for a person's turn before starting theirs). It changes
-  the game (nobody answers a message in the round it was sent), so it is not the default.
 - To see where a slow game's time went: each line of its `calls.jsonl` has `latency` (seconds), `attempt`,
   `stop` (`max_tokens` = the turn hit the 8K ceiling and was retried) and `effort`.
 

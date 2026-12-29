@@ -11,10 +11,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from .characters import EVERY_EVIL
+
 VIEWER = Path(__file__).with_name('viewer')
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.svg': 'image/svg+xml'}
-EVIL = {'Imp', 'Poisoner', 'Spy', 'Scarlet Woman', 'Baron'}
+EVIL = EVERY_EVIL
 LIVE_SECONDS = 180  # a game without a result that has written an event recently is live
 
 

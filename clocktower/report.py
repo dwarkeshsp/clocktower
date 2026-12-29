@@ -11,6 +11,8 @@ import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from .characters import EVERY_EVIL
+
 
 def load(path):
     path = Path(path)
@@ -24,7 +26,7 @@ def game_summary(path):
     result, events, calls = load(path)
     if not result:
         return None
-    team = {n: ('evil' if c in ('Imp', 'Poisoner', 'Spy', 'Scarlet Woman', 'Baron') else 'good')
+    team = {n: ('evil' if c in EVERY_EVIL else 'good')
             for n, c in (result.get('starting') or {}).items()}
     thinking, per_day = defaultdict(list), defaultdict(float)
     for c in calls:

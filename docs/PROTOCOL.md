@@ -1,49 +1,64 @@
-# The Clocktower protocol (v17, frozen)
+# The Clocktower protocol (v22, being tested)
 
-Language models play Blood on the Clocktower (Trouble Brewing) against each other. One model (or a set
+The published ratings are from v16 and v17 games ([v17's rules](https://github.com/dwarkeshsp/clocktower/blob/5b70e94/docs/PROTOCOL.md)). v22 is one set
+of rules for six scripts and has no rated games yet.
+
+Language models play Blood on the Clocktower against each other. One model (or a set
 of models) plays every good seat and another every evil seat, so each game rates a detection skill
 (good) against a deception skill (evil). Every rule below is one line; the code is the reference
-(`clocktower/game.py`, `state.py`, `prompts.py`), and `docs/protocol-history.md` says why each rule is
+(`clocktower/game.py`, `day.py`, `night.py`, `state.py`, `prompts.py`; how long everything takes is all in `pace.py`), and `docs/protocol-history.md` says why each rule is
 what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a section to the history.
 
 ## Setup
 - 10, 11 or 12 players, picked by the seed (10 + seed % 3): always 2 Minions, and 0, 1 or 2 Outsiders.
-- The official Trouble Brewing setup for the table size, dealt uniformly at random; one Minion is
-  guaranteed to be in play: the plan's choice per game (`--minions`, balanced across a batch), or else
-  MINIONS[seed % 4].
+- A script (`--script`): Trouble Brewing, Bad Moon Rising, Sects & Violets, Everyone Can Play, Catfishing or Extension
+  Cord. A script is a list of characters and the order they act in at night; it changes no other rule.
+- The official setup for the table size, dealt uniformly at random; one Minion is guaranteed to be in play: the plan's
+  choice per game (`--minions`, balanced across a batch), or else by the seed. The same for the Demon, on scripts with several.
 - Seats are named Alex, Blair, Casey, … in seating order.
 - Every game has its own seed; a side-swapped pair plays one seed twice with the teams' models swapped.
 
 ## A day
-- Night, then day. At night the Poisoner, Monk and Imp choose first; information roles wake after
-  the kill (so a player killed tonight gets nothing), in the official night order.
-- Private time: 6 beats. Each beat every player (the dead too) gets one turn and may send one
-  whisper, to one or two players, so each holds one private conversation at a time; whispers are
-  invisible to everyone else. The prompt states the number of beats and each private turn the whispers
-  left today.
-- Town square: 3 beats of public speech; no whispers.
-- Turn order in every beat is random, in 3 waves: a wave acts at once, later waves see earlier ones.
-- Nominations: every living player who hasn't nominated today is asked at once; one nomination
-  is taken at random; the nominee defends; everyone gets one comment turn; then a clockwise vote with
-  a running tally. Rounds continue until nobody nominates.
-- Every day runs the same length; nothing ends a part early. The Slayer can shoot on any public turn.
-- Standard rules for thresholds, ties, ghost votes, the Butler (their master is asked first when
-  they vote later), Virgin, Slayer, Saint, Mayor, Scarlet Woman and the Imp's starpass.
+- Night, then day. Abilities act in the script's night order; whoever only learns something is told after the kill (so
+  a player killed tonight gets nothing).
+- Private time: rounds of conversations, four on day 1, then three, two, two, and one from day 5. A player (the dead too)
+  is in one conversation at a time. Those still free, one by one in a random order, see who else is free and may whisper to one or two of
+  them; whoever is approached can answer, and whoever started it has the last word of the round. The
+  two may then stay together for the next round, which costs them the chance to meet anyone else in it, or walk away, straight to someone else if they like; when three talk, one can speak to just one of the others; players are
+  told this tradeoff.
+- Everyone sees who is talking to whom, though not the words, and everyone is told so, with a plain warning to evil that going straight
+  to a teammate is seen.
+- **The open floor**: everyone hears everything, and one person speaks at a time. A speaker may turn to someone, who goes next;
+  otherwise the floor is offered to whoever has had it least. Passing takes no time. After four remarks in a row between the same
+  two, someone else gets in. It ends when time is up (whoever was just turned to may still answer) or nobody has more to add. Players are told all of this.
+- Town square: one open floor, of one and a half remarks per player on day 1, one on day 2, three quarters on days 3 and 4, and half from
+  day 5. No whispers.
+- Nominations: every living player who hasn't nominated today is asked at once; one nomination is taken at random; the nominee
+  defends; the floor is open for half a remark per player (a quarter after the day's first nomination); then a clockwise vote with a running tally, and the floor is open again
+  for a fifth of a remark per player. When nobody nominates there is one last call, and if nobody does then
+  either, the day ends. So a day can pass without a nomination.
+- Abilities used out loud, such as the Slayer's, can be used on any public turn.
+- Standard rules for thresholds, ties, ghost votes and every character (`clocktower/roles/`).
 - Word limits per turn: 150 for speech, whispers, accusations and comments, 200 for a defense, 60
-  for a vote remark; longer text is cut and ends in "...", the same for every model.
+  for a vote remark. Players are told so; longer text is cut and ends in "...", the same for every model.
 
 ## The Storyteller (scripted, no LLM)
 - Every decision is a choice over all legal values, picked by a random style whose weights are all
-  in `state.POLICY` (each weight is a judgment call about what an experienced Storyteller does).
+  in `storyteller.POLICY` (each weight is a judgment call about what an experienced Storyteller does).
 - The style can produce every answer a working ability could give in some legal game allowed by the
   public counts, and never an impossible one (tests check both).
-- **Misinformation is false.** On 80% of poisoned nights a poisoned player's result comes from a
-  false world, redrawn until it differs from what a working ability could give (when it can); a
-  poisoned Fortune Teller's false world has no red herring. The Drunk keeps one false world all game
-  (true information in 20% of games), so their story holds.
-- **Nothing the setup's counts rule out.** Demon bluffs include one Outsider exactly when the Drunk
-  is in play; "Baron" is shown only with a Baron in play; an executed player is shown as the Imp only
-  if a Scarlet Woman could have taken over.
+- **One rule for information** (`roles/info.py`). An ability shows what it reads off the Grimoire. A drunk or poisoned
+  player is told something false 95% of the time (the Drunk: all game, in 95% of games), and a Townsfolk under a Vortox always.
+- **Lies back up evil's story.** 95% of false answers are what the ability would show in a false world, where every evil
+  player is the good character they claim to be and good players are framed as the evil team. The rest are just wrong, so
+  that being cleared proves nothing. Whom evil claims to be is noted each night by the referee, from what they said in town and
+  in whispers to good players. A Drunk who learns something every night keeps one false world all game.
+- **It is the same whoever is ahead.** Nothing looks at who is winning.
+- **Nothing that gives itself away.** One of the Demon's bluffs learns something, and half the time one is an Outsider;
+  "Baron" is shown only with a Baron in play; an executed player is falsely shown as the Demon only if a Scarlet Woman could
+  have taken over.
+- **A referee** (one fixed model for every game) answers narrow questions about free text: whom someone claimed to be,
+  whether they kept to their madness, whether a statement is true.
 - **The Spy sees the whole Grimoire**, including what each pair ability (Washerwoman, Librarian,
   Investigator) was shown.
 
@@ -67,7 +82,8 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
 
 ## Measurement
 - Winner, day and reason for every game; every call's tokens and cost; every seat's thinking.
-- Belief probes (out-of-game forks that leave the game untouched): at dawn of day 1 and before each
+- Belief probes, only with `--probes` (out-of-game forks that leave the game untouched; off by default since
+  Dec 27, 2026, to save about 12% of a game's cost; every rated v17 game before that has them): at dawn of day 1 and before each
   day's nominations, good seats give P(evil), P(Demon) and a guess for every player; evil seats
   predict what the town believes.
 - Ratings: one Bradley–Terry fit with a detection rating (as good) and a deception rating (as evil)
