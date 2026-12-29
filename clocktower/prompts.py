@@ -1,8 +1,8 @@
 """The player system prompt (identical for every seat and every game, so it caches) and the
 scripted Storyteller's dawn narration."""
-import math
-
 from .characters import FIELDS, SETUPS, TB, script_text
+from .pace import PACE, private_rounds
+
 
 WORDS = {1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'eleven', 12: 'twelve',
          13: 'thirteen', 14: 'fourteen', 15: 'fifteen'}
@@ -171,18 +171,6 @@ MEMORY = {
 }
 
 
-def private_rounds(day, first=4):
-    """Rounds of private conversations on this day: `first` on day 1, and then, following a Storyteller's usual advice that each
-    day is a little shorter than the last, 3, 2, 2 and 1 from day 5."""
-    return max(1, first - (0, 1, 2, 2, 3)[min(day, 5) - 1])
-
-
-def public_time(day, players, each=1):
-    """How many remarks the town square lasts on this day: `each` per player, and half as much again on day 1, when everything is
-    new. (Most of the talk about nominations comes on top: Game.nominations.)"""
-    return math.ceil(players * each * (1.5 if day == 1 else 1))
-
-
 UNSEEN = 'A conversation is completely private: nobody else hears the words, or even that you talked.'
 SEEN = ('Nobody else hears the words, but everyone sees who is talking to whom, as in a real room, and everyone remembers it. Be careful: '
         'evil players who go straight to each other, or keep huddling, are seen doing it, and it is one of the surest ways evil gets '
@@ -190,7 +178,7 @@ SEEN = ('Nobody else hears the words, but everyone sees who is talking to whom, 
         'used to mislead.')
 
 
-def player_system(n=9, memory='reasoning', private_beats=4, script=TB, show_meetings=False):
+def player_system(n=9, memory='reasoning', private_beats=PACE['private_rounds'][0], script=TB, show_meetings=False):
     """The player system prompt for an n-player game on `script` with `private_beats` rounds of private time on day 1. `memory`
     says truthfully whether the model's own earlier thinking carries over ('reasoning') or only its replies
     do ('replies', older models)."""

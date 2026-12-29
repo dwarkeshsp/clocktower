@@ -22,8 +22,8 @@ from pathlib import Path
 from .llm import CLI_PREFIXES
 
 HERE = Path(__file__).resolve().parent
-ENGINE = ('agents.py', 'characters.py', 'game.py', 'prompts.py', 'referee.py', 'roles/*.py', 'schema.py', 'state.py',
-          'storyteller.py')  # not llm.py or cli.py, which change with every new model and flag: config.json has the settings
+ENGINE = ('agents.py', 'characters.py', 'day.py', 'game.py', 'night.py', 'pace.py', 'prompts.py', 'referee.py', 'roles/*.py',
+          'saving.py', 'schema.py', 'state.py', 'storyteller.py')  # not llm.py or cli.py, which change with every new model and flag: config.json has the settings
 UNMARKED = ('v16', 'v17')
 SETTINGS = {'player_effort': 'high', 'good_effort': 'high', 'evil_effort': 'high', 'max_output_tokens': 8000,
             'private_beats': 4, 'public_beats': 1, 'waves': 5, 'show_meetings': False, 'max_days': 15, 'characters': None}

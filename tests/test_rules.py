@@ -6,7 +6,8 @@ from clocktower.agents import RandomSeat, ScriptedStoryteller
 from clocktower.characters import SCRIPTS
 from clocktower.game import NAMES, Game
 from clocktower.llm import Reply
-from clocktower.prompts import player_system, public_time
+from clocktower.pace import remarks
+from clocktower.prompts import player_system
 from clocktower.roles.tb import chef_choice, info_text, pair_choice
 from clocktower.state import Grimoire, setup_error
 from clocktower.storyteller import POLICY
@@ -435,7 +436,7 @@ class DayTests(unittest.TestCase):
     def test_days_get_shorter(self):
         g = Game({}, seed=1)
         self.assertEqual([g.private_rounds(d) for d in range(1, 7)], [4, 3, 2, 2, 1, 1])
-        self.assertEqual([public_time(d, 10) for d in range(1, 4)], [15, 10, 10])
+        self.assertEqual([remarks(w, 10) for w in ("town_square_day_1", "town_square", "before_vote", "after_vote")], [15, 10, 5, 2])
 
     def test_the_prompt_states_how_days_run_the_same_way_on_every_script(self):
         from clocktower.prompts import player_system
@@ -886,7 +887,7 @@ class V6Tests(unittest.TestCase):
 
 class TypographyTests(unittest.TestCase):
     def test_every_seat_speaks_in_one_typography(self):
-        from clocktower.game import clip
+        from clocktower.pace import clip
         self.assertEqual(clip('I\u2019m **sure** \u2014 it\u2019s \u201cKit\u201d\u2026', 60), 'I\'m sure - it\'s "Kit"...')
         self.assertEqual(clip("I'm sure - it's \"Kit\"...", 60), 'I\'m sure - it\'s "Kit"...')
 
@@ -1228,7 +1229,7 @@ class CheckpointTests(unittest.TestCase):
 
 class TellTests(unittest.TestCase):
     def test_hyphens_bullets_arrows_emoji_and_cut_marks_look_the_same_for_every_model(self):
-        from clocktower.game import clip
+        from clocktower.pace import clip
         self.assertEqual(clip('non‑breaking • point → next \U0001F600 ok ✅', 60),
                          'non-breaking - point -> next ok')
         self.assertEqual(clip('word ' * 10, 3), 'word word word...')
