@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clocktower grimoire</title>
+<meta name="claude:search" content="Replays of Blood on the Clocktower games played by AI models, on three scripts: Trouble Brewing, Bad Moon Rising, Sects and Violets. Pick a game from the library, then step or play through it on a round town square of character tokens, with whispers, votes, deaths and each player's private thoughts. Dark gothic night look with a clock face, a blood moon and a stained glass window. Also a game viewer, replay theatre or spectator app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Pirata+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-script="all" data-sky="night">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<div id="sky" aria-hidden="true"><i class="night"></i><i class="dawn"></i><i class="day"></i><i class="dusk"></i><canvas id="motes"></canvas></div>
+
+<main id="library">
+  <header id="hero">
+    <div id="skyline" aria-hidden="true"></div>
+    <h1>The Grimoire</h1>
+    <p id="tally">Opening the book…</p>
+  </header>
+  <nav id="posters" aria-label="Scripts"></nav>
+  <form id="filters">
+    <input id="find" type="search" placeholder="Search a character, model or title" aria-label="Search games">
+    <select id="by-model" aria-label="Model"></select>
+    <select id="by-winner" aria-label="Result"><option value="">Any result</option><option value="good">Good won</option><option value="evil">Evil won</option><option value="live">Being played</option><option value="none">Not finished</option></select>
+    <label class="check"><input type="checkbox" id="veil"> Hide outcomes</label>
+  </form>
+  <div id="shelves"></div>
+  <footer>Unofficial fan project, not affiliated with The Pandemonium Institute. Character icons by the artists of <a href="https://game-icons.net">game-icons.net</a>, CC BY 3.0.</footer>
+</main>
+
+<main id="game" hidden>
+  <header id="bar">
+    <a id="home" href="#library" title="All games (Esc)">All games</a>
+    <div id="names"><h1 id="title"></h1><p id="match"></p></div>
+    <select id="view" aria-label="Whose eyes"></select>
+  </header>
+  <section id="stage">
+    <div id="ring">
+      <div id="dial" aria-hidden="true"></div>
+      <svg id="threads" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
+      <div id="tokens"></div>
+    </div>
+    <div id="caption" aria-live="polite"></div>
+  </section>
+  <aside id="side">
+    <div id="tabs" role="tablist">
+      <button role="tab" id="tab-log" data-tab="log">Chronicle</button>
+      <button role="tab" id="tab-doubt" data-tab="doubt">Suspicion</button>
+      <button role="tab" id="tab-who" data-tab="who">Player</button>
+      <label class="check"><input type="checkbox" id="thoughts"> Thoughts</label>
+    </div>
+    <div id="page" tabindex="0"></div>
+  </aside>
+  <footer id="transport">
+    <div id="buttons">
+      <button id="prev-big" title="Previous big moment (Shift + ←)"></button>
+      <button id="prev" title="Back one step (←)"></button>
+      <button id="play" title="Play or pause (space)"></button>
+      <button id="next" title="Forward one step (→)"></button>
+      <button id="next-big" title="Next big moment (Shift + →)"></button>
+    </div>
+    <div id="line"><div id="segments"></div><input type="range" id="scrub" min="0" value="0" aria-label="Position in the game"></div>
+    <div id="pace">
+      <select id="detail" aria-label="What to play"><option value="all">Everything</option><option value="public">Public talk</option><option value="big">Big moments</option></select>
+      <select id="speed" aria-label="Speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select>
+      <button id="bell" aria-pressed="false" title="Bell sounds"></button>
+    </div>
+  </footer>
+</main>
+<script src="icons.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
