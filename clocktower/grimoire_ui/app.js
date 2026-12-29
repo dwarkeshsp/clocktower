@@ -27,6 +27,7 @@ const matchup = (g) => {
 };
 
 // ================================================================ library
+const SHELF = 12;                                 // games per script until one script is chosen
 const F = { script: '', veil: store('veil') === '1' };
 const demonOf = (g) => g.seats.find((s) => KIND[s.character] === 'Demon');
 const TAGLINE = { tb: 'An Imp, a poisoned well and a town that drinks too much.', bmr: 'Too many deaths, and too many reasons for them.', sv: 'Madness, false visions and characters that change overnight.',
@@ -67,8 +68,9 @@ function renderLibrary() {
     (!w || (w === 'live' ? g.live : w === 'none' ? !g.winner && !g.live : g.winner === w)) &&
     (!q || [g.id, g.title, g.tagline, matchup(g), ...g.seats.map((s) => s.character)].join(' ').toLowerCase().includes(q)));
   $('shelves').innerHTML = Object.entries(SCRIPTS).reverse().map(([k, s]) => {
-    const games = shown.filter((g) => g.script === k);
-    return games.length ? `<section class="shelf"><h2>${esc(s.name)}</h2><div class="cards">${games.map(card).join('')}</div></section>` : '';
+    const games = shown.filter((g) => g.script === k).sort((a, b) => !!b.title - !!a.title), some = F.script ? games : games.slice(0, SHELF);
+    return games.length ? `<section class="shelf"><h2>${esc(s.name)}</h2><div class="cards">${some.map(card).join('')}</div>
+      ${some.length < games.length ? `<button class="more" data-s="${k}">Show all ${games.length} games</button>` : ''}</section>` : '';
   }).join('') || `<p class="nothing">${GAMES.length ? 'No game matches. Clear the search or choose another script.' : 'No games here yet.'}</p>`;
   const won = (t) => GAMES.filter((g) => g.winner === t).length;
   $('tally').textContent = F.veil ? `${plural(GAMES.length, 'game')} played by language models.`
@@ -122,6 +124,7 @@ function stateAt(pos) {
         if (when.startsWith('Night')) st.marks = {};
         break;
       }
+      case 'say': st.links = d.to ? [{ a: d.speaker, b: d.to, fresh: now }] : []; break;
       case 'whisper': for (const t of d.to) st.links.push({ a: d.from, b: t, fresh: now }); break;
       case 'meeting': st.links.push(...d.players.slice(1).map((p) => ({ a: d.players[0], b: p, fresh: now }))); break;
       case 'night_choice':
@@ -235,14 +238,14 @@ function tell(e) {
   switch (e.k) {
     case 'header': { const [a, b] = d.text.split(' · '); return { head: b ? b[0].toUpperCase() + b.slice(1) : a, title: 1 }; }
     case 'dawn': return { icon: d.deaths.length ? '_skull' : '_tower', head: d.deaths.length ? `${list(d.deaths)} ${d.deaths.length > 1 ? 'are' : 'is'} dead` : 'Nobody died', say: (d.narration || '') + (d.risen?.length ? ` ${list(d.risen)} ${d.risen.length > 1 ? 'live' : 'lives'} again.` : '') };
-    case 'say': return { who: d.speaker, say: d.text };
+    case 'say': return { who: d.speaker + (d.to ? `, to ${d.to}` : ''), say: d.text };
     case 'whisper': return { who: `${d.from} to ${list(d.to)}`, say: d.text, cls: 'whisper' };
     case 'meeting': return { who: `${list(d.players)} ${d.still ? 'are still talking' : 'step aside to talk'}`, cls: 'note' };
     case 'gossip': return { who: `${d.speaker}, as the Gossip`, say: d.text };
     case 'juggle': return { who: `${d.speaker} juggles`, say: Object.entries(d.guesses).map(([p, c]) => `${p} is the ${c}`).join('; ') };
     case 'nominations_open': return { head: 'Nominations', say: 'The Storyteller opens nominations.', title: 1 };
     case 'nomination': return { who: `${d.nominator} nominates ${d.nominee}`, say: d.text, cls: 'nom-line' };
-    case 'defense': return { who: `${d.nominee}, in defence`, say: d.text || 'Says nothing.' };
+    case 'defense': return { who: `${d.nominee}, in defence${d.to ? `, to ${d.to}` : ''}`, say: d.text || 'Says nothing.' };
     case 'vote': return { who: `${d.voter} votes ${d.yes ? 'yes' : 'no'}${d.ghost && d.yes ? ' with their ghost vote' : ''}`, say: d.text };
     case 'vote_result': return { icon: '_tower', head: `${plural(d.votes, 'vote')} for ${d.nominee}`, say: `${d.needed} needed. ${FAIL[d.outcome]}.` + (d.voided?.length ? ` The vote of ${list(d.voided)} did not count.` : '') };
     case 'execution': return { icon: '_skull', head: `${d.player} is executed`, say: (d.by === 'storyteller' ? 'By the Storyteller, for breaking madness. ' : '') + (d.survived ? 'And yet lives.' : d.died ? '' : 'They were already dead.') };
@@ -441,6 +444,7 @@ for (const k of ['prev-big', 'prev', 'play', 'next', 'next-big', 'bell']) glyph(
 $('skyline').innerHTML = skyline();
 $('veil').checked = F.veil;
 $('posters').onclick = (e) => { const p = e.target.closest('.poster'); if (p) { F.script = F.script === p.dataset.s ? '' : p.dataset.s; renderLibrary(); } };
+$('shelves').onclick = (e) => { const b = e.target.closest('.more'); if (b) { F.script = b.dataset.s; renderLibrary(); $('shelves').scrollIntoView(); } };
 $('filters').onsubmit = (e) => e.preventDefault();
 $('filters').oninput = () => { F.veil = $('veil').checked; store('veil', F.veil ? '1' : '0'); renderLibrary(); };
 $('view').onchange = () => { const e = S.steps[S.pos]; const i = S.g.events.findIndex((x) => x.d === e?.d); S.view = $('view').value; readSteps(); buildTimeline();
