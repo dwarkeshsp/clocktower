@@ -160,7 +160,7 @@ class DayTests(unittest.TestCase):
         vote = self.nominate(C, D)
 
         def policy(name, req):
-            if req.kind == 'comment':
+            if req.kind == 'comment' and 'comments on' in req.prompt:
                 asked.append(name)
             return vote(name, req)
         run(self.prepared(BASE, policy).nominations())
@@ -176,7 +176,7 @@ class DayTests(unittest.TestCase):
                     return {'nominate': D, 'say': f"{H}'s result points at you."}
                 if req.kind == 'defense':
                     return {'say': f'Ask {I}, not me!'}
-                if req.kind == 'comment':
+                if req.kind == 'comment' and 'comments on' in req.prompt:
                     asked.append(name)
             g = self.prepared(BASE, policy)
             g.rng = random.Random(seed)
@@ -331,6 +331,67 @@ class DayTests(unittest.TestCase):
         self.assertEqual(sorted(said), sorted([(B, [C, D]), (C, [B, D]), (D, [B, C]), (B, [C, D])]))
         self.assertFalse(any('speaks' in t for t in g.buf[E]))
 
+    def talkers(self, wants, stays, rounds=2):
+        """A few rounds in which `wants` (a function of the round) is whom each free player goes up to, everyone answers and has
+        the last word, and only those in `stays` stay on for another round. Returns the whispers of each round."""
+        asked = self.asked = []
+
+        def act(name, req):
+            asked.append((req.beat, name, req.prompt))
+            to = wants(req.beat).get(name) if 'you are free' in req.prompt else [A]
+            if not to or ('you stay and spend' in req.prompt or 'you spend this round' in req.prompt) and name not in stays:
+                return {'whispers': []}
+            return {'whispers': [{'to': to, 'text': f'{name} speaks'}]}
+        g = self.prepared(BASE, act)
+        out = []
+        for k in range(1, rounds + 1):
+            before = len(g.events)
+            run(g.talk(1, k))
+            out.append([(e['data']['from'], e['data']['to']) for e in g.events[before:] if e['kind'] == 'whisper'])
+        return g, out
+
+    def test_those_who_stay_go_on_talking_and_meet_nobody_else(self):
+        g, (one, two) = self.talkers(lambda k: {B: [C]} if k == 1 else {D: [B]}, {B, C})
+        self.assertEqual(one, [(B, [C]), (C, [B]), (B, [C])])
+        self.assertEqual(two, [(C, [B]), (B, [C]), (C, [B])])  # whoever didn't have the last word speaks first
+        self.assertIn(f'({B} is already talking to someone else, so your whisper was not sent.)', g.buf[D])
+        self.assertFalse([x for k, x, prompt in self.asked if k == 2 and x in (B, C) and 'you are free' in prompt])
+
+    def test_whoever_walks_away_is_free_the_same_round(self):
+        for stays in (set(), {C}, {B}):
+            g, (one, two) = self.talkers(lambda k: {B: [C]} if k == 1 else {B: [D]}, stays)
+            self.assertIn((B, [D]), two)
+            self.assertEqual((C, [B]) in two, stays == {C})
+            self.assertEqual(any('walked away' in e['data'].get('text', '') for e in g.events if e['kind'] == 'notice'), stays == {C})
+            self.assertEqual({x for k, x, prompt in self.asked if k == 2 and 'you are free' in prompt} >= {B, C}, True)
+
+    def test_one_of_three_can_walk_away(self):
+        g, (one, two) = self.talkers(lambda k: {B: [C, D]} if k == 1 else {D: [E]}, {B, C})
+        self.assertIn((D, [E]), two)
+        self.assertEqual([x for x, to in two if B in (x, *to) and D not in to], [B, C])
+
+    def test_nobody_is_asked_to_stay_past_the_last_round_or_the_day(self):
+        g, rounds = self.talkers(lambda k: {B: [C]}, {B, C}, rounds=4)
+        self.assertEqual(g.talking, [])
+        self.assertTrue([p for k, x, p in self.asked if k == 3 and 'both stay' in p])
+        self.assertFalse([p for k, x, p in self.asked if k == 4 and 'both stay' in p])
+
+    def test_accuser_and_accused_may_each_respond_once(self):
+        for silent in (None, C, D):
+            asked = []
+
+            def policy(name, req):
+                if req.kind == 'nominate' and name == C and D in req.options:
+                    return {'nominate': D, 'say': 'I accuse you.'}
+                if req.kind == 'comment' and 'respon' in req.prompt:
+                    asked.append(name)
+                    return {'say': '' if name == silent else f'{name} responds.'}
+            g = self.prepared(BASE, policy)
+            run(g.nominations())
+            self.assertEqual(asked, [C] if silent == C else [C, D])
+            said = [e['data']['text'] for e in g.events if e['kind'] == 'say']
+            self.assertEqual(said, [f'{x} responds.' for x in asked if x != silent])
+
     def test_days_get_shorter(self):
         g = Game({}, seed=1)
         self.assertEqual([g.private_rounds(d) for d in range(1, 7)], [4, 3, 2, 2, 1, 1])
@@ -381,7 +442,7 @@ class DayTests(unittest.TestCase):
         kinds = [e['kind'] for e in g.events if e['kind'] in ('nomination', 'defense', 'say', 'vote')]
         self.assertEqual(kinds[:2], ['nomination', 'defense'])
         self.assertEqual(kinds[2:5], ['say'] * 3)  # a third of the table
-        self.assertEqual(kinds[5:], ['vote'] * 9)
+        self.assertEqual(kinds[5:], ['say', 'say'] + ['vote'] * 9)  # (the two of them respond once more, then three others)
 
     def test_slayer_can_shoot_during_nominations(self):
         chars = ['Imp', 'Poisoner', 'Slayer', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Recluse']

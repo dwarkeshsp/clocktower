@@ -23,11 +23,13 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
   a player killed tonight gets nothing).
 - Private time: rounds of conversations, four on day 1, then three, two, two, and one from day 5. A player (the dead too)
   is in one conversation at a time. Those still free, a few at a time, see who else is free and may whisper to one or two of
-  them; whoever is approached can answer, and whoever started it has the last word. Nobody else learns that they talked.
+  them; whoever is approached can answer, and whoever started it has the last word of the round. The
+  two may then stay together for the next round, which costs them the chance to meet anyone else in it, or walk away; players are
+  told this tradeoff. Nobody else learns that they talked.
 - Town square: three rounds of public speech on day 1, two on later days; no whispers.
-- Turn order in every round is random, in 3 waves: a wave acts at once, later waves see earlier ones.
+- Turn order in every round is random, in 5 groups: a group acts at once, later groups see earlier ones.
 - Nominations: every living player who hasn't nominated today is asked at once; one nomination
-  is taken at random; the nominee defends; a third of the
+  is taken at random; the nominee defends; the two may each respond once more; a third of the
   table, dead or alive, gets to comment, first whoever the two of them just named and then others at random; then a clockwise vote with
   a running tally. Rounds continue until nobody nominates.
 - Nothing ends a part early. Abilities used out loud, such as the Slayer's, can be used on any public turn.

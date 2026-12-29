@@ -95,9 +95,9 @@ and pages are served with a strict Content-Security-Policy (scripts from the ser
 ## How long a game takes
 
 A day is a long chain of waits, each as long as its slowest AI seat: rounds of
-conversations (four on day 1, fewer later), then three in the town square (two on later days), each taken by three groups one after another
+conversations (four on day 1, fewer later), then three in the town square (two on later days), each taken by five groups one after another
 (a group answers at once, and the next group sees what it said), then for every nomination one call to all, the defense, a
-few comments and the votes one seat at a time. That is about 70 waits on day 1 with three nominations at a table of 10. A person is in one
+few comments and the votes one seat at a time. That is about 100 waits on day 1 with three nominations at a table of 10. A person is in one
 group of each round: the AI seats in their group think while they do, the later groups wait for them.
 
 - **AI thinking** (`PLAY_EFFORT`, or per table in the lobby) is the main lever: `low` by default. At `high`
@@ -106,7 +106,7 @@ group of each round: the AI seats in their group think while they do, the later 
 - **Belief probes** are off by default (`PLAY_PROBES`). They never held a turn up, but each day they sent nine
   more full-context requests on the same key at the same moment as the game's own, and the day's checkpoint
   waits for them.
-- `--waves 1` on the server's command line makes every round one group (everyone answers at once: a third of
+- `--waves 1` on the server's command line makes every round one group (everyone answers at once: a fifth of
   the waits in the rounds, and the AI seats never wait for a person's turn before starting theirs). It changes
   the game (nobody answers a message in the round it was sent), so it is not the default.
 - To see where a slow game's time went: each line of its `calls.jsonl` has `latency` (seconds), `attempt`,

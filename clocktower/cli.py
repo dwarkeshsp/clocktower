@@ -403,7 +403,7 @@ def main(argv=None):
         p.add_argument('--minions', help='comma-separated guaranteed Minion for game 1, 2, ... (tournament passes a balanced choice; '
                                             'default for a bare run: by seed)')
         p.add_argument('--public-beats', type=int, default=3, help='town-square beats on day 1 (one fewer on later days)')
-        p.add_argument('--waves', type=int, default=3, help='groups per beat; later groups see earlier ones')
+        p.add_argument('--waves', type=int, default=5, help='groups per beat; later groups see earlier ones')
         p.add_argument('--days', type=int, default=15, help='stop after this many days')
         p.add_argument('--players', default='10-12', metavar='N or A-B',
                        help='table size, 5-15 (official Trouble Brewing setup for that count); a range such as '

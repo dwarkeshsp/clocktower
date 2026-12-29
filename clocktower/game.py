@@ -67,7 +67,7 @@ def fmt(value):
 
 class Game:
     def __init__(self, seats, storyteller=None, *, names=NAMES, seed=None, private_beats=4, public_beats=3, max_days=10,
-                 waves=3, characters=None, minion=None, out=None, seat_factory=None, probes=False, script='tb', demon=None,
+                 waves=5, characters=None, minion=None, out=None, seat_factory=None, probes=False, script='tb', demon=None,
                  referee=None):
         """`seats` maps names to seats; alternatively `seat_factory(name, team)` creates them once the
         characters are dealt (so, for example, the evil team can use a different model). `probes` asks
@@ -101,6 +101,7 @@ class Game:
         self.killed = []            # who has died tonight, in order
         self.died_today = []        # who has died (or seemed to) since dawn
         self.woke = set()           # who woke tonight because of their own ability
+        self.talking = []           # conversations still going as a round of private time ends: (had the last word, the others)
         self.today = {}             # what today's information roles need to know about the day's nominations and votes
         self.abnormal = set()       # whose ability has gone wrong since dawn because of another's (the Mathematician)
         self.arbitrary = None       # (night, player, was a Demon before) when the Pit-Hag has made a Demon
@@ -591,17 +592,19 @@ class Game:
         return public_rounds(day, self.public_beats)
 
     async def talk(self, n, k):
-        """One round of private conversations. A player is in one at a time, as at a real table: in a random order, a few at
-        a time, those still free see who else is free and may go up to one or two of them. Two after the same player at the
-        same moment: one gets there first, and the other may try again later in the round. Then whoever was approached
-        answers, and whoever started it has the last word."""
+        """One round of private conversations. A player is in one at a time, as at a real table. Those still talking when the
+        last round ended may stay together, which costs them this round too, or walk away (`stay`). Then, in a random order, a
+        few at a time, those still free see who else is free and may go up to one or two of them. Two after the same player at
+        the same moment: one gets there first, and the other may try again later in the round. Whoever was approached answers,
+        and whoever spoke first has the last word."""
         self.emit('header', {'text': f'Day {n} · private time {k}'})
         total = self.private_rounds(n)
         left = total - k
         head = f'Day {n}, private time {k} of {total} ({left} more round{"" if left == 1 else "s"} today after this one)'
+        stayed = await self.stay(n, k, head)
         queue, size = list(self.names), math.ceil(len(self.names) / self.waves)
         self.rng.shuffle(queue)
-        talks, busy, missed = [], set(), set()
+        talks, busy, missed = [], {x for first, answered in stayed for x in first | answered}, set()
         while queue := [x for x in queue if x not in busy]:
             free = [x for x in self.names if x not in busy]
             if len(free) < 2:
@@ -628,11 +631,41 @@ class Game:
                         missed.add(x)
                         queue.append(x)
         partners = {t: [x, *(u for u in to if u != t)] for x, to in talks for t in to}
-        answered = await self.reply(n, k, partners, {t: f'{head} — {who[0]} has come to talk to you{" and " + who[1] if who[1:] else ""}. '
-                                                     'Answer, or send nothing to end the conversation.' for t, who in partners.items()})
-        starters = {x: to for x, to in talks if answered & set(to)}
-        await self.reply(n, k, starters, {x: f'{head} — {" and ".join(t for t in to if t in answered)} answered you. You may have the '
-                                             'last word in this conversation, or send nothing.' for x, to in starters.items()})
+        spoke = await self.reply(n, k, partners, {t: f'{head} — {who[0]} has come to talk to you{" and " + who[1] if who[1:] else ""}. '
+                                                  'Answer, or send nothing to end the conversation.' for t, who in partners.items()})
+        going = stayed + [({x}, spoke & set(to)) for x, to in talks if spoke & set(to)]
+        more = ' If they want to go on, you can both stay for the next round, instead of talking to others in it.' if left else ''
+        last = {x: self.listed((first | answered) - {x}) for first, answered in going for x in self.listed(first)}
+        spoke = await self.reply(n, k, last, {
+            x: f'{head} — {" and ".join(y for y in last[x] if y in answered)} answered you. You may have the last word this round, or '
+               f'send nothing to end the conversation.{more}' for first, answered in going for x in self.listed(first)})
+        self.talking = [(first & spoke, answered) for first, answered in going if first & spoke] if left else []
+
+    def listed(self, names):
+        """Some of the players, in seating order."""
+        return [x for x in self.names if x in names]
+
+    async def stay(self, n, k, head):
+        """Conversations still going when the last round ended. Those who didn't have the last word choose first: reply, and
+        spend this round on it too, or walk away. If anyone replied, the others choose the same way. Returns the ones that go
+        on, as (who replied first, who answered)."""
+        talking, self.talking = self.talking if k > 1 else [], []
+        choice = ('so you will not talk to anyone else in it. Or send nothing: you walk away, and are free to talk to someone else '
+                  'this round.')
+        to = {x: self.listed((spoke | heard) - {x}) for spoke, heard in talking for x in self.listed(heard)}
+        replied = await self.reply(n, k, to, {
+            x: f'{head} — {" and ".join(self.listed(spoke))} had the last word with you. Reply, and you stay and spend this round on this '
+               f'conversation too, {choice}' for spoke, heard in talking for x in self.listed(heard)})
+        going = [(replied & heard, spoke) for spoke, heard in talking if replied & heard]
+        to = {x: self.listed((first | others) - {x}) for first, others in going for x in self.listed(others)}
+        answered = await self.reply(n, k, to, {
+            x: f'{head} — {" and ".join(self.listed(first))} stayed to go on talking to you. Answer, and you spend this round on this '
+               f'conversation too, {choice}' for first, others in going for x in self.listed(others)})
+        for first, others in going:
+            if not others & answered:
+                gone = self.listed(others)
+                self.emit('notice', {'text': f'({" and ".join(gone)} walked away, so you are free this round.)'}, self.listed(first))
+        return [(first, others & answered) for first, others in going if others & answered]
 
     async def reply(self, n, k, partners, prompts):
         """Each of these players may speak once more to the others in their conversation, all at the same moment. Returns who did."""
@@ -820,8 +853,8 @@ class Game:
     async def nominations(self):
         """Rounds until a call gets no nomination. Each round: every living player who hasn't
         nominated today is asked at once whether to nominate (if several do, one is taken at random,
-        as when hands go up together); then the accusation, the defense, one round of comments from
-        everyone, and the clockwise vote."""
+        as when hands go up together); then the accusation, the defense, a short exchange between
+        the two, comments from a few others, and the clockwise vote."""
         g, n = self.g, self.day
         self.phase = 'nominations'
         self.emit('nominations_open', {})
@@ -854,15 +887,24 @@ class Game:
             nominators.add(nominator)
             self.today['minion_nominated'] = self.today.get('minion_nominated') or g[nominator].character in self.script.minions
             nominees.add(nominee)
+            heard = len(self.events)
             self.emit('nomination', {'nominator': nominator, 'nominee': nominee, 'text': accusation})
             if self.nominated(nominator, nominee) or g.winner:
                 return
             d = await self.ask(nominee, Request('defense', f'Day {n}: {"you have nominated yourself" if nominator == nominee else nominator + " has nominated you"}. '
                                                            'Give your defense in `say`.', n))
             self.emit('defense', {'nominee': nominee, 'text': clip(d.get('say'), WORDS['defense'])})
+            head, tail = f'Day {n}, the nomination of {nominee}', ' No whispering now.'
+            if nominator != nominee:  # a short exchange, as at a real table: the accuser may come back, and the accused has the last word
+                before = len(self.events)
+                await self.turns(n, [nominator], 'comment', head, f'{nominee} has answered you. You may respond once, briefly, or say nothing.{tail}', WORDS['comment'])
+                if any(e['kind'] == 'say' for e in self.events[before:]) and not g.winner:
+                    await self.turns(n, [nominee], 'comment', head, f'{nominator} has responded to your defense. You may answer once more, briefly, or say nothing.{tail}', WORDS['comment'])
+                if g.winner:
+                    return
             # not everyone gets a word in before a vote: a third of the table, dead or alive, those just spoken of first
             others = self.rng.sample([x for x in self.names if x not in (nominator, nominee)], len(self.names) - len({nominator, nominee}))
-            spoken_of = set(re.findall(r'\w+', f"{accusation} {d.get('say') or ''}"))
+            spoken_of = set(re.findall(r'\w+', ' '.join(e['data']['text'] for e in self.events[heard:] if e['kind'] in ('nomination', 'defense', 'say'))))
             order = sorted(others, key=lambda x: x not in spoken_of)[:math.ceil(len(self.names) / 3)]
             await self.turns(n, order, 'comment', f'Day {n}, comments on the nomination of {nominee}',
                              'You are one of the few who get a word in. Say something to the town before the vote, or nothing (don\'t just announce your vote). No whispering now.', WORDS['comment'])

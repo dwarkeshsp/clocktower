@@ -424,7 +424,7 @@ pooled with v16 and v17, so it starts a new fit.
   repeated. Now each line belongs to the characters it is about, and the night order is printed from the engine's own.
 - **Dropped weights:** `false_vouch_evil`, `false_grandchild_evil` and `bluff_drunk`, which only the old special cases used.
 
-## v19: what the readers of v18 found (Dec 28, 2026)
+## v19: what the readers of v18 found, and longer conversations (Dec 28, 2026)
 Readers went through every v18 game. They found no broken rules, and these faults:
 - A Drunk Librarian at a table of 12 was told there were zero Outsiders, which the setup's count rules out. Now that is only ever
   a lie at a table whose count allows it.
@@ -441,3 +441,10 @@ Readers went through every v18 game. They found no broken rules, and these fault
   mostly repeat. It has three rounds on day 1 and now two on later days.
 - The night order put the Amnesiac before the Demon without saying that they learn their answer after it, and a town used the
   missing answer as evidence against an honest Amnesiac. Their note now says so.
+- **Conversations can go on.** Every private exchange was cut off at three messages: in v18, 96% of day-1 conversations used
+  all three, and only 11% of pairs talked again that day. Now two people who are still talking when a round ends may stay
+  together for the next one, or walk away. Staying costs them the chance to meet anyone else in that round, and they are told so.
+  The number of rounds is unchanged, so good gets no more talk to pool facts with. Who talks to whom stays hidden: showing it
+  was tried in v15, and evil went straight to its teammates in plain sight.
+- **Smaller groups.** Players act in five groups a round, not three, so fewer people make the same point at the same moment.
+- **Accuser and accused** may each respond once more after the defense.
