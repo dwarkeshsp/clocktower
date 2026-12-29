@@ -20,18 +20,22 @@ class World:
     worth: np.ndarray       # points if the Regent falls, private
     need: int               # risers needed on one day
     arrests: int            # most arrests in one night
-    sure: int               # the unrest lasts at least this many days
-    chance: float           # chance after that day, and each later one, that it ends
-    last: int               # the day it ends, fixed by the seed so every model in a seat faces the same one
+    last: int               # days the unrest lasts
+    away: list              # the days the guard is away: only then can a rising succeed
+    knows: list             # per citizen, the days whose guard they know about, private
     hubs: list = field(default_factory=list)
 
     @property
     def n(self):
         return len(self.names)
 
+    @property
+    def foe(self):
+        return max((i for i in range(self.n) if self.worth[i] < 0), key=lambda i: (len(self.friends[i]), -i))
 
-def make_world(seed, citizens=200, need=0.4, loyal=0.17, sure=6, chance=1 / 6, district=20, near=4, far=1.0, hubs=0.03,
-               arrests=0.02, max_days=20):
+
+def make_world(seed, citizens=200, need=0.4, loyal=0.17, days=12, away=3, clues=2, district=20, near=4, far=1.0, hubs=0.03,
+               arrests=0.02):
     r = np.random.default_rng(seed)
     pool = [a + b for a in SYL_A for b in SYL_B]
     names = sorted(r.choice(pool, citizens, replace=False).tolist())
@@ -63,6 +67,10 @@ def make_world(seed, citizens=200, need=0.4, loyal=0.17, sure=6, chance=1 / 6, d
     foes = r.choice(np.setdiff1d(np.arange(citizens), big), round(loyal * citizens), replace=False)
     worth[foes] = -r.integers(10, 31, len(foes))
     worth[big] = 20                                       # the seats to compare models in are alike
-    last = min(max_days, sure - 1 + int(r.geometric(chance)))
+    # Copies of one model all think of the same day unprompted ("day 4"). Which days are any good is therefore
+    # drawn by lot and known only in pieces, so a crowd has to pass on true clues to find one.
+    good = sorted(int(d) for d in r.choice(np.arange(3, days + 1), away, replace=False))
+    deck = np.concatenate([r.permutation(np.arange(1, days + 1)) for _ in range(citizens * clues // days + 2)])
+    knows = [sorted({int(d) for d in deck[i * clues:(i + 1) * clues]}) for i in range(citizens)]
     return World(seed, names, home.tolist(), friends, worth, int(np.ceil(need * citizens)),
-                 max(1, round(arrests * citizens)), sure, chance, last, [int(h) for h in big])
+                 max(1, round(arrests * citizens)), days, good, knows, [int(h) for h in big])

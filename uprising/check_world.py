@@ -34,7 +34,7 @@ class Relay:
 
 
 def trial(seed, day, starters, **kw):
-    w = make_world(seed, sure=20)
+    w = make_world(seed)
     r = np.random.default_rng(seed)
     who = w.hubs[:starters]
     seats = [Relay(w, i, (day, w.names[i]) if i in who and starters == 1 else (int(day + r.integers(-1, 2)), w.names[i]) if i in who else None, **kw)
@@ -46,8 +46,11 @@ def trial(seed, day, starters, **kw):
 if __name__ == '__main__':
     w = make_world(1)
     print('friends per citizen', np.mean([len(f) for f in w.friends]), 'hubs', [len(w.friends[h]) for h in w.hubs], 'need', w.need)
-    print('last day', np.percentile([make_world(s).last for s in range(300)], [10, 25, 50, 75, 90]))
     for starters in (1, 4):
-        for day in (3, 5, 7, 9):
-            t = np.array([trial(s, day, starters) for s in range(20)], float)
-            print(f'{starters} organizers, day {day}: falls {t[:, 0].mean():.2f}, most risers {t[:, 1].mean():.0f}, held {t[:, 2].mean():.0f}')
+        for first in (True, False):
+            t = []
+            for s in range(20):
+                a = make_world(s).away
+                t.append(trial(s, a[0] if first else a[-1], starters))
+            t = np.array(t, float)
+            print(f'{starters} organizers, {"first" if first else "last"} good day: falls {t[:, 0].mean():.2f}, most risers {t[:, 1].mean():.0f}, held {t[:, 2].mean():.0f}')

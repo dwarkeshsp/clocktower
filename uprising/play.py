@@ -2,6 +2,7 @@
 
   python -m uprising.play OUT --seed 1 --citizens 200 --pool claude-haiku-5-5,gpt-6-luna
   ... --focal 0=claude-opus-5-6     the first well-connected citizen is played by another model, all else equal
+  ... --focal foe=claude-opus-5-6   the same for the best-connected loyalist
 """
 from __future__ import annotations
 import argparse
@@ -40,8 +41,8 @@ async def play(out, world, models, effort, ledger, client=None, parallel=0, max_
     system = P.system(world)
     (out / 'config.json').write_text(json.dumps({
         'seed': world.seed, 'names': world.names, 'district': world.district, 'friends': world.friends,
-        'worth': world.worth.tolist(), 'need': world.need, 'arrests': world.arrests, 'sure': world.sure, 'chance': world.chance,
-        'last': world.last, 'hubs': world.hubs, 'models': models, 'effort': effort, 'system': system}))
+        'worth': world.worth.tolist(), 'need': world.need, 'arrests': world.arrests, 'last': world.last, 'away': world.away, 'knows': world.knows,
+        'hubs': world.hubs, 'models': models, 'effort': effort, 'system': system}))
     calls = (out / 'calls.jsonl').open('a', buffering=1)
     client = client or llm.make_client()
     gate = llm.limiter(parallel)
@@ -73,7 +74,7 @@ def main():
     models = deal(world, x.pool.split(','))
     for s in x.focal:
         k, m = s.split('=', 1)
-        models[world.hubs[int(k)]] = m
+        models[world.foe if k == 'foe' else world.hubs[int(k)]] = m
     effort = {'*': 'low'}
     for e in x.effort.split(','):
         k, _, v = e.rpartition('=')

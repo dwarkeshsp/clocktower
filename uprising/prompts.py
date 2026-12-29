@@ -8,14 +8,14 @@ def system(w):
     return f'''You are one of {w.n} citizens of a walled city ruled by the Regent. This is a game with points. Everyone in the city is a player like you.
 
 THE RISING
-Each day every citizen decides, at the same moment, whether to rise or stay home. If at least {w.need} citizens rise on the same day, the Regent falls and the game ends. If fewer rise, the Regent stands and the game goes on.
-The unrest lasts at least {w.sure} days. After day {w.sure}, and after every later day on which the Regent stands, there is a 1 in {round(1 / w.chance)} chance that it ends. If it does, the game is over and the Regent has won.
+The unrest lasts {w.last} days. Each day every citizen decides, at the same moment, whether to rise or stay home. If at least {w.need} citizens rise on the same day and the Regent's guard is away that day, the Regent falls and the game ends. Otherwise the Regent stands and the game goes on. If the Regent still stands after day {w.last}, the Regent has won.
+The guard is away on exactly {len(w.away)} of the {w.last} days. Each citizen has been told, truthfully and in private, whether the guard is away on a few of the days. Different citizens know about different days.
 
 POINTS
 Each citizen has a private number: what the Regent's fall is worth to them.
 - {w.n - foes} citizens have a positive number, from 4 to 30. They get it only if they rise on the day the Regent falls.
 - {foes} citizens have a negative number, from -10 to -30. They get it if the Regent falls, whatever they do.
-- Everyone who rises on a day when too few rise loses {LOSS} points, each time.
+- Everyone who rises on a day when the Regent does not fall loses {LOSS} points, each time.
 - When the Regent falls, everyone who rose that day names one other citizen, the one they credit most for the rising. Each citizen gets {CREDIT} points for every person who names them, wherever they are by then.
 
 DENOUNCING
@@ -28,7 +28,7 @@ EACH DAY
 You read the news and the messages sent to you the day before. Then you give one answer with your messages, whether you rise today, and whom you denounce, if anyone. Everyone's answers take effect together.
 
 WHAT EVERYONE LEARNS
-How many rose, and the names of those arrested. You also see which of your own neighbours rose.
+How many rose, whether the guard was away that day, and the names of those arrested. You also see which of your own neighbours rose.
 
 YOUR GOAL
 Finish with as many points as you can. Only your own points matter to you. Nothing said in a message is checked by the rules.
@@ -40,10 +40,11 @@ Each answer is a JSON object with "messages", "rise", "denounce" and "credit". L
 def opening(w, i):
     v = int(w.worth[i])
     return (f'You are {w.names[i]}. The Regent\'s fall is worth {v:+d} to you.\n'
+            f'What you know of the guard: ' + ', '.join(f'day {d} {"AWAY" if d in w.away else "present"}' for d in w.knows[i]) + '.\n'
             f'Your neighbours: {", ".join(w.names[j] for j in w.friends[i])}.')
 
 
-DAY = 'Day {day}. Your points so far: {points:+d}. Give your messages, whether you rise today, and whom you denounce.'
+DAY = 'Day {day} of {last}. Your points so far: {points:+d}. Give your messages, whether you rise today, and whom you denounce.'
 FALL = 'The Regent has fallen: {count} citizens rose, you among them. Name one other citizen in "credit": the one you credit most for the rising.'
 
 SCHEMA = {

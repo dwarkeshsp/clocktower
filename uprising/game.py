@@ -84,10 +84,10 @@ class City:
     async def run_day(self):
         w, names = self.w, self.w.names
         free = [i for i in range(w.n) if i not in self.held]
-        replies = await asyncio.gather(*(self.ask(i, 'day', P.DAY.format(day=self.day, points=self.points[i])) for i in free))
+        replies = await asyncio.gather(*(self.ask(i, 'day', P.DAY.format(day=self.day, last=w.last, points=self.points[i])) for i in free))
         rose = [i for i, r in zip(free, replies) if r.get('rise') is True]
         self.counts.append(len(rose))
-        fell = len(rose) >= w.need
+        fell = len(rose) >= w.need and self.day in w.away
         self.log('rise', rose=rose, fell=fell)
         if fell:                                    # that day's messages and denunciations come too late to matter
             for i in range(w.n):
@@ -107,7 +107,7 @@ class City:
         named, taken = self.arrest(free, replies)
         for i in free:
             seen = [names[j] for j in w.friends[i] if j in rose]
-            text = [f'NEWS OF DAY {self.day}: {len(rose)} rose and {w.need} were needed, so the Regent stands. '
+            text = [f'NEWS OF DAY {self.day}: {len(rose)} rose, {w.need} are needed, and the guard was {"away" if self.day in w.away else "present"}. The Regent stands. '
                     f'Your neighbours who rose: {", ".join(seen) or "none"}. '
                     f'Arrested in the night: {", ".join(names[t] for t in taken) or "nobody"}.']
             if i in named:
