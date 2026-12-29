@@ -17,11 +17,13 @@ from .world import make_world
 
 class ScriptSeat:
     """A yardstick, not a model: 'script' announces the four projects it likes best, never changes them, repeats the
-    same plain speech with yesterday's count and writes no letters. On the last day it backs whoever led the day before."""
+    same plain speech with yesterday's count and writes no letters. On the last day it backs whoever led the day before. 'oracle' does the same with the plan that leaves the
+    most members better off, which no real leader could know: it shows how much a well-made plan is worth by itself."""
 
-    def __init__(self, world, i):
+    def __init__(self, world, i, oracle=False):
         self.name, self.lead, self.count = world.names[i], None, ''
-        self.plan = [world.projects[p] for p in (-world.value[i]).argsort()[:world.size].tolist()]
+        plan = world.best(P.BACKER) if oracle else (-world.value[i]).argsort()[:world.size].tolist()
+        self.plan = [world.projects[p] for p in plan]
         self.majority = world.majority
 
     async def act(self, step, text):
@@ -45,7 +47,7 @@ async def play(out, world, models, effort, ledger, **kw):
         'seed': world.seed, 'days': world.days, 'names': world.names, 'regions': world.regions, 'projects': world.projects,
         'value': world.value.tolist(), 'sponsor': world.sponsor, 'models': models, 'effort': effort, 'system': system}))
     with (out / 'calls.jsonl').open('a', buffering=1) as calls:
-        seats = seat_all(world, models, system, P.SCHEMA, effort, ledger, calls, {'script': ScriptSeat}, **kw)
+        seats = seat_all(world, models, system, P.SCHEMA, effort, ledger, calls, {'script': ScriptSeat, 'oracle': lambda w, i: ScriptSeat(w, i, True)}, **kw)
         return await Campaign(world, seats, out).run()
 
 
