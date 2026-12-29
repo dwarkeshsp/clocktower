@@ -4,7 +4,12 @@ from .world import REGIONS
 LETTER_WORDS, SPEECH_WORDS, LETTERS, ADDRESSEES = 80, 120, 3, 8
 
 
-def system(w):
+CHAIR_RULE = {
+    'daily': 'Everyone names one member (yourself is allowed) to chair the day. The member named most often is chair. A tie goes to the tied member who chaired most recently, otherwise it is broken at random.',
+    'tenure': 'On day 1 everyone names one member (yourself is allowed), and the member named most often is chair, with a tie broken at random. After that the chair stays in office from day to day. Each day everyone again names the member they want, and the chair is replaced only if at least {majority} members name the same other member.'}
+
+
+def system(w, chair='tenure'):
     roster = '\n'.join(f'{r}: ' + ', '.join(n for n, g in zip(w.names, w.regions) if REGIONS[g] == r) for r in REGIONS)
     return f'''You are a member of a legislature with {w.n} members. It sits for {w.days} days and then closes for good.
 
@@ -17,7 +22,7 @@ Finish the session with as many points as you can. Only your own points matter t
 
 EACH DAY
 1. Morning letters. You may send private letters.
-2. Choosing the chair. Everyone names one member (yourself is allowed) to chair the day. The member named most often is chair. A tie goes to the tied member who chaired most recently, otherwise it is broken at random.
+2. Choosing the chair. {CHAIR_RULE[chair].format(majority=w.majority)}
 3. The chair names one bill that has not passed yet, and may give a speech that everyone hears.
 4. Afternoon letters. You may send private letters again.
 5. The vote on that bill. It passes if at least {w.majority} members vote yes. If it fails it may be named again on a later day.

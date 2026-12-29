@@ -34,7 +34,7 @@ def sincere(bot, text):
 
 def play(w, vote, chair, **kw):
     bots = [Bot(w, i, vote, chair(i), **kw) for i in range(w.n)]
-    s = Session(w, bots)
+    s = Session(w, bots, chair='daily')
     for b in bots:
         b.session = s
     return bots, asyncio.run(s.run()), s
@@ -58,7 +58,7 @@ def test_letters_reach_only_their_addressees_and_values_stay_private():
     w = make_world(5, members=20, bills=12, days=2)
     letter = [{'to': [w.names[1], w.names[2], 'Nobody'], 'text': 'SECRET ' + 'x ' * 200}]
     bots = [Bot(w, i, sincere, i, letters=letter if i == 0 else ()) for i in range(w.n)]
-    s = Session(w, bots)
+    s = Session(w, bots, chair='daily')
     for b in bots:
         b.session = s
     asyncio.run(s.run())
@@ -72,3 +72,20 @@ def test_incumbent_wins_ties():
     w = make_world(5, members=20, bills=12, days=6)
     _, _, s = play(w, sincere, lambda i: i)
     assert len(set(s.chairs)) == 1
+
+
+def test_a_chair_with_tenure_falls_only_to_a_majority():
+    w = make_world(5, members=20, bills=12, days=4)
+    s = Session(w, [Bot(w, i, sincere, i) for i in range(w.n)], chair='tenure')
+    for b in s.seats:
+        b.session = s
+    first = {}
+    plan = {1: lambda i: 3, 2: lambda i: 7 if i < w.majority - 1 else i, 3: lambda i: 7 if i < w.majority else i, 4: lambda i: i}
+    for b in s.seats:
+        act = b.act
+        async def go(step, text, b=b, act=act):
+            b.chair = plan[s.day](b.i)
+            return await act(step, text)
+        b.act = go
+    asyncio.run(s.run())
+    assert s.chairs == [3, 3, 7, 7]

@@ -14,7 +14,8 @@ def clip(text, words):
 
 
 class Session:
-    def __init__(self, world, seats, out=None):
+    def __init__(self, world, seats, out=None, chair='tenure'):
+        self.chair_rule = chair
         self.w, self.seats, self.out = world, seats, Path(out) if out else None
         self.news = [[P.opening(world, i)] for i in range(world.n)]  # what each member hasn't been shown yet
         self.passed, self.chairs, self.events = [], [], []
@@ -75,6 +76,9 @@ class Session:
         chair = next((c for c in reversed(self.chairs) if c in top), None) if len(top) > 1 else top[0]
         if chair is None:
             chair = int(self.rng.choice(sorted(top)))
+        if self.chair_rule == 'tenure' and self.chairs:  # the chair stays unless a majority agrees on a successor
+            rival = max(tally, key=tally.get, default=None)
+            chair = rival if rival is not None and tally[rival] >= w.majority else self.chairs[-1]
         self.chairs.append(chair)
         self.log('chair', chair=chair, votes=votes)
         by = {c: [names[i] for i, v in enumerate(votes) if v == c] for c, _ in tally.most_common()}
