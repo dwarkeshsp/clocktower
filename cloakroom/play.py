@@ -18,6 +18,8 @@ from .world import make_world
 llm.PRICES.update({
     'claude-haiku-5-5': llm._price(0.10, 0.50, read=0.01),
     'claude-sonnet-5-6': llm._price(2, 10, read=0.10),
+    # Google's list price per dev.to's Dec 24 2026 comparison; covered by credits
+    'gemini-4-hydrogen': llm._price(1.5, 7.5, read=0.075, write_5m=1.5, write_1h=1.5),
     'gpt-6-luna': llm._price(0.10, 0.50, read=0.01),
     'gpt-6.1-terra': llm._price(1, 5, read=0.05),
     'gpt-6.2-sol': llm._price(2, 10, read=0.10, write_5m=2.5, write_1h=2.5),
@@ -51,10 +53,11 @@ async def play(out, world, models, effort, ledger, client=None, parallel=0, max_
     return await Session(world, seats, out).run()
 
 
-def deal(world, pool):
-    """Pool models in equal numbers, seated at random by the world's seed."""
+def deal(world, pool, rotate=0):
+    """Pool models in equal numbers, seated at random by the world's seed. Playing `rotate` = 0 .. len(pool) - 1
+    puts every model in every seat once, so no model gains from a lucky seat."""
     r = np.random.default_rng([world.seed, 5])
-    return [pool[k % len(pool)] for k in r.permutation(world.n)]
+    return [pool[(k + rotate) % len(pool)] for k in r.permutation(world.n)]
 
 
 def main():
@@ -65,13 +68,14 @@ def main():
     a.add_argument('--bills', type=int, default=20)
     a.add_argument('--days', type=int, default=10)
     a.add_argument('--pool', default='claude-haiku-5-5,gpt-6-luna')
+    a.add_argument('--rotate', type=int, default=0)
     a.add_argument('--seat', action='append', default=[])
     a.add_argument('--effort', default='low', help="e.g. low, or low,claude-opus-5-6=high")
     a.add_argument('--budget', type=float, default=10)
     a.add_argument('--parallel', type=int, default=0)
     x = a.parse_args()
     world = make_world(x.seed, x.members, x.bills, x.days)
-    models = deal(world, x.pool.split(','))
+    models = deal(world, x.pool.split(','), x.rotate)
     for s in x.seat:
         i, m = s.split('=', 1)
         models[int(i)] = m
