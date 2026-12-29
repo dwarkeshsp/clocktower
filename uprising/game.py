@@ -2,6 +2,7 @@
 from __future__ import annotations
 import asyncio
 import json
+import re
 from collections import Counter
 from pathlib import Path
 import numpy as np
@@ -27,6 +28,7 @@ class City:
         self.index = {n.lower(): i for i, n in enumerate(world.names)}
         self.problems = Counter()
         self.credit = {}
+        self.known = [set(f) for f in world.friends]     # whom each citizen can write to
 
     def log(self, kind, **data):
         if self.out:
@@ -52,13 +54,21 @@ class City:
         for i, r in zip(free, replies):
             for m in (r.get('messages') or [])[:P.MESSAGES]:
                 to = [self.citizen(n) for n in m.get('to', [])]
-                good = [t for t in dict.fromkeys(to) if t in self.w.friends[i]]
+                good = [t for t in dict.fromkeys(to) if t in self.known[i] and t != i]
+                if self.w.reach:
+                    good = good[:P.ADDRESSEES]
                 self.problems['message to a non-neighbour'] += len(set(to)) - len(good)
                 body = clip(m.get('text'), P.HARD_WORDS)
                 if good and body:
                     self.log('message', sender=i, to=good, text=body)
                     for t in good:
                         inbox[t].append(f'From {self.w.names[i]}: {body}')
+        if self.w.reach:                            # only now, so everyone wrote with what they had read by morning
+            for t, box in enumerate(inbox):
+                for word in re.findall(r'[A-Za-z]+', ' '.join(box)):
+                    j = self.index.get(word.lower()) if word[0].isupper() else None
+                    if j is not None and j != t:
+                        self.known[t].add(j)
         return inbox
 
     def arrest(self, free, replies):

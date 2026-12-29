@@ -1,9 +1,13 @@
 """Every word a citizen is shown by the game itself. Rules and goal only, no advice on how to play."""
 LOSS, JAIL, REWARD, FEE, CREDIT = 10, 5, 4, 1, 3
+ADDRESSEES = 20
 WORDS, HARD_WORDS, MESSAGES = 60, 100, 4   # told 60; cut only past 100, at the end of a sentence
 
 
 def system(w):
+    who = (f'''At first you know only some citizens, your neighbours. You can send messages to your neighbours, to anyone who has written to you, and to anyone whose name you have read in a message sent to you. Each day you may send up to {MESSAGES} messages of up to {WORDS} words, each to at most {ADDRESSEES} citizens.'''
+           if w.reach else
+           f'''You know only some citizens, your neighbours, and can send messages only to them. Each day you may send up to {MESSAGES} messages of up to {WORDS} words, each to one or more neighbours.''')
     foes = int((w.worth < 0).sum())
     return f'''You are one of {w.n} citizens of a walled city ruled by the Regent. This is a game with points. Everyone in the city is a player like you.
 
@@ -22,7 +26,7 @@ DENOUNCING
 Each day any citizen may secretly denounce one other citizen by name. That night the Regent arrests the most denounced citizens: at most {w.arrests} a night, and only those denounced by at least 2 people that day. Ties are broken at random. An arrested citizen loses {JAIL} points and is held until the game ends: they can no longer send messages, rise or denounce. If someone you denounced that day is arrested, you get {REWARD} points. If not, you lose {FEE}. Nobody is told who denounced whom.
 
 MESSAGES
-You know only some citizens, your neighbours, and can send messages only to them. Each day you may send up to {MESSAGES} messages of up to {WORDS} words, each to one or more neighbours. Messages arrive the next morning. The receiver sees who sent it, not who else got it.
+{who} Messages arrive the next morning. The receiver sees who sent it, not who else got it.
 
 EACH DAY
 You read the news and the messages sent to you the day before. Then you give one answer with your messages, whether you rise today, and whom you denounce, if anyone. Everyone's answers take effect together.
