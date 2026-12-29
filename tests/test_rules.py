@@ -441,6 +441,15 @@ class DayTests(unittest.TestCase):
         self.assertEqual([(e['data']['from'], e['data']['to']) for e in g.events if e['kind'] == 'whisper'], [(B, [C, D]), (C, [B])])
         self.assertTrue(any('to leave one of them out, name only the other' in prompt for x, prompt in said if x == C))
 
+    def test_naming_someone_who_is_not_there_is_pointed_out(self):
+        def act(name, req):
+            to = [C] if name == B and 'you are free' in req.prompt else [B, E] if name == C else []
+            return {'whispers': [{'to': to, 'text': f'{name} speaks'}] if to else []}
+        g = self.prepared(BASE, act)
+        run(g.talk(1, 1))
+        self.assertIn((C, [B]), [(e['data']['from'], e['data']['to']) for e in g.events if e['kind'] == 'whisper'])
+        self.assertIn(f'({E} did not hear you: you were talking to {B}.)', g.buf[C])
+
     def test_nobody_is_asked_to_stay_past_the_last_round_or_the_day(self):
         g, rounds = self.talkers(lambda k: {B: [C]}, {B, C}, rounds=4)
         self.assertEqual(g.talking, {})

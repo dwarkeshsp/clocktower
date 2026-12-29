@@ -236,6 +236,8 @@ class Day:
                 continue
             said = [w['text'] for w in sent] + [acts[x].get('say')]
             to = [t for t in who if t in others] or who
+            if missing := [t for t in dict.fromkeys(others) if t not in who]:
+                self.emit('notice', {'text': f'({" and ".join(missing)} did not hear you: you were talking to {" and ".join(who)}.)'}, [x])
             for msg in self.whispers(x, {'whispers': [{'to': to, 'text': next((t for t in said if t), '')}]}):
                 self.emit('whisper', {'from': x, **msg}, [x, *msg['to']])
                 spoke[x] = set(msg['to'])
