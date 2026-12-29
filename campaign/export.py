@@ -23,7 +23,7 @@ def export(folder, title, sub):
         else:
             d['backing'] = e['backing']
     want = [[f'{P[p]} {v[p]:+d}' for p in sorted(range(len(P)), key=lambda p: -v[p])[:3]] for v in c['value']]
-    return {'title': title, 'sub': sub, 'names': c['names'], 'region': [REGIONS[g] for g in c['regions']], 'sponsor': c['sponsor'],
+    return {'most': c.get('rule') == 'most', 'title': title, 'sub': sub, 'names': c['names'], 'region': [REGIONS[g] for g in c['regions']], 'sponsor': c['sponsor'],
             'model': [models[s] for s in c['sponsor']], 'models': models, 'want': want, 'days': days}
 
 

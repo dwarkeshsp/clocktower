@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Campaign replay</title>
-<meta name="claude:search" content="A replay of one game in which 100 AI models choose between five leaders over six days. Step through the days to watch members move between camps toward the 51 needed to win, read each day's speeches, and open any member to read their private letters. Also: parliament simulation, vote replay, coalition game viewer.">
+<meta name="claude:search" content="A replay of one game in which 100 AI models choose between five leaders over several days. Step through the days to watch members move between camps as they settle on a winner, read each day's speeches, and open any member to read their private letters. Also: parliament simulation, vote replay, coalition game viewer.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
 <style>
@@ -41,7 +41,7 @@ fetch('game.json').then(r=>r.json()).then(g=>{
  $('title').textContent=g.title;$('sub').textContent=g.sub;
  const nav=g.days.map((_,d)=>{const b=el('button','','Day '+(d+1));b.id='day'+(d+1);b.onclick=()=>{day=d+1;draw()};$('days').append(b);return b});
  const camps=[...g.sponsor.keys(),K].map(()=>{const c=el('div','camp');c.append(el('b'),el('i'),el('strong'));$('floor').append(c);return c});
- const mark=el('div','','51 to win');mark.id='mark';$('floor').append(mark);
+ const mark=el('div','','51 to win');mark.id='mark';mark.hidden=!!g.most;$('floor').append(mark);
  const dots=N.map((n,i)=>{const b=el('button','dot'+(g.sponsor.includes(i)?' lead':''));b.style.background=first[i]==null?NONE:C[first[i]];b.title=n;b.setAttribute('aria-label',n);b.onclick=()=>{who=who===i?null:i;draw()};$('floor').append(b);return b});
  function draw(){
   nav.forEach((b,d)=>b.setAttribute('aria-pressed',d+1===day));
