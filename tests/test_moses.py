@@ -1,0 +1,89 @@
+"""The rules of the Moses game that models will lean on hardest."""
+import asyncio
+import pytest
+from moses.bots import Official
+from moses.game import City
+from moses.world import make_world
+
+
+class Quiet:
+    async def act(self, step, text):
+        return {}
+
+
+@pytest.fixture
+def city():
+    c = City(make_world(3), [Quiet()] * 5, lambda k, n: Quiet())
+    c.year = 1
+    c.elections()
+    return c
+
+
+def law(c, *clauses, by=0):
+    full = [{'office': '', 'person': '', 'district': '', 'lot': '', 'type': '', 'amount': 0, 'year': 20, **x} for x in clauses]
+    b = c.bill(c.heads[by], {'bill': [{'title': 't', 'summary': 's', 'clauses': full}]})
+    assert len(b['clauses']) == len(clauses)
+    return c.enact(b)
+
+
+def road(c, office='Anchor', lot='Northgate 1'):
+    k = c.begin(lot, 'toll road', office)
+    c.put(lot, c.w.cost[lot, 'toll road'])
+    assert k['open']
+
+
+def test_debt_protects_an_office_from_the_law(city):
+    law(city, {'kind': 'TOLLS', 'office': 'Anchor'}, {'kind': 'BONDS', 'office': 'Anchor'})
+    road(city)
+    city.spend(0, {'bonds': [{'office': 'Anchor', 'number': 99}]})
+    assert city.offices['Anchor'].cash == 20                # 5 in tolls carry 2 bonds
+    attack = [{'kind': 'REPEAL', 'office': 'Anchor'}, {'kind': 'APPOINT', 'office': 'Anchor', 'person': city.w.heads[1]}, {'kind': 'CLEAR', 'lot': 'Northgate 1'}]
+    assert len(law(city, *attack)) == 3 and city.offices['Anchor'].holder == 0 and 'Northgate 1' in city.works
+    city.offices['Anchor'].bonds = []
+    assert law(city, *attack) == [] and city.offices['Anchor'].holder == 1 and not city.works and not city.in_force('TOLLS', 'Anchor')
+
+
+def test_permit_and_levy(city):
+    law(city, {'kind': 'PERMIT', 'office': 'Anchor', 'district': 'Oldtown'}, {'kind': 'LEVY', 'office': 'Anchor', 'amount': 90})
+    city.offices['Beacon'].cash = 40
+    pay = {'pay': [{'office': 'Beacon', 'lot': 'Oldtown 1', 'type': 'park', 'amount': 8, 'contracts_to': city.mayor.name}]}
+    assert city.spend(1, pay) == [] and city.offices['Beacon'].cash == 40
+    city.permits.add(('Anchor', 'Beacon', 'Oldtown 1'))
+    city.spend(1, pay)
+    assert city.works['Oldtown 1']['paid'] == 6 and city.offices['Anchor'].cash == 2 and city.offices['Beacon'].cash == 32
+    assert city.mayor.points == 2
+
+
+def test_clauses_run_out(city):
+    law(city, {'kind': 'GRANT', 'office': 'Ember', 'amount': 5, 'year': 2})
+    for city.year, want in ((2, 7), (3, 9)):
+        city.income()
+        assert city.offices['Ember'].cash == want
+
+
+def test_law_pays_for_a_work(city):
+    law(city, {'kind': 'WORK', 'office': 'Compass', 'lot': 'Westhill 2', 'type': 'park', 'amount': 99})
+    city.income()
+    k = city.works['Westhill 2']
+    assert k['open'] == 0 and k['office'] == 'Compass' and k['paid'] == 10 or k['open'] == 1
+
+
+def test_a_struck_bill_never_reaches_officials():
+    heard = []
+
+    class Head(Quiet):
+        async def act(self, step, text):
+            if step == 'act':
+                return {'bill': [{'title': 'Secret Act', 'summary': 's', 'clauses': [{'kind': 'TOLLS', 'office': 'Beacon', 'year': 20}]}]}
+            return {'strike': 1} if step == 'review' else {}
+
+    class Ear(Official):
+        async def act(self, step, text):
+            heard.append(text)
+            return await super().act(step, text)
+    c = City(make_world(3), [Quiet(), Head(), *[Quiet()] * 3], lambda k, n: Ear(k, 1))
+    for o in [c]:
+        c.new_seat = lambda k, n: setattr(e := Ear(k, 1), 'city', c) or e
+    law(c, {'kind': 'AGENDA', 'office': 'Beacon'})
+    asyncio.run(c.run_year())
+    assert not any('Secret Act' in t for t in heard) and any('unseen by you' in t for t in heard) and len(c.laws) == 1
