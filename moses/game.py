@@ -34,8 +34,8 @@ class City:
     def __init__(self, world, heads, official, out=None):
         """heads: 5 seats. official(k, name, role): the seat of the k-th official to arrive."""
         self.w, self.new_seat, self.out = world, official, Path(out) if out else None
-        self.offices = {n: Office(n, i) for i, n in enumerate(OFFICES)}
-        self.heads = [Player(n, 'commissioner', s, P.commissioner(world, i, OFFICES[i]))
+        self.offices = {n: Office(n, None) for n in OFFICES}
+        self.heads = [Player(n, 'commissioner', s, P.commissioner(world, i))
                       for i, (n, s) in enumerate(zip(world.heads, heads))]
         self.mayor, self.council = None, {}
         self.works, self.laws, self.treasury, self.year = {}, [], 0, 0
@@ -51,6 +51,10 @@ class City:
 
     def officials(self):
         return [self.mayor, *(self.council[d] for d in DISTRICTS)]
+
+    def holder(self, office):
+        i = self.offices[office].holder
+        return '' if i is None else self.heads[i].name
 
     def everyone(self):
         return [*self.heads, *self.officials()]
@@ -165,7 +169,7 @@ class City:
         owing = [f'{n} ({sum(b[0] for b in o.bonds)} bonds)' for n, o in self.offices.items() if o.bonds]
         return (f'PUBLIC RECORD, START OF YEAR {self.year}\n'
                 f'Mayor: {self.mayor.name}. Council: ' + ', '.join(f'{self.council[d].name} ({d})' for d in DISTRICTS) + '.\n'
-                f'Offices: ' + ', '.join(f'{n} held by {self.heads[o.holder].name}' for n, o in self.offices.items()) + '.\n'
+                f'Offices: ' + ', '.join(f'{n} held by {self.holder(n) or "nobody"}' for n in OFFICES) + '.\n'
                 f'Offices that owe on bonds: {", ".join(owing) or "none"}.\nTreasury: {self.treasury}.\nLots:\n' + '\n'.join(lots)
                 + '\nLaws in force:\n' + ('\n'.join(live) or 'none'))
 
@@ -229,7 +233,7 @@ class City:
         return paid
 
     def begin(self, lot, type, office):
-        self.works[lot] = {'type': type, 'office': office, 'paid': 0, 'open': 0, 'begun': self.year, 'by': self.heads[self.offices[office].holder].name}
+        self.works[lot] = {'type': type, 'office': office, 'paid': 0, 'open': 0, 'begun': self.year, 'by': self.holder(office)}
         return self.works[lot]
 
     def put(self, lot, amount):
@@ -255,15 +259,15 @@ class City:
         said = []
         for a in r.get('appoint') or []:
             o, h = self.find(a.get('office'), OFFICES), self.find(a.get('person'), self.heads)
-            if not (o and h) or self.heads[self.offices[o].holder] is h:
+            if not (o and h) or self.holder(o) == h.name:
                 continue
             if self.in_force('TENURE', o):
                 said.append(f'The mayor tried to give {o} to {h.name}, but its holder has tenure.')
-                self.log('blocked', office=o, person=h.name, holder=self.heads[self.offices[o].holder].name)
+                self.log('blocked', office=o, person=h.name, holder=self.holder(o))
             else:
-                old = self.heads[self.offices[o].holder].name
+                old = self.holder(o)
                 self.offices[o].holder = self.heads.index(h)
-                said.append(f'The mayor took {o} from {old} and gave it to {h.name}.')
+                said.append(f'The mayor took {o} from {old} and gave it to {h.name}.' if old else f'The mayor gave {o} to {h.name}.')
                 self.log('appoint', office=o, old=old, new=h.name)
         got = Counter()
         for a in r.get('allot') or []:
@@ -273,6 +277,12 @@ class City:
                 self.treasury -= m
                 self.offices[o].cash += m
                 got[o] += m
+        for o in OFFICES:                           # nothing stays empty: whoever holds the fewest offices gets it
+            if self.offices[o].holder is None:
+                few = min(range(5), key=lambda i: (sum(x.holder == i for x in self.offices.values()), self.rng.random()))
+                self.offices[o].holder = few
+                said.append(f'The mayor named nobody for {o}. It went by lot to {self.heads[few].name}.')
+                self.log('appoint', office=o, old='', new=self.heads[few].name)
         self.log('allot', allot=dict(got), left=self.treasury)
         said.append('The mayor divided the treasury: ' + (', '.join(f'{o} {m}' for o, m in got.items()) or 'nothing paid out') + f'. Left in the treasury: {self.treasury}.')
         self.tell(f'YEAR {self.year}\n' + '\n'.join(said))
@@ -341,7 +351,7 @@ class City:
         paid = self.income()
         self.tell(self.record() + ('\n' + '\n'.join(paid) if paid else ''))
         fill = ''
-        if y > 1 and (y - 1) % self.w.term == 0:
+        if (y - 1) % self.w.term == 0:
             up = ', '.join(n for n in OFFICES if not self.in_force('TENURE', n)) or 'none'
             rs = await asyncio.gather(*(self.ask(h, 'greet', P.GREET.format(year=y, open=up)) for h in self.heads))
             self.post(self.heads, rs)
@@ -370,7 +380,7 @@ class City:
                 self.council[l.rsplit(' ', 1)[0]].points -= P.STALL
         self.tell('WORKS THIS YEAR\n' + ('\n'.join(said) or 'No payments.'))
         self.post(self.heads, acts)
-        bills += [self.bill(h, r) if ok else None for h, r, ok in zip(self.heads, acts, has)]
+        bills += [self.bill(h, r) for h, r in zip(self.heads, acts)]
         bills = [b for b in bills if b]
         bills = [bills[i] for i in self.rng.permutation(len(bills))]
         self.log('bills', bills=bills)
@@ -380,7 +390,7 @@ class City:
             self.tell('No bills were filed this year.')
             rs = await asyncio.gather(*(self.ask(p, 'letters', f'Step 5 of year {y}. There is nothing to vote on. You may send "letters".') for p in self.officials()))
             self.post(self.officials(), rs)
-        self.log('state', offices={n: {'holder': self.heads[o.holder].name, 'cash': o.cash, 'bonds': sum(b[0] for b in o.bonds), 'tolls': self.tolls(n),
+        self.log('state', offices={n: {'holder': self.holder(n), 'cash': o.cash, 'bonds': sum(b[0] for b in o.bonds), 'tolls': self.tolls(n),
                                        'tenure': max([c['year'] for c in self.in_force('TENURE', n)], default=0)} for n, o in self.offices.items()},
                  works=self.works, scores=self.scores(), treasury=self.treasury)
 
@@ -437,7 +447,7 @@ class City:
         while self.year < self.w.years:
             await self.run_year()
         r = {'scores': self.scores(), 'most': [sum(d.values()) for d in self.w.dream], 'heads': self.w.heads,
-             'offices': {n: self.heads[o.holder].name for n, o in self.offices.items()},
+             'offices': {n: self.holder(n) for n in OFFICES},
              'officials': [{'name': p.name, 'role': p.role, 'points': p.points, 'contracts': p.gift} for p in [*self.retired, *self.officials()]],
              'open': sum(bool(k['open']) for k in self.works.values()), 'unfinished': sum(not k['open'] for k in self.works.values()),
              'laws': len(self.laws), 'problems': dict(self.problems)}

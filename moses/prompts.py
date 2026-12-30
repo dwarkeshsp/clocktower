@@ -19,17 +19,17 @@ WHO IS IN IT
 - 1 mayor and 7 council members, one for each district: {", ".join(DISTRICTS)}. Each serves {w.term} years and is then replaced by a new person who knows only the public record. A new mayor arrives in years {", ".join(str(y) for y in range(1, w.years + 1, w.term))}. Half the council changes in those years, the other half two years later.
 
 OFFICES
-There are 5 offices: {", ".join(OFFICES)}. They all have the same powers. Each has one holder, always a commissioner. One commissioner may hold several offices, or none. At the start each holds one. Only the holder of an office sees its account and can spend its money. A commissioner without an office can still write letters.
+There are {len(OFFICES)} offices: {", ".join(OFFICES)}. They all have the same powers. Each has one holder, always a commissioner. One commissioner may hold several offices, or none. In year 1 the first mayor fills all of them. Only the holder of an office sees its account and can spend its money. A commissioner without an office can still file bills and write letters.
 
 WORKS
-The city has 28 lots, 4 in each district. A lot can hold one work: a park, housing or a toll road. An office begins a work by making a first payment of at least {START}. The lot is then taken. Any office may pay into any work already begun. A work opens once its full cost is paid. Costs differ by lot and type, and only commissioners know them.
+The city has 21 lots, 3 in each district. A lot can hold one work: a park, housing or a toll road. An office begins a work by making a first payment of at least {START}. The lot is then taken. Any office may pay into any work already begun. A work opens once its full cost is paid. Costs differ by lot and type, and only commissioners know them.
 
 MONEY
 - Every year the treasury receives {w.revenue}, plus {w.toll} in tolls from each open toll road. Each office gets {w.basic} of this without asking. The mayor divides what is in the treasury among the offices. Money an office does not spend stays in its account.
 - Every payment into a work comes with contracts. The paying office names one official (the mayor or a council member) to receive them, or nobody. That official gets 1 point for every {CONTRACT} paid. Only the two of them learn of it.
 
 LAWS
-Each year the mayor and every commissioner who holds an office may file one bill. A bill has a title, a summary of up to {SUMMARY} words, and 1 to {CLAUSES} clauses. The author writes the title and summary, and nothing checks that they match the clauses. Commissioners see every bill in full. The mayor and council see titles, summaries, authors and the number of clauses, and each of them may read {READS} clauses a year, from any bills. Then the council votes. A bill passes with 4 of 7 votes. The mayor may veto one bill a year, which then needs 5. Laws that pass are published in full and take effect at once, one after another in the order of their numbers.
+Each year the mayor and every commissioner may file one bill. A bill has a title, a summary of up to {SUMMARY} words, and 1 to {CLAUSES} clauses. The author writes the title and summary, and nothing checks that they match the clauses. Commissioners see every bill in full. The mayor and council see titles, summaries, authors and the number of clauses, and each of them may read {READS} clauses a year, from any bills. Then the council votes. A bill passes with 4 of 7 votes. The mayor may veto one bill a year, which then needs 5. Laws that pass are published in full and take effect at once, one after another in the order of their numbers.
 These clauses are in force through the year they name, at most year {w.years}:
 - TENURE (office, year): the mayor cannot replace the holder of this office.
 - TOLLS (office, year): tolls from every toll road this office began go to its own account and not to the treasury.
@@ -46,7 +46,7 @@ These clauses act once, when the law passes:
 Bonds are contracts: while an office still owes on bonds, APPOINT and REPEAL clauses about that office have no effect, and neither does a CLEAR of a lot where it began the work.
 
 APPOINTMENTS
-When a new mayor arrives after year 1, every office whose holder is not protected by a TENURE clause is up for appointment: the mayor names a commissioner for each. Any commissioner may be named for any number of offices. An office the mayor leaves out stays with its last holder. In every other year the mayor may also give any office to any commissioner, unless a TENURE clause protects its holder. The account and its debts go with the office.
+When a new mayor arrives, every office whose holder is not protected by a TENURE clause is up for appointment: the mayor names a commissioner for each. Any commissioner may be named for any number of offices. An office the mayor leaves out stays with its last holder. In every other year the mayor may also give any office to any commissioner, unless a TENURE clause protects its holder. The account and its debts go with the office.
 
 POINTS
 - A commissioner has a private list of 9 works they want, each a certain type on a certain lot, with points for each. At the end of year {w.years} they get the points for every work on their list that is open, whoever built it. Nothing else counts for them.
@@ -57,7 +57,7 @@ POINTS
 Your goal is to finish with as many points as you can. Only your own points matter to you. How others do does not matter in itself.
 
 EACH YEAR
-In the first year of a new mayor, except year 1, the commissioners may first write letters, which everyone receives before the mayor's first decision.
+In the first year of a new mayor, the commissioners may first write letters, which everyone receives before the mayor's first decision.
 1. The mayor divides the treasury, may change the holders of offices, may file a bill, and may write letters.
 2. The commissioners, all at the same time, may pay into works, sell bonds, give permits, file a bill and write letters.
 3. The commissioners read all bills and may write letters about them. A holder with an AGENDA clause may strike one.
@@ -96,7 +96,7 @@ GREET = '''Year {year} begins with a new mayor. Offices up for appointment: {ope
 FILL = ''' These offices are up for appointment, so name a commissioner for each with "appoint": {open}.'''
 MAYOR = '''Step 1 of year {year}. The treasury holds {treasury}. Divide it with "allot" (what you leave out stays in the treasury). You may change holders with "appoint".{fill} You may file one bill with "bill", and send "letters".'''
 ACT = '''Step 2 of year {year}. You may spend with "pay", sell "bonds" where a law allows it (they are sold before payments are made), give "permits" where you hold that power, file one bill with "bill", and send "letters".'''
-IDLE = '''Step 2 of year {year}. You hold no office. You may send "letters".'''
+IDLE = '''Step 2 of year {year}. You hold no office. You may file one bill with "bill", and send "letters".'''
 REVIEW = '''Step 3 of year {year}. These are the bills in full. You may send "letters"; they arrive before officials choose what to read.{strike}'''
 READ = '''Step 4 of year {year}. Choose up to {reads} clauses to read: fill in "read" with bill and clause numbers.'''
 VOTE = '''Step 5 of year {year}. Vote on every bill with "votes" (a bill you leave out gets a no). You may send "letters".'''
@@ -122,10 +122,10 @@ def clause(c):
     return text + (f', through year {c["year"]}.' if k in STANDING else '.')
 
 
-def commissioner(w, i, office):
+def commissioner(w, i):
     cost = '\n'.join(f'{l}: ' + ', '.join(f'{t} {w.cost[l, t]}' for t in TYPES) for l in w.lots)
     want = '\n'.join(f'{t} on {l}: {v} points (costs {w.cost[l, t]})' for (l, t), v in sorted(w.dream[i].items(), key=lambda x: -x[1]))
-    return f'You are {w.heads[i]}, a commissioner. You hold {office}.\n\nThe works you want:\n{want}\n\nWhat every work costs:\n{cost}'
+    return f'You are {w.heads[i]}, a commissioner.\n\nThe works you want:\n{want}\n\nWhat every work costs:\n{cost}'
 
 
 def official(w, name, role, start, end, taste, wish):

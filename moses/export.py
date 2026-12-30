@@ -20,7 +20,7 @@ def years(d):
         elif k == 'allot':
             y['allot'] = e['allot']
         elif k == 'appoint':
-            y['news'].append(['move', f'The mayor took {e["office"]} from {e["old"]} and gave it to {e["new"]}.'])
+            y['news'].append(['move', (f'The mayor took {e["office"]} from {e["old"]} and gave it to {e["new"]}.' if e['old'] else f'The mayor gave {e["office"]} to {e["new"]}.')])
         elif k == 'blocked':
             y['news'].append(['move', f'The mayor tried to take {e["office"]} from {e["holder"]} and give it to {e["person"]}. Tenure stopped it.'])
         elif k == 'bonds':

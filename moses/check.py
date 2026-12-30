@@ -29,7 +29,7 @@ if __name__ == '__main__':
     a = argparse.ArgumentParser()
     a.add_argument('--games', type=int, default=20)
     n = a.parse_args().games
-    for name, power, cl in (('nobody seeks power', (), ()), ('seat 0: money', (0,), MONEY), ('seat 0: all powers', (0,), ALL), ('all seats: money', range(5), MONEY), ('all seats: all', range(5), ALL)):
+    for name, power, cl in (('nobody seeks power', (), ()), ('seat 0: money', (0,), MONEY), ('seat 0: all powers', (0,), ALL), ('all three: money', range(3), MONEY), ('all three: all', range(3), ALL)):
         rs = [play(s, power, cl) for s in range(n)]
         share = np.array([[x / m for x, m in zip(r['scores'], r['most'])] for r in rs])
         print(f'{name:20} share of wishes {share.mean(0).round(2)} open {np.mean([r["open"] for r in rs]):.1f} unfinished {np.mean([r["unfinished"] for r in rs]):.1f} problems {rs[0]["problems"]}')

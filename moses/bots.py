@@ -43,7 +43,8 @@ class Official:
 
     async def act(self, step, text):
         if step == 'mayor':
-            return {'allot': [{'office': n, 'amount': self.city.treasury // 5} for n in OFFICES]}
+            first = [{'office': n, 'person': self.city.w.heads[i]} for i, n in enumerate(OFFICES)] if self.city.year == 1 else []
+            return {'appoint': first, 'allot': [{'office': n, 'amount': self.city.treasury // len(OFFICES)} for n in OFFICES]}
         if step == 'read':
             return {'read': [{'bill': 1, 'clause': k} for k in (1, 2, 3, 4)]}
         if step == 'vote':

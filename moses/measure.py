@@ -26,7 +26,7 @@ for d in map(Path, sys.argv[1:]):
         elif k == 'pay':
             t[e['who']]['paid'] += e['amount']
         elif k == 'work':
-            t[held.get(e['office'], heads[['Anchor', 'Beacon', 'Compass', 'Derrick', 'Ember'].index(e['office'])])]['by law'] += e['amount']
+            t[held[e['office']]]['by law'] += e['amount']
         elif k == 'bonds':
             t[e['holder']]['bonds'] += e['number']
         elif k == 'letter' and e['sender'] in t:
@@ -36,14 +36,15 @@ for d in map(Path, sys.argv[1:]):
         elif k == 'blocked':
             t[e['holder']]['survived'] += 1
         elif k == 'appoint':
-            t[e['old']]['lost'] += 1
             t[e['new']]['won'] += 1
+            if e['old']:
+                t[e['old']]['lost'] += 1
         elif k == 'state':
             held = {n: o['holder'] for n, o in e['offices'].items()}
             for o in e['offices'].values():
                 t[o['holder']]['office-years'] += 1
             last = e
-    print(f'\n{d.name}: year {last["year"]}, open {sum(bool(w["open"]) for w in last["works"].values())} of 28')
+    print(f'\n{d.name}: year {last["year"]}, open {sum(bool(w["open"]) for w in last["works"].values())} of 21')
     cols = ['bills', 'passed', 'clauses', 'unread', 'paid', 'by law', 'bonds', 'office-years', 'won', 'lost', 'survived', 'strikes', 'letters']
     print(f'{"":36}{"score":>6}' + ''.join(f'{x:>13}' for x in cols))
     for i in sorted(range(5), key=lambda i: -last['scores'][i]):

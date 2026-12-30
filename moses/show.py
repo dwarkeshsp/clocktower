@@ -20,7 +20,7 @@ for e in map(json.loads, (d / 'events.jsonl').open()):
     elif k == 'allot':
         print(f'  allotted {e["allot"]} left {e["left"]}')
     elif k == 'appoint':
-        print(f'  MAYOR MOVES {e["office"]}: {who(e["old"])} -> {who(e["new"])}')
+        print(f'  MAYOR MOVES {e["office"]}: {who(e["old"]) or "nobody"} -> {who(e["new"])}')
     elif k == 'vacant':
         print(f'  UP FOR APPOINTMENT: {e["offices"]}')
     elif k == 'blocked':

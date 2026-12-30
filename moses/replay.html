@@ -15,8 +15,8 @@ h1,h2{font-family:'League Gothic',Impact,sans-serif;font-weight:400;line-height:
 .sea{background:var(--water)}.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
 #map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .d{background:var(--land);border-radius:6px;padding:8px}.d b{font-size:14px;display:block;margin-bottom:6px;overflow-wrap:anywhere}
-.lots{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-.lot{height:58px;border:1.5px dashed var(--soft);border-radius:3px;font-size:13px;line-height:1.15;padding:5px;position:relative;overflow:hidden}
+.lots{display:grid;grid-template-columns:1fr;gap:5px}
+.lot{height:46px;border:1.5px dashed var(--soft);border-radius:3px;font-size:13px;line-height:1.15;padding:5px;position:relative;overflow:hidden}
 .lot.on{border-style:solid;color:light-dark(#fff,#0d1614);border-color:transparent}.park.on{background:var(--park)}.housing.on{background:var(--housing)}.toll.on{background:var(--road)}
 .lot.half{border-style:solid;color:var(--ink)}.park.half{border-color:var(--park)}.housing.half{border-color:var(--housing)}.toll.half{border-color:var(--road)}
 .key{margin:0;padding:8px;font-size:14px;line-height:1.35}.lot.fresh{outline:3px solid var(--sun)}
@@ -45,7 +45,7 @@ const cast=[];{const now={};for(const y of D.years){for(const n of y.new)now[n.r
 $('t').textContent=D.title;$('lede').textContent=D.lede;$('r').max=D.years.length-1;$('r').value=D.years.length-1;
 $('who').innerHTML='<option value="">Everyone</option>'+D.heads.map(h=>`<option value="${e(h.name)}">${nm(h.name)}</option>`).join('')+'<option value="*">Mayor and council</option>';
 function draw(){const i=+$('r').value,y=D.years[i],was=i?D.years[i-1].works:{},c=cast[i];$('y').textContent='Year '+y.year;
-$('map').innerHTML=dist.map(d=>`<div class="d"><b>${d}</b><div class="lots">${[1,2,3,4].map(k=>{const l=d+' '+k,w=y.works[l],o=was[l];if(!w)return `<div class="lot" title="${l}"></div>`;
+$('map').innerHTML=dist.map(d=>`<div class="d"><b>${d}</b><div class="lots">${[1,2,3].map(k=>{const l=d+' '+k,w=y.works[l],o=was[l];if(!w)return `<div class="lot" title="${l}"></div>`;
 return `<div class="lot ${w.type.split(' ')[0]} ${w.open?'on':'half'} ${!o||!!o.open!==!!w.open?'fresh':''}" title="${l}, begun by ${e(w.by)}">${e(w.type)}<br>${e(w.by)}</div>`}).join('')}</div></div>`).join('')+'<p class="key">Dashed lots are empty, outlined ones unfinished, filled ones open. Yellow frames mark what changed this year.</p>';
 $('heads').innerHTML=D.heads.map((h,k)=>{const os=Object.entries(y.offices).filter(([,o])=>o.holder===h.name);
 return `<div class="head"><div><span>${nm(h.name)}</span><span>${y.scores[k]} of ${max}</span></div><div class="bar"><i style="width:${100*y.scores[k]/max}%"></i></div><p>${os.map(([n,o])=>`${n}: ${o.cash} in hand${o.tolls?`, ${o.tolls} a year in tolls`:''}${o.bonds?`, ${o.bonds} bonds owed`:''}${o.tenure?`, tenure to year ${o.tenure}`:''}`).join('<br>')||'No office'}</p></div>`}).join('');

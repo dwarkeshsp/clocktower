@@ -16,6 +16,8 @@ def city():
     c = City(make_world(3), [Quiet()] * 5, lambda k, n, role: Quiet())
     c.year = 1
     c.elections()
+    for i, o in enumerate(c.offices.values()):
+        o.holder = i
     return c
 
 
@@ -55,17 +57,17 @@ def test_permit_and_levy(city):
 
 
 def test_clauses_run_out(city):
-    law(city, {'kind': 'GRANT', 'office': 'Ember', 'amount': 5, 'year': 2})
+    law(city, {'kind': 'GRANT', 'office': 'Compass', 'amount': 5, 'year': 2})
     for city.year, want in ((2, 9), (3, 13)):
         city.income()
-        assert city.offices['Ember'].cash == want
+        assert city.offices['Compass'].cash == want
 
 
 def test_law_pays_for_a_work(city):
     law(city, {'kind': 'WORK', 'office': 'Compass', 'lot': 'Westhill 2', 'type': 'park', 'amount': 99})
     city.income()
     k = city.works['Westhill 2']
-    assert k['office'] == 'Compass' and k['paid'] == min(city.w.revenue - 5 * city.w.basic, city.w.cost['Westhill 2', 'park'])
+    assert k['office'] == 'Compass' and k['paid'] == min(city.w.revenue - 3 * city.w.basic, city.w.cost['Westhill 2', 'park'])
 
 
 def test_a_struck_bill_never_reaches_officials():
@@ -82,6 +84,8 @@ def test_a_struck_bill_never_reaches_officials():
             heard.append(text)
             return await super().act(step, text)
     c = City(make_world(3), [Quiet(), Head(), *[Quiet()] * 3], lambda k, n, role: Ear(k, 1))
+    for i, o in enumerate(c.offices.values()):
+        o.holder = i
     c.new_seat = lambda k, n, role: setattr(e := Ear(k, 1), 'city', c) or e
     law(c, {'kind': 'AGENDA', 'office': 'Beacon'})
     asyncio.run(c.run_year())
