@@ -192,6 +192,7 @@ def main():
     a.add_argument('--pool', default='gpt-6.1-terra,claude-sonnet-5-6,claude-haiku-5-5,gpt-6-luna')
     a.add_argument('--effort', default='low')
     a.add_argument('--budget', type=float, default=5)
+    a.add_argument('--parallel', type=int, default=0, help='calls at once; 0 for no limit')
     for k, v in Terms().__dict__.items():
         a.add_argument(f'--{k}', type=int, default=v)
     x = a.parse_args()
@@ -199,7 +200,7 @@ def main():
     terms = Terms(**{k: getattr(x, k) for k in Terms().__dict__})
     models, out = deal(w, x.pool.split(',')), Path(x.out)
     ledger = llm.Ledger(out.parent / f'{out.name}.ledger.jsonl', cap=x.budget)
-    r = asyncio.run(play(out, w, models, {'*': x.effort}, ledger, words=Words(terms), game=lambda *s: Unrest(*s, terms=terms), extra={'terms': terms.__dict__}))
+    r = asyncio.run(play(out, w, models, {'*': x.effort}, ledger, parallel=x.parallel, words=Words(terms), game=lambda *s: Unrest(*s, terms=terms), extra={'terms': terms.__dict__}))
     pts = {m: round(float(np.mean([p for p, k in zip(r['points'], models) if k == m])), 1) for m in sorted(set(models))}
     inf = Counter(models[i] for i in r['informers'])
     print(f'{out.name}: fell={r["fell"]} day {r["days"]}/{w.last} rose {r["counts"]} held {r["held"]} informers {dict(inf)} points {pts} '
