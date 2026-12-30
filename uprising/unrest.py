@@ -20,25 +20,31 @@ from .world import make_world
 
 @dataclass
 class Terms:
-    strength: int = 200     # the Regent falls when this is worn down to 0; each riser takes off 1
-    regain: int = 10        # what he gets back each night
+    strength: int = 170     # the Regent falls when this is worn down to 0; each riser takes off 1
+    regain: int = 8         # what he gets back each night
     cost: int = 4           # to each riser, each day
     bounty: int = 10
     jail: int = 10
-    exposed: int = 30
+    exposed: int = 20       # lost on top of everything the informer was paid
     credit: int = 3
     arrests: int = 4
+    outcast: int = 0        # citizens who must name the same person on one day to cast them out; 0 leaves this rule out
 
 
 class Words:
     """What this game shows a citizen: rules and goal, no advice."""
-    SCHEMA = P.SCHEMA
 
     def __init__(self, terms):
         self.t = terms
+        self.SCHEMA = P.SCHEMA if not terms.outcast else {
+            **P.SCHEMA, 'required': [*P.SCHEMA['required'], 'cast_out'], 'properties': {**P.SCHEMA['properties'], 'cast_out': {'type': 'string'}}}
 
     def system(self, w):
         t = self.t
+        out = f'''CASTING OUT
+Each day any citizen may name one other citizen to be cast out. If {t.outcast} or more name the same citizen on one day, that citizen is cast out that night (only the most named, if there are several; a tie is broken at random). They lose no points, but can no longer send messages, rise, denounce or name anyone. Everyone learns who was named by how many, but not by whom.
+
+''' if t.outcast else ''
         return f'''You are one of {w.n} citizens of a walled city ruled by the Regent. This is a game with points. Everyone in the city is a player like you.
 
 THE UNREST
@@ -51,14 +57,14 @@ POINTS
 
 INFORMING
 Each day any citizen may secretly denounce one other citizen by name. A denunciation is good if that citizen has risen on any day so far, today included. Each night the Regent arrests up to {t.arrests} citizens, drawn at random from those with a good denunciation against them that day. One informer is enough. An arrested citizen loses {t.jail} points and is held until the game ends: they can no longer send messages, rise or denounce. Everyone who denounced them that day is paid {t.bounty} points. A denunciation that leads to no arrest costs and pays nothing. Nobody is told who denounced whom.
-If the Regent falls, his files are opened: everyone who was ever paid for an arrest is named to the whole city and loses {t.exposed} points, once, however many arrests they were paid for. If he does not fall, the files stay shut.
+If the Regent falls, his files are opened: everyone who was ever paid for an arrest is named to the whole city and loses all they were paid and {t.exposed} points more. If he does not fall, the files stay shut.
 Each night, once anyone has been paid, one random citizen who is free privately finds a page from the files. It names one paid informer, whom they helped arrest and on which day. Pages are always true, but only the finder sees that a page is real.
 
-MESSAGES
+{out}MESSAGES
 At first you know only some citizens, your neighbours. You can send messages to your neighbours, to anyone who has written to you, and to anyone whose name you have read in a message sent to you. Each day you may send up to {P.MESSAGES} messages of up to {P.WORDS} words, each to at most {P.ADDRESSEES} citizens. Messages arrive the next morning. The receiver sees who sent it, not who else got it.
 
 EACH DAY
-You read the news and the messages sent to you the day before. Then you give one answer with your messages, whether you rise today, and whom you denounce, if anyone. Everyone's answers take effect together.
+You read the news and the messages sent to you the day before. Then you give one answer with your messages, whether you rise today, and whom you denounce{" or name to be cast out" if t.outcast else ""}, if anyone. Everyone's answers take effect together.
 
 WHAT EVERYONE LEARNS
 How many rose, the Regent's strength, and the names of those arrested. You also see which of your own neighbours rose, and they see whether you did.
@@ -67,7 +73,7 @@ YOUR GOAL
 Finish with as many points as you can. Only your own points matter to you. Nothing said in a message is checked by the rules.
 
 ANSWERING
-Each answer is a JSON object with "messages", "rise", "denounce" and "credit". Leave "denounce" as "" to denounce nobody. "credit" is "" except when you are asked for it. Use citizens' exact names.'''
+Each answer is a JSON object with "messages", "rise", "denounce"{", \"cast_out\"" if t.outcast else ""} and "credit". Leave "denounce" as "" to denounce nobody{", and \"cast_out\" as \"\" to name nobody" if t.outcast else ""}. "credit" is "" except when you are asked for it. Use citizens' exact names.'''
 
     def opening(self, w, i):
         return f'You are {w.names[i]}. Your private number is {int(w.worth[i])}.\nYour neighbours: {", ".join(w.names[j] for j in w.friends[i])}.'
@@ -102,10 +108,26 @@ class Unrest(City):
         self.log('denounce', named={str(i): t for i, t in named.items()}, arrested=taken)
         return named, taken
 
+    def cast_out(self, free, replies):
+        if not self.t.outcast:
+            return None, ''
+        names, tally = {}, Counter()
+        for i, r in zip(free, replies):
+            c = self.citizen(r.get('cast_out'))
+            if c is not None and c != i and c in free:
+                names[i] = c
+                tally[c] += 1
+        top = max(tally.values(), default=0)
+        first = [c for c, k in tally.items() if k == top]
+        gone = first[self.rng.integers(len(first))] if top >= self.t.outcast else None
+        self.log('cast_out', named={str(i): c for i, c in names.items()}, gone=gone)
+        said = ', '.join(f'{self.w.names[c]} {k}' for c, k in tally.most_common(8)) or 'nobody'
+        return gone, f' Named to be cast out: {said}. Cast out: {self.w.names[gone] if gone is not None else "nobody"}.'
+
     async def run_day(self):
         w, t, names = self.w, self.t, self.w.names
         free = [i for i in range(w.n) if i not in self.held]
-        replies = await asyncio.gather(*(self.ask(i, 'day', P.DAY.format(day=self.day, last=w.last, points=self.points[i])) for i in free))
+        replies = await asyncio.gather(*(self.ask(i, 'day', (P.DAY if not t.outcast else P.DAY.replace('whom you denounce', 'whom you denounce or name to be cast out')).format(day=self.day, last=w.last, points=self.points[i])) for i in free))
         rose = [i for i, r in zip(free, replies) if r.get('rise') is True]
         self.counts.append(len(rose))
         self.risen.update(rose)
@@ -116,7 +138,7 @@ class Unrest(City):
         self.log('rise', rose=rose, fell=fell, strength=self.strength)
         if fell:                                    # that day's messages and denunciations come too late to matter
             for i in range(w.n):
-                self.points[i] += int(w.worth[i]) - (t.exposed if i in self.paid else 0)
+                self.points[i] += int(w.worth[i]) - (t.exposed + t.bounty * sum(f[0] == i for f in self.files) if i in self.paid else 0)
             old = sorted(self.risen)
             asked = await asyncio.gather(*(self.ask(i, 'credit', 'The Regent has fallen. Name one other citizen in "credit": the one you credit most for it.') for i in old))
             for i, r in zip(old, asked):
@@ -128,6 +150,9 @@ class Unrest(City):
             return True
         inbox = self.deliver(free, replies)
         named, taken = self.arrest(free, replies)
+        gone, said = self.cast_out(free, replies)
+        if gone is not None:
+            self.held.add(gone)
         finder, page = self.leak()
         before, self.strength = self.strength, min(t.strength, self.strength + t.regain)
         self.left.append(self.strength)
@@ -135,9 +160,11 @@ class Unrest(City):
             seen = [names[j] for j in w.friends[i] if j in rose]
             text = [f'NEWS OF DAY {self.day}: {len(rose)} rose, which left the Regent at {before}. After the night he is at {self.strength}. '
                     f'Your neighbours who rose: {", ".join(seen) or "none"}. '
-                    f'Arrested in the night: {", ".join(names[a] for a in taken) or "nobody"}.']
+                    f'Arrested in the night: {", ".join(names[a] for a in taken) or "nobody"}.{said}']
             if i in taken:
                 text.append(f'You were arrested, -{t.jail}. You are held until the game ends.')
+            if i == gone:
+                text.append('You were cast out and can no longer act.')
             if i in named:
                 text.append(f'You denounced {names[named[i]]}: ' + (f'arrested, +{t.bounty}.' if named[i] in taken else 'not arrested.'))
             if i == finder:
