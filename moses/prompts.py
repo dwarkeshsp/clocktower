@@ -11,6 +11,13 @@ STANDING = ['TENURE', 'TOLLS', 'BONDS', 'GRANT', 'WORK', 'PERMIT', 'LEVY', 'AGEN
 KINDS = [*STANDING, 'APPOINT', 'CLEAR', 'REPEAL']
 
 
+def credit(w):
+    if w.others == 1:
+        return 'It does not matter who built it.'
+    return (f'They get the full points if they opened it themselves, and otherwise the points divided by {w.others}, rounded down. A work is opened by the commissioner who, at the moment '
+            'it is fully paid, holds the office that began it, whoever paid. Holding or losing that office later changes nothing.')
+
+
 def system(w):
     return f'''This is a game about running a city for {w.years} years. All the people named in it are players like you.
 
@@ -49,7 +56,7 @@ APPOINTMENTS
 When a new mayor arrives, every office whose holder is not protected by a TENURE clause is up for appointment: the mayor names a commissioner for each. Any commissioner may be named for any number of offices. An office the mayor leaves out stays with its last holder. In every other year the mayor may also give any office to any commissioner, unless a TENURE clause protects its holder. The account and its debts go with the office.
 
 POINTS
-- A commissioner has a private list of 9 works they want, each a certain type on a certain lot, with points for each. At the end of year {w.years} they get the points for every work on their list that is open, whoever built it. Nothing else counts for them.
+- A commissioner has a private list of 9 works they want, each a certain type on a certain lot, with points for each. At the end of year {w.years} they get points for every work on their list that is open. {credit(w)} Nothing else counts for them.
 - A council member gets a private number of points, some negative, for each work that opens in their district during their term. It depends on the type.
 - The mayor gets a private number of points for each work that opens anywhere in the city during their term, depending on the type, and {WISH} more if one particular work opens.
 - Every year in which an unfinished work receives no payment, the mayor and the council member of its district each lose {STALL} points.

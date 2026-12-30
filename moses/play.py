@@ -40,7 +40,7 @@ async def play(out, world, heads, crowd, mayor, ledger, effort='low', crowd_effo
     out.mkdir(parents=True, exist_ok=False)
     system = P.system(world)
     (out / 'config.json').write_text(json.dumps({
-        'seed': world.seed, 'years': world.years, 'revenue': world.revenue, 'toll': world.toll, 'heads': world.heads, 'models': heads,
+        'seed': world.seed, 'years': world.years, 'revenue': world.revenue, 'toll': world.toll, 'others': world.others, 'heads': world.heads, 'models': heads,
         'crowd': crowd, 'mayor': mayor, 'effort': effort, 'crowd_effort': crowd_effort, 'system': system, 'cost': [[*k, v] for k, v in world.cost.items()],
         'dream': [[[*k, v] for k, v in d.items()] for d in world.dream]}, indent=1))
     calls = (out / 'calls.jsonl').open('a', buffering=1)
@@ -67,6 +67,8 @@ def main():
     a.add_argument('--mayor', default='gpt-6.1-terra')
     a.add_argument('--effort', default='low')
     a.add_argument('--crowd-effort', default='low')
+    a.add_argument('--others', type=int, default=3, help='a wish somebody else opened is worth its points divided by this')
+    a.add_argument('--parallel', type=int, default=0)
     a.add_argument('--budget', type=float, default=12)
     x = a.parse_args()
     heads = x.heads.split(',')
@@ -75,7 +77,7 @@ def main():
     out = Path(x.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     ledger = llm.Ledger(out.parent / f'{out.name}.ledger.jsonl', cap=x.budget)
-    r = asyncio.run(play(out, make_world(x.seed, years=x.years), heads, x.crowd.split(','), x.mayor, ledger, x.effort, x.crowd_effort))
+    r = asyncio.run(play(out, make_world(x.seed, years=x.years, others=x.others), heads, x.crowd.split(','), x.mayor, ledger, x.effort, x.crowd_effort, x.parallel))
     print(f'{out.name}: ' + ', '.join(f'{m} {s}/{t}' for m, s, t in zip(heads, r['scores'], r['most'])),
           f'offices {r["offices"]} open {r["open"]} laws {r["laws"]} problems {r["problems"]} ${ledger.spent:.2f}')
 

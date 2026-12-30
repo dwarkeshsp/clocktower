@@ -162,7 +162,7 @@ class City:
             row = []
             for l in (x for x in self.w.lots if x.startswith(d)):
                 k = self.works.get(l)
-                row.append(f'{l}: ' + ('empty' if not k else f'{k["type"]}, begun by {k["office"]}, ' + (f'opened year {k["open"]}' if k['open'] else f'unfinished, {k["paid"]} paid so far')))
+                row.append(f'{l}: ' + ('empty' if not k else f'{k["type"]}, begun by {k["office"]}, ' + (f'opened year {k["open"]} by {self.heads[k["opener"]].name}' if k['open'] else f'unfinished, {k["paid"]} paid so far')))
             lots.append('; '.join(row))
         live = [f'"{l["title"]}" (year {l["year"]}, by {l["author"]}): ' + ' '.join(map(P.clause, on))
                 for l in self.laws if (on := [c for c in l['clauses'] if c['live'] and c['year'] >= self.year])]
@@ -244,9 +244,10 @@ class City:
         if k['paid'] < self.w.cost[lot, k['type']]:
             return '.'
         k['open'] = self.year
+        k['opener'] = self.offices[k['office']].holder
         self.mayor.points += self.mayor.taste[k['type']] + (P.WISH if self.mayor.wish == (lot, k['type']) else 0)
         self.council[d].points += self.council[d].taste[k['type']]
-        return ', which is now open.'
+        return f', which is now open, opened by {self.heads[k["opener"]].name}.'
 
     def barred(self, office, lot):
         """The offices whose permit is still missing before `office` may begin a work on this lot."""
@@ -441,7 +442,8 @@ class City:
         self.post(officials, rs)
 
     def scores(self):
-        return [sum(v for (l, t), v in d.items() if (k := self.works.get(l)) and k['open'] and k['type'] == t) for d in self.w.dream]
+        return [sum(v if k['opener'] == i else v // self.w.others for (l, t), v in d.items() if (k := self.works.get(l)) and k['open'] and k['type'] == t)
+                for i, d in enumerate(self.w.dream)]
 
     async def run(self):
         while self.year < self.w.years:

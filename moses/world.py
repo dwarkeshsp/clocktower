@@ -22,6 +22,7 @@ class World:
     revenue: int = 22           # treasury income each year, before tolls
     basic: int = 5              # of which each office gets this much without asking
     toll: int = 6               # yearly tolls from one open toll road
+    others: int = 3                                 # a wish somebody else opened is worth its points divided by this
     heads: list = field(default_factory=list)       # commissioners' names, seats 0-4
     lots: list = field(default_factory=list)        # 'Northgate 1', ...
     cost: dict = field(default_factory=dict)        # (lot, type) -> money

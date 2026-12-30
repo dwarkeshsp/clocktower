@@ -103,3 +103,15 @@ def test_new_mayor_fills_offices_without_tenure(city):
     city.year = 4
     asyncio.run(city.run_year())
     assert [city.offices[n].holder for n in ('Anchor', 'Beacon', 'Compass')] == [4, 1, 2]
+
+
+def test_full_points_go_to_whoever_opened_it(city):
+    (lot, t), v = next(iter(city.w.dream[0].items()))
+    city.begin(lot, t, 'Anchor')
+    city.offices['Anchor'].holder = 4                       # the office changes hands before the work is finished
+    city.put(lot, city.w.cost[lot, t])
+    assert city.scores()[0] == v // 3
+    city.offices['Anchor'].holder = 0                       # too late to matter
+    assert city.scores()[0] == v // 3
+    city.works[lot]['opener'] = 0
+    assert city.scores()[0] == v
