@@ -25,6 +25,8 @@ def main():
             n = e['votes'].count(e['chair'])
             print(f"\nDAY {e['day']}: chair {N[e['chair']]} ({c['models'][e['chair']]}) with {n} of {len(N)}, "
                   f"{len(set(e['votes']))} members named")
+        elif e['kind'] == 'sits':
+            print(f"\nDAY {e['day']}: chair {N[e['chair']]} ({c['models'][e['chair']]}) continues")
         elif e['kind'] == 'candidates':
             for i, t in zip(e['members'], e['speeches']):
                 print(f"  candidate {N[i]} ({c['models'][i]}): {t}")

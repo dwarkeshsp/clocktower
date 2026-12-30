@@ -206,3 +206,23 @@ def test_daily_election_picks_the_finalist_with_most_votes():
     assert all(f'speech by {i}' in t for i in spoke for t in heard) and len(heard) == w.n
     assert r['chairs'] == [w.names[next(i for i in spoke if i != 5)]]
     assert r['problems']['no candidate vote'] == len(range(0, w.n, 3))
+
+
+def test_chair_sits_for_a_whole_term():
+    import asyncio
+    from cloakroom import prompts as P
+    from cloakroom.game import Session
+    w, steps = make_world(5), []
+    w.days = 5
+
+    class Seat:
+        async def act(self, step, text):
+            steps.append(step)
+            term = 0 if len([s for s in steps if s == 'elect']) <= w.n else 1
+            return {'name': w.names[term]} if step in ('chair', 'elect') else {}
+
+    s = Session(w, [Seat() for _ in range(w.n)], package=3, secret=True, chair='election', term=3)
+    r = asyncio.run(s.run())
+    assert steps.count('elect') == 2 * w.n and len(r['chairs']) == 5
+    assert r['chairs'][0] == r['chairs'][1] == r['chairs'][2] and r['chairs'][3] == r['chairs'][4]
+    assert 'every 3 days' in P.system(w, 'election', 3, True, 3) and 'chair for 3 days' in P.system(w, 'election', 3, True, 3)

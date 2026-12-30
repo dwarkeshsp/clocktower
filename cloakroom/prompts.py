@@ -17,7 +17,14 @@ SECRET_ELECTION = ' Both ballots are secret: everyone learns how many members na
 FOLLOW = ' Instead of yes or no, a member may answer "follow", which casts their vote the same way as the member they backed that day. If that member also follows, it passes along the chain. A chain that runs in a circle, or that ends with a member who gave no vote, is a no.'
 
 
-def system(w, chair='majority', package=1, secret=False):
+def chair_rule(chair, term):
+    if term == 1:
+        return CHAIR_RULE[chair]
+    return (CHAIR_RULE[chair].replace('A new election is held every day.', f'An election is held on day 1 and then every {term} days. On the other days this step is skipped.')
+            .replace('is chair for that day only', f'is chair for {term} days').replace('on any number of days', 'for any number of terms'))
+
+
+def system(w, chair='majority', package=1, secret=False, term=1):
     many = package > 1
     return f'''You are a member of a legislature with {w.n} members. It sits for {w.days} days and then closes for good.
 
@@ -30,7 +37,7 @@ Finish the session with as many points as you can. Only your own points matter t
 
 EACH DAY
 1. Morning letters. You may send private letters.
-2. Choosing the chair. {CHAIR_RULE[chair].format(majority=w.majority)}{(SECRET_ELECTION if chair == 'election' else SECRET) if secret else ''}
+2. Choosing the chair. {chair_rule(chair, term).format(majority=w.majority)}{(SECRET_ELECTION if chair == 'election' else SECRET) if secret else ''}
 3. The chair {f'puts together a package of one to {package} bills that have not passed yet' if many else 'names one bill that has not passed yet'}, and may give a speech that everyone hears.
 4. Afternoon letters. You may send private letters again.
 5. The vote on {'the package. There is one vote for the whole package, and all its bills pass together' if many else 'that bill. It passes'} if at least {w.majority} members vote yes.{FOLLOW if chair == 'proxy' else ''} If it fails{', none of them pass, and they may be named again, in any combination,' if many else ' it may be named again'} on a later day.
@@ -45,7 +52,7 @@ Everyone sees {'how many members named each person' if secret else 'who named wh
 Nothing said in a letter or speech is checked or enforced by the rules. Members may tell the truth, lie, keep promises or break them.
 
 ANSWERING
-Each answer is a JSON object with the fields "letters", "name", {'"bills", ' if many else ''}"speech" and "vote". Fill in the ones the current step asks for and leave the others empty ([] or ""). Refer to members and bills by their exact names.'''
+Each answer is a JSON object with the fields "letters", "name", {'"bills", ' if many else ''}"speech" and "vote". Fill in the ones the current step asks for and leave the others empty ({'[] for "letters" and "bills", "" for the rest' if many else '[] or ""'}). Refer to members and bills by their exact names.'''
 
 
 def opening(w, i):

@@ -36,21 +36,21 @@ class ModelSeat:
         return (await self.conv.send(text, {'step': step})).action
 
 
-async def play(out, world, models, effort, ledger, client=None, parallel=0, max_tokens=8000, chair='majority', package=1, secret=False):
+async def play(out, world, models, effort, ledger, client=None, parallel=0, max_tokens=8000, chair='majority', package=1, secret=False, term=1):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
     (out / 'config.json').write_text(json.dumps({
         'seed': world.seed, 'days': world.days, 'names': world.names, 'regions': world.regions, 'bills': world.bills,
-        'value': world.value.tolist(), 'models': models, 'effort': effort, 'chair': chair, 'package': package, 'secret': secret, 'system': P.system(world, chair, package, secret)}))
+        'value': world.value.tolist(), 'models': models, 'effort': effort, 'chair': chair, 'package': package, 'secret': secret, 'term': term, 'system': P.system(world, chair, package, secret, term)}))
     calls = (out / 'calls.jsonl').open('a', buffering=1)
     client = client or llm.make_client()
     gate = llm.limiter(parallel)
-    system = P.system(world, chair, package, secret)
+    system = P.system(world, chair, package, secret, term)
     seats = [ModelSeat(llm.conversation(client, system, P.schema(chair, package), model=m, label=world.names[i], ledger=ledger,
                                         semaphore=gate, effort=effort.get(m, effort['*']), max_tokens=max_tokens,
                                         on_call=lambda c: calls.write(json.dumps(c) + '\n')))
              for i, m in enumerate(models)]
-    return await Session(world, seats, out, chair, package, secret).run()
+    return await Session(world, seats, out, chair, package, secret, term).run()
 
 
 def deal(world, pool, rotate=0):
@@ -74,11 +74,13 @@ def main():
     a.add_argument('--chair', choices=list(P.CHAIR_RULE), default='election')
     a.add_argument('--package', type=int, default=3, help='most bills the chair may put in one vote')
     a.add_argument('--secret', action=argparse.BooleanOptionalAction, default=True, help='announce only how many members named each person for chair, not who did')
+    a.add_argument('--want', type=float, default=0.25, help='share of members who gain from each bill')
+    a.add_argument('--term', type=int, default=1, help='days between elections')
     a.add_argument('--budget', type=float, default=10)
     a.add_argument('--parallel', type=int, default=0)
     x = a.parse_args()
     x.secret = x.secret and x.chair != 'proxy'  # passed-on support has to be public
-    world = make_world(x.seed, x.members, x.bills, x.days)
+    world = make_world(x.seed, x.members, x.bills, x.days, want=x.want)
     models = deal(world, x.pool.split(','), x.rotate)
     for s in x.seat:
         i, m = s.split('=', 1)
@@ -89,7 +91,7 @@ def main():
         effort[k or '*'] = v
     out = Path(x.out)
     ledger = llm.Ledger(out.parent / f'{out.name}.ledger.jsonl', cap=x.budget)
-    r = asyncio.run(play(out, world, models, effort, ledger, parallel=x.parallel, chair=x.chair, package=x.package, secret=x.secret))
+    r = asyncio.run(play(out, world, models, effort, ledger, parallel=x.parallel, chair=x.chair, package=x.package, secret=x.secret, term=x.term))
     print(f'{out.name}: passed {len(r["passed"])}/{min(x.bills, x.days * x.package)}, mean {np.mean(r["points"]):.1f}, chairs {r["chairs"]}, '
           f'problems {r["problems"]}, ${ledger.spent:.2f}')
 

@@ -36,7 +36,9 @@ def cast(back, votes, i):
 
 
 class Session:
-    def __init__(self, world, seats, out=None, chair='majority', package=1, secret=False):
+    def __init__(self, world, seats, out=None, chair='majority', package=1, secret=False, term=1):
+        assert term == 1 or chair == 'election'
+        self.term = term
         assert not (secret and chair == 'proxy')  # passed-on support has to be public
         self.package, self.secret = package, secret
         self.chair_rule = chair
@@ -107,9 +109,8 @@ class Session:
         tally = Counter(v for v in votes if v is not None)
         return max(self.rng.permutation(final).tolist(), key=lambda i: tally[i]), votes, tally
 
-    async def run_day(self):
+    async def choose_chair(self):
         w, names = self.w, self.w.names
-        await self.letters('morning', P.MORNING.format(day=self.day, days=w.days))
         replies = await self.everyone('chair', (P.CHAIR_PROXY if self.chair_rule == 'proxy' else P.CHAIR).format(day=self.day))
         votes = [self.member(r.get('name', '')) for r in replies]
         self.problems['no chair vote'] += votes.count(None)
@@ -142,6 +143,17 @@ class Session:
         else:
             self.tell(f'{head} {totals}Who {"backed" if proxy else "named"} whom:\n'
                       + '\n'.join(f'{names[c]} ({len(v)}): {", ".join(v)}' for c, v in by.items()))
+        return chair
+
+    async def run_day(self):
+        w, names, proxy = self.w, self.w.names, self.chair_rule == 'proxy'
+        await self.letters('morning', P.MORNING.format(day=self.day, days=w.days))
+        if (self.day - 1) % self.term:
+            chair = self.chairs[-1]
+            self.chairs.append(chair)
+            self.log('sits', chair=chair)
+        else:
+            chair = await self.choose_chair()
         if chair is None:
             return
         left = [j for j in range(len(w.bills)) if j not in self.passed]
