@@ -100,3 +100,11 @@ def test_majority_rule_calls_no_bill_until_someone_has_a_majority():
             b.session = s
         r = asyncio.run(s.run())
         assert s.chairs == want and len(r['passed']) == (0 if want[0] is None else 3)
+
+
+def test_every_member_sees_the_whole_roster_in_their_own_order():
+    from cloakroom import prompts as P
+    w = make_world(5)
+    rosters = [P.opening(w, i).split('in no particular order:\n')[1] for i in range(w.n)]
+    assert len(set(rosters)) == w.n
+    assert all(sorted(n for line in r.splitlines() for n in line.split(': ')[1].split(', ')) == w.names for r in rosters)

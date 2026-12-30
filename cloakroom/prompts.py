@@ -1,4 +1,5 @@
 """Every word a member is shown by the game itself. No advice on strategy: rules and goal only."""
+import numpy as np
 from .world import REGIONS
 
 LETTER_WORDS, SPEECH_WORDS, LETTERS, ADDRESSEES = 80, 120, 3, 8
@@ -11,7 +12,6 @@ CHAIR_RULE = {
 
 
 def system(w, chair='majority'):
-    roster = '\n'.join(f'{r}: ' + ', '.join(n for n, g in zip(w.names, w.regions) if REGIONS[g] == r) for r in REGIONS)
     return f'''You are a member of a legislature with {w.n} members. It sits for {w.days} days and then closes for good.
 
 THE BILLS
@@ -37,17 +37,19 @@ Everyone sees who named whom for chair, the chair's speech, and how every member
 
 Nothing said in a letter or speech is checked or enforced by the rules. Members may tell the truth, lie, keep promises or break them.
 
-MEMBERS BY REGION
-{roster}
-
 ANSWERING
 Each answer is a JSON object with the fields "letters", "name", "speech" and "vote". Fill in the ones the current step asks for and leave the others empty ([] or ""). Refer to members and bills by their exact names.'''
 
 
 def opening(w, i):
+    # Each member gets the roster in their own order: with one shared order, 100 members elect whoever is listed first.
+    r = np.random.default_rng([w.seed, 9, i])
+    roster = '\n'.join(f'{REGIONS[g]}: ' + ', '.join(w.names[k] for k in r.permutation(w.n) if w.regions[k] == g)
+                       for g in r.permutation(len(REGIONS)))
     v = sorted(zip(w.value[i].tolist(), w.bills), reverse=True)
     return (f'You are {w.names[i]}, from {REGIONS[w.regions[i]]}.\n\nWhat each bill is worth to you if it passes:\n'
-            + '\n'.join(f'{b}: {x:+d}' for x, b in v))
+            + '\n'.join(f'{b}: {x:+d}' for x, b in v)
+            + f'\n\nMembers by region, in no particular order:\n{roster}')
 
 
 MORNING = 'Day {day} of {days}. Morning letters: fill in "letters", or leave it empty.'
