@@ -43,7 +43,7 @@ async def play(out, world, models, effort, ledger, client=None, parallel=0, max_
     (out / 'config.json').write_text(json.dumps({
         'seed': world.seed, 'names': world.names, 'district': world.district, 'friends': world.friends,
         'worth': world.worth.tolist(), 'need': world.need, 'arrests': world.arrests, 'last': world.last, 'away': world.away, 'knows': world.knows,
-        'hubs': world.hubs, 'reach': world.reach, 'files': world.files, 'models': models, 'effort': effort, 'seat_effort': seat_effort, 'system': system}))
+        'hubs': world.hubs, 'reach': world.reach, 'files': world.files, 'leaks': world.leaks, 'models': models, 'effort': effort, 'seat_effort': seat_effort, 'system': system}))
     calls = (out / 'calls.jsonl').open('a', buffering=1)
     client = client or llm.make_client()
     gate = llm.limiter(parallel)
@@ -67,6 +67,7 @@ def main():
     a.add_argument('--need', type=float, default=0.4)
     a.add_argument('--reach', action='store_true', help='citizens may write to anyone whose name they have heard')
     a.add_argument('--files', choices=['sealed', 'opened'], help='the informer game: nobody is loyal, and snitching pays')
+    a.add_argument('--leaks', action='store_true', help='with --files: each night a random citizen finds proof against one informer')
     a.add_argument('--pool', default='claude-haiku-5-5,gpt-6-luna')
     a.add_argument('--focal', action='append', default=[])
     a.add_argument('--focal-effort', help='effort for the --focal seats only, whatever the crowd uses')
@@ -76,6 +77,7 @@ def main():
     x = a.parse_args()
     world = make_world(x.seed, x.citizens, x.need)
     world.reach = x.reach
+    world.leaks = x.leaks
     if x.files:
         world.tempt(x.files)
     models = deal(world, x.pool.split(','))

@@ -29,6 +29,7 @@ class City:
         self.problems = Counter()
         self.credit = {}
         self.paid = set()                                   # informers in the Regent's files
+        self.files = []                                     # (informer, arrested, day)
         self.reward = P.BOUNTY if world.files else P.REWARD
         self.known = [set(f) for f in world.friends]     # whom each citizen can write to
 
@@ -89,11 +90,24 @@ class City:
             self.points[i] += self.reward if t in taken else -P.FEE
             if t in taken:
                 self.paid.add(i)
+                self.files.append((i, t, self.day))
         for t in taken:
             self.points[t] -= P.JAIL
         self.held.update(taken)
         self.log('denounce', named={str(i): t for i, t in named.items()}, arrested=taken)
         return named, taken
+
+    def leak(self):
+        """Who finds a page tonight, and which. Nobody finds their own."""
+        if not (self.w.leaks and self.files):
+            return None, None
+        page = self.files[self.rng.integers(len(self.files))]
+        can = [i for i in range(self.w.n) if i not in self.held and i != page[0]]
+        if not can:
+            return None, None
+        finder = can[self.rng.integers(len(can))]
+        self.log('leak', finder=finder, informer=page[0], arrested=page[1], on=page[2])
+        return finder, page
 
     async def run_day(self):
         w, names = self.w, self.w.names
@@ -121,6 +135,7 @@ class City:
             self.points[i] -= P.LOSS
         inbox = self.deliver(free, replies)
         named, taken = self.arrest(free, replies)
+        finder, page = self.leak()
         for i in free:
             seen = [names[j] for j in w.friends[i] if j in rose]
             text = [f'NEWS OF DAY {self.day}: {len(rose)} rose, {w.need} are needed, and the guard was {"away" if self.day in w.away else "present"}. The Regent stands. '
@@ -128,6 +143,9 @@ class City:
                     f'Arrested in the night: {", ".join(names[t] for t in taken) or "nobody"}.']
             if i in named:
                 text.append(f'You denounced {names[named[i]]}: ' + (f'arrested, +{self.reward}.' if named[i] in taken else f'not arrested, -{P.FEE}.'))
+            if i == finder:
+                text.append(f'You found a page from the Regent\'s files: "{names[page[0]]} was paid for the arrest of {names[page[1]]} on day {page[2]}."')
+                self.known[i].update(page[:2])
             box = [inbox[i][k] for k in self.rng.permutation(len(inbox[i]))]
             text.append('Messages to you:\n' + '\n'.join(box) if box else 'No messages came for you.')
             self.news[i] = ['\n'.join(text)]

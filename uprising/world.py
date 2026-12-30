@@ -25,6 +25,7 @@ class World:
     knows: list             # per citizen, the days whose guard they know about, private
     hubs: list = field(default_factory=list)
     files: str = ''         # the informer game: everyone wants the Regent gone, and files are 'sealed' or 'opened'
+    leaks: bool = False     # the informer game: each night one page of the files reaches a random citizen
     reach: bool = False     # may write to anyone whose name they have heard, not only to neighbours
 
     @property

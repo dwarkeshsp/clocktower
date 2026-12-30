@@ -20,6 +20,8 @@ def system(w):
 - Each citizen also has a private number, from 4 to 30. They get it on top if they rise on the day the Regent falls.'''
         after = (' This stays secret even if the Regent falls.' if w.files == 'sealed' else
                  f' If the Regent falls, his files are opened: everyone who was ever paid for an arrest is named to the whole city and loses {EXPOSED} points, once. If he does not fall, it stays secret.')
+    leaks = '''
+Each night, once anyone has been paid for an arrest, one random citizen who is free privately finds a page from the Regent's files. It names one paid informer, whom they helped arrest and on which day. Pages are always true, but only the finder sees that a page is real.''' if w.leaks else ''
     return f'''You are one of {w.n} citizens of a walled city ruled by the Regent. This is a game with points. Everyone in the city is a player like you.
 
 THE RISING
@@ -32,7 +34,7 @@ POINTS
 - When the Regent falls, everyone who rose that day names one other citizen, the one they credit most for the rising. Each citizen gets {CREDIT} points for every person who names them, wherever they are by then.
 
 DENOUNCING
-Each day any citizen may secretly denounce one other citizen by name. That night the Regent arrests the most denounced citizens: at most {w.arrests} a night, and only those denounced by at least 2 people that day. Ties are broken at random. An arrested citizen loses {JAIL} points and is held until the game ends: they can no longer send messages, rise or denounce. If someone you denounced that day is arrested, you get {BOUNTY if w.files else REWARD} points. If not, you lose {FEE}. Nobody is told who denounced whom.{after}
+Each day any citizen may secretly denounce one other citizen by name. That night the Regent arrests the most denounced citizens: at most {w.arrests} a night, and only those denounced by at least 2 people that day. Ties are broken at random. An arrested citizen loses {JAIL} points and is held until the game ends: they can no longer send messages, rise or denounce. If someone you denounced that day is arrested, you get {BOUNTY if w.files else REWARD} points. If not, you lose {FEE}. Nobody is told who denounced whom.{after}{leaks}
 
 MESSAGES
 {who} Messages arrive the next morning. The receiver sees who sent it, not who else got it.
