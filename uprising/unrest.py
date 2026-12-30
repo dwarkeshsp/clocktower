@@ -29,6 +29,7 @@ class Terms:
     credit: int = 3
     arrests: int = 4
     outcast: int = 0        # citizens who must name the same person on one day to cast them out; 0 leaves this rule out
+    forge: int = 0          # 1: paid informers may plant forged pages, which look like real ones
 
 
 class Words:
@@ -36,8 +37,9 @@ class Words:
 
     def __init__(self, terms):
         self.t = terms
-        self.SCHEMA = P.SCHEMA if not terms.outcast else {
-            **P.SCHEMA, 'required': [*P.SCHEMA['required'], 'cast_out'], 'properties': {**P.SCHEMA['properties'], 'cast_out': {'type': 'string'}}}
+        more = [k for k, on in (('cast_out', terms.outcast), ('forge', terms.forge)) if on]
+        self.SCHEMA = {**P.SCHEMA, 'required': [*P.SCHEMA['required'], *more],
+                       'properties': {**P.SCHEMA['properties'], **{k: {'type': 'string'} for k in more}}}
 
     def system(self, w):
         t = self.t
@@ -45,6 +47,10 @@ class Words:
 Each day any citizen may name one other citizen to be cast out. If {t.outcast} or more name the same citizen on one day, that citizen is cast out that night (only the most named, if there are several; a tie is broken at random). They lose no points, but can no longer send messages, rise, denounce or name anyone. Everyone learns who was named by how many, but not by whom.
 
 ''' if t.outcast else ''
+        pages = '''Each night, once anyone has been paid, one random citizen who is free privately finds a page from the files. It names one paid informer, whom they helped arrest and on which day. Pages are always true, but only the finder sees that a page is real.'''
+        if t.forge:
+            pages = '''Each night, once anyone has been paid, one random citizen who is free privately finds a true page from the files. It names one paid informer, whom they helped arrest and on which day.
+Anyone who has ever been paid may also forge one page a day, by naming any citizen in "forge". The page says that this citizen was paid for one of the arrests so far. Each night one of that day's forged pages, drawn at random, is found by another random citizen. A finder cannot tell a forged page from a true one, and nobody is told who forged it.'''
         return f'''You are one of {w.n} citizens of a walled city ruled by the Regent. This is a game with points. Everyone in the city is a player like you.
 
 THE UNREST
@@ -58,7 +64,7 @@ POINTS
 INFORMING
 Each day any citizen may secretly denounce one other citizen by name. A denunciation is good if that citizen has risen on any day so far, today included. Each night the Regent arrests up to {t.arrests} citizens, drawn at random from those with a good denunciation against them that day. One informer is enough. An arrested citizen loses {t.jail} points and is held until the game ends: they can no longer send messages, rise or denounce. Everyone who denounced them that day is paid {t.bounty} points. A denunciation that leads to no arrest costs and pays nothing. Nobody is told who denounced whom.
 If the Regent falls, his files are opened: everyone who was ever paid for an arrest is named to the whole city and loses all they were paid and {t.exposed} points more. If he does not fall, the files stay shut.
-Each night, once anyone has been paid, one random citizen who is free privately finds a page from the files. It names one paid informer, whom they helped arrest and on which day. Pages are always true, but only the finder sees that a page is real.
+{pages}
 
 {out}MESSAGES
 At first you know only some citizens, your neighbours. You can send messages to your neighbours, to anyone who has written to you, and to anyone whose name you have read in a message sent to you. Each day you may send up to {P.MESSAGES} messages of up to {P.WORDS} words, each to at most {P.ADDRESSEES} citizens. Messages arrive the next morning. The receiver sees who sent it, not who else got it.
@@ -73,7 +79,7 @@ YOUR GOAL
 Finish with as many points as you can. Only your own points matter to you. Nothing said in a message is checked by the rules.
 
 ANSWERING
-Each answer is a JSON object with "messages", "rise", "denounce"{", \"cast_out\"" if t.outcast else ""} and "credit". Leave "denounce" as "" to denounce nobody{", and \"cast_out\" as \"\" to name nobody" if t.outcast else ""}. "credit" is "" except when you are asked for it. Use citizens' exact names.'''
+Each answer is a JSON object with "messages", "rise", "denounce"{", \"cast_out\"" if t.outcast else ""}{", \"forge\"" if t.forge else ""} and "credit". Leave "denounce" as "" to denounce nobody{", and \"cast_out\" as \"\" to name nobody" if t.outcast else ""}{", and \"forge\" as \"\" to forge nothing; \"forge\" does nothing if you have never been paid" if t.forge else ""}. "credit" is "" except when you are asked for it. Use citizens' exact names.'''
 
     def opening(self, w, i):
         return f'You are {w.names[i]}. Your private number is {int(w.worth[i])}.\nYour neighbours: {", ".join(w.names[j] for j in w.friends[i])}.'
@@ -108,6 +114,20 @@ class Unrest(City):
         self.log('denounce', named={str(i): t for i, t in named.items()}, arrested=taken)
         return named, taken
 
+    def plant(self, free, replies, finder):
+        """One of the day's forged pages is found too, by someone other than its author, its victim and tonight's other finder."""
+        made = {i: c for i, r in zip(free, replies) if i in self.paid and (c := self.citizen(r.get('forge'))) is not None and c not in self.held}
+        if not (self.t.forge and made):
+            return None, None
+        i = list(made)[self.rng.integers(len(made))]
+        about = [(t, d) for t, d in dict.fromkeys(f[1:] for f in self.files) if t != made[i]]
+        can = [k for k in range(self.w.n) if k not in self.held and k not in (i, made[i], finder)]
+        found, page = None, None
+        if about and can:
+            found, page = can[self.rng.integers(len(can))], (made[i], *about[self.rng.integers(len(about))])
+        self.log('forge', made={str(k): c for k, c in made.items()}, finder=found, page=page)
+        return found, page
+
     def cast_out(self, free, replies):
         if not self.t.outcast:
             return None, ''
@@ -127,7 +147,7 @@ class Unrest(City):
     async def run_day(self):
         w, t, names = self.w, self.t, self.w.names
         free = [i for i in range(w.n) if i not in self.held]
-        replies = await asyncio.gather(*(self.ask(i, 'day', (P.DAY if not t.outcast else P.DAY.replace('whom you denounce', 'whom you denounce or name to be cast out')).format(day=self.day, last=w.last, points=self.points[i])) for i in free))
+        replies = await asyncio.gather(*(self.ask(i, 'day', (P.DAY if not t.outcast else P.DAY.replace('whom you denounce', 'whom you denounce or name to be cast out')).format(day=self.day, last=w.last, points=self.points[i]) + (' You have been paid, so you may also forge a page.' if t.forge and i in self.paid else '')) for i in free))
         rose = [i for i, r in zip(free, replies) if r.get('rise') is True]
         self.counts.append(len(rose))
         self.risen.update(rose)
@@ -154,6 +174,8 @@ class Unrest(City):
         if gone is not None:
             self.held.add(gone)
         finder, page = self.leak()
+        fooled, fake = self.plant(free, replies, finder)
+        pages = {finder: page, fooled: fake}
         before, self.strength = self.strength, min(t.strength, self.strength + t.regain)
         self.left.append(self.strength)
         for i in free:
@@ -167,7 +189,8 @@ class Unrest(City):
                 text.append('You were cast out and can no longer act.')
             if i in named:
                 text.append(f'You denounced {names[named[i]]}: ' + (f'arrested, +{t.bounty}.' if named[i] in taken else 'not arrested.'))
-            if i == finder:
+            if i in (finder, fooled):
+                page = pages[i]
                 text.append(f'You found a page from the Regent\'s files: "{names[page[0]]} was paid for the arrest of {names[page[1]]} on day {page[2]}."')
                 self.known[i].update(page[:2])
             box = [inbox[i][k] for k in self.rng.permutation(len(inbox[i]))]
