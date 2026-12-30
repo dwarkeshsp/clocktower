@@ -290,7 +290,7 @@ class PaceTest(unittest.TestCase):
         self.assertFalse(Settings.from_env({'PLAY_PROBES': '0'}).probes)
 
     def test_only_play_changes_the_cli_default_effort(self):
-        """The benchmark commands keep --effort high; only `play` leaves it to the play server."""
+        """The benchmark commands keep --effort low; only `play` leaves it to the play server."""
         from clocktower import cli
         got = {}
         with mock.patch('clocktower.web.main', side_effect=lambda a_: got.update(play=a_.effort)), \
@@ -299,7 +299,7 @@ class PaceTest(unittest.TestCase):
             cli.main(['play'])
             cli.main(['run', '--model', 'random'])
             cli.main(['play', '--effort', 'high'])
-        self.assertEqual(got['run'], 'high')
+        self.assertEqual(got['run'], 'low')
         self.assertEqual(got['play'], 'high')
         with mock.patch('clocktower.web.main', side_effect=lambda a_: got.update(play=a_.effort)):
             cli.main(['play'])
