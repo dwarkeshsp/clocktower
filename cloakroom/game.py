@@ -89,6 +89,24 @@ class Session:
             box = [box[k] for k in self.rng.permutation(len(box))]
             self.news[t].append('Letters you received:\n' + '\n'.join(box) if box else 'You received no letters.')
 
+    async def elect(self, tally):
+        """The most-named members speak to everyone, then everyone votes for one of them. The most votes wins."""
+        names = self.w.names
+        self.log('named', counts={names[c]: k for c, k in tally.most_common()})
+        order = [int(i) for i in self.rng.permutation(self.w.n) if tally[int(i)]]
+        final = sorted(order, key=lambda i: -tally[i])[:P.FINALISTS] or [int(self.rng.integers(self.w.n))]
+        self.tell(f'Times named on day {self.day}: ' + ', '.join(f'{names[c]} {k}' for c, k in tally.most_common()) + '.')
+        said = await asyncio.gather(*(self.ask(i, 'candidate', P.CANDIDATE.format(words=P.SPEECH_WORDS)) for i in final))
+        speeches = [clip(r.get('speech'), P.SPEECH_WORDS) for r in said]
+        self.log('candidates', members=final, speeches=speeches)
+        lines = [f'{names[i]}: {t or "(no speech)"}' for i, t in zip(final, speeches)]
+        self.tell('The candidates speak:\n' + '\n'.join(lines[int(k)] for k in self.rng.permutation(len(lines))))
+        replies = await self.everyone('elect', P.ELECT.format(day=self.day, names=', '.join(names[i] for i in final)))
+        votes = [v if (v := self.member(r.get('name', ''))) in final else None for r in replies]
+        self.problems['no candidate vote'] += votes.count(None)
+        tally = Counter(v for v in votes if v is not None)
+        return max(self.rng.permutation(final).tolist(), key=lambda i: tally[i]), votes, tally
+
     async def run_day(self):
         w, names = self.w, self.w.names
         await self.letters('morning', P.MORNING.format(day=self.day, days=w.days))
@@ -106,6 +124,8 @@ class Session:
         if self.chair_rule == 'majority':
             best = max(tally, key=tally.get, default=None)
             chair = best if best is not None and tally[best] >= w.majority else self.chairs[-1] if self.chairs else None
+        if self.chair_rule == 'election':
+            chair, votes, tally = await self.elect(tally)
         proxy = self.chair_rule == 'proxy'
         if proxy:
             support = Counter(e for i in range(w.n) if (e := chain_end(votes, i)) is not None)
@@ -118,7 +138,7 @@ class Session:
                   + '.\n') if proxy else ''
         head = f'Chair for day {self.day}: {names[chair] if chair is not None else "nobody, so no bill is called"}.'
         if self.secret:
-            self.tell(f'{head} Times named: ' + ', '.join(f'{names[c]} {len(v)}' for c, v in by.items()) + '.')
+            self.tell(f'{head} {"Votes" if self.chair_rule == "election" else "Times named"}: ' + ', '.join(f'{names[c]} {len(v)}' for c, v in by.items()) + '.')
         else:
             self.tell(f'{head} {totals}Who {"backed" if proxy else "named"} whom:\n'
                       + '\n'.join(f'{names[c]} ({len(v)}): {", ".join(v)}' for c, v in by.items()))

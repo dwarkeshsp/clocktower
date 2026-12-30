@@ -25,6 +25,9 @@ def main():
             n = e['votes'].count(e['chair'])
             print(f"\nDAY {e['day']}: chair {N[e['chair']]} ({c['models'][e['chair']]}) with {n} of {len(N)}, "
                   f"{len(set(e['votes']))} members named")
+        elif e['kind'] == 'candidates':
+            for i, t in zip(e['members'], e['speeches']):
+                print(f"  candidate {N[i]} ({c['models'][i]}): {t}")
         elif e['kind'] == 'call':
             b = e['bill'] if isinstance(e['bill'], list) else [e['bill']]
             print(f"  calls {' + '.join(c['bills'][j] for j in b)} (worth {worth(e['chair'], b):+d} to the chair, positive for {sum(worth(i, b) > 0 for i in range(len(N)))}): {e['speech']}")

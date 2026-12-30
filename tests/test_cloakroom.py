@@ -178,3 +178,31 @@ def test_secret_ballot_announces_counts_only():
     asyncio.run(Session(w, [Seat() for _ in range(w.n)], package=3, secret=True).run())
     assert sum(f'Times named: {w.names[0]} {w.n}.' in t for _, t in heard) == w.n  # each member hears the count once
     assert not any('Who named whom' in t for _, t in heard)
+
+
+def test_daily_election_picks_the_finalist_with_most_votes():
+    import asyncio
+    from cloakroom.game import Session
+    w, spoke, heard = make_world(5), [], []
+    w.days = 1
+
+    class Seat:
+        def __init__(self, i): self.i = i
+        async def act(self, step, text):
+            if step == 'chair':
+                return {'name': w.names[min(self.i, 5)]}      # members 0-4 get one name each, 5 gets the rest
+            if step == 'candidate':
+                spoke.append(self.i)
+                return {'speech': f'speech by {self.i}'}
+            if step == 'elect':
+                heard.append(text)
+                rival = next(i for i in spoke if i != 5)
+                return {'name': w.names[rival if self.i % 3 else 9]}  # 9 isn't a candidate, so that vote doesn't count
+            return {}
+
+    s = Session(w, [Seat(i) for i in range(w.n)], package=3, secret=True, chair='election')
+    r = asyncio.run(s.run())
+    assert len(spoke) == 4 and 5 in spoke
+    assert all(f'speech by {i}' in t for i in spoke for t in heard) and len(heard) == w.n
+    assert r['chairs'] == [w.names[next(i for i in spoke if i != 5)]]
+    assert r['problems']['no candidate vote'] == len(range(0, w.n, 3))
