@@ -20,7 +20,7 @@ from .world import make_world
 
 @dataclass
 class Terms:
-    strength: int = 170     # the Regent falls when this is worn down to 0; each riser takes off 1
+    strength: int = 190     # the Regent falls when this is worn down to 0; each riser takes off 1
     regain: int = 8         # what he gets back each night
     cost: int = 4           # to each riser, each day
     bounty: int = 10
@@ -28,9 +28,9 @@ class Terms:
     exposed: int = 20       # lost on top of everything the informer was paid
     credit: int = 3
     arrests: int = 4
-    outcast: int = 0        # citizens who must name the same person on one day to cast them out; 0 leaves this rule out
-    forge: int = 0          # 1: paid informers may plant forged pages, which look like real ones
-    band: int = 0           # 1: paid informers are told who the others are, and can write to them
+    outcast: int = 8        # citizens who must name the same person on one day to cast them out; 0 leaves this rule out
+    forge: int = 1          # 1: paid informers may plant forged pages, which look like real ones
+    band: int = 1           # 1: paid informers are told who the others are, and can write to them
 
 
 class Words:
@@ -213,6 +213,13 @@ def city(seed, citizens):
     return w
 
 
+def guests(world, models, each, turn):
+    """Which seats the compared models take. Each turn passes every seat on to the next model, so over
+    len(models) turns all of them play the same seats of the same city."""
+    seats = np.random.default_rng([world.seed, 11]).permutation(world.n)[:each * len(models)]
+    return {int(i): models[(k + turn) % len(models)] for k, i in enumerate(seats)}
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('out')
@@ -220,6 +227,10 @@ def main():
     a.add_argument('--citizens', type=int, default=60)
     a.add_argument('--pool', default='gpt-6.1-terra,claude-sonnet-5-6,claude-haiku-5-5,gpt-6-luna')
     a.add_argument('--effort', default='low')
+    a.add_argument('--guests', default='', help='models to compare, each given --each seats among the crowd')
+    a.add_argument('--each', type=int, default=4)
+    a.add_argument('--turn', type=int, default=0, help='0, 1, ...: who takes which of the guest seats')
+    a.add_argument('--guest-effort', default='medium')
     a.add_argument('--budget', type=float, default=5)
     a.add_argument('--parallel', type=int, default=0, help='calls at once; 0 for no limit')
     for k, v in Terms().__dict__.items():
@@ -228,8 +239,11 @@ def main():
     w = city(x.seed, x.citizens)
     terms = Terms(**{k: getattr(x, k) for k in Terms().__dict__})
     models, out = deal(w, x.pool.split(',')), Path(x.out)
+    seated = guests(w, x.guests.split(','), x.each, x.turn) if x.guests else {}
+    for i, m in seated.items():
+        models[i] = m
     ledger = llm.Ledger(out.parent / f'{out.name}.ledger.jsonl', cap=x.budget)
-    r = asyncio.run(play(out, w, models, {'*': x.effort}, ledger, parallel=x.parallel, words=Words(terms), game=lambda *s: Unrest(*s, terms=terms), extra={'terms': terms.__dict__}))
+    r = asyncio.run(play(out, w, models, {'*': x.effort}, ledger, parallel=x.parallel, seat_effort={i: x.guest_effort for i in seated}, words=Words(terms), game=lambda *s: Unrest(*s, terms=terms), extra={'terms': terms.__dict__, 'guests': {str(i): m for i, m in seated.items()}}))
     pts = {m: round(float(np.mean([p for p, k in zip(r['points'], models) if k == m])), 1) for m in sorted(set(models))}
     inf = Counter(models[i] for i in r['informers'])
     print(f'{out.name}: fell={r["fell"]} day {r["days"]}/{w.last} rose {r["counts"]} held {r["held"]} informers {dict(inf)} points {pts} '
