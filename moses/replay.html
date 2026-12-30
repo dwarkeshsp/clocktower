@@ -42,7 +42,7 @@ const D=/*DATA*/null,$=i=>document.getElementById(i),e=s=>String(s).replace(/[&<
 const model=Object.fromEntries(D.heads.map(h=>[h.name,h.model])),nm=n=>model[n]?`${e(n)} (${e(model[n])})`:e(n);
 const dist=['Northgate','Eastmoor','Harborside','Millfield','Southbank','Westhill','Oldtown'],max=D.dream[0].reduce((a,d)=>a+d[2],0);
 const cast=[];{const now={};for(const y of D.years){for(const n of y.new)now[n.role]=n.who;cast.push({...now})}}
-$('t').textContent=D.title;$('lede').textContent=D.lede;$('r').max=D.years.length-1;$('r').value=D.years.length-1;
+$('t').textContent=D.title;$('lede').textContent=D.lede;$('r').max=D.years.length-1;$('r').value=D.start-1;
 $('who').innerHTML='<option value="">Everyone</option>'+D.heads.map(h=>`<option value="${e(h.name)}">${nm(h.name)}</option>`).join('')+'<option value="*">Mayor and council</option>';
 function draw(){const i=+$('r').value,y=D.years[i],was=i?D.years[i-1].works:{},c=cast[i];$('y').textContent='Year '+y.year;
 $('map').innerHTML=dist.map(d=>`<div class="d"><b>${d}</b><div class="lots">${[1,2,3].map(k=>{const l=d+' '+k,w=y.works[l],o=was[l];if(!w)return `<div class="lot" title="${l}"></div>`;

@@ -55,10 +55,11 @@ def main():
     a.add_argument('out')
     a.add_argument('--title', default='The appointed five')
     a.add_argument('--lede', default='')
+    a.add_argument('--start', type=int, default=1, help='the year the page opens on')
     x = a.parse_args()
     d = Path(x.game)
     c = json.loads((d / 'config.json').read_text())
-    data = {'title': x.title, 'lede': x.lede, 'heads': [{'name': n, 'model': LABEL.get(m, m)} for n, m in zip(c['heads'], c['models'])],
+    data = {'title': x.title, 'lede': x.lede, 'start': x.start, 'heads': [{'name': n, 'model': LABEL.get(m, m)} for n, m in zip(c['heads'], c['models'])],
             'dream': c['dream'], 'years': years(d)}
     page = (Path(__file__).parent / 'replay.html').read_text()
     Path(x.out).write_text(page.replace('/*DATA*/null', json.dumps(data, ensure_ascii=False).replace('</', '<\\/')))
