@@ -38,9 +38,9 @@ class World:
     def majority(self):
         return self.n // 2 + 1
 
-    def ceiling(self, i):
-        """The most member i could earn: its best bills, as many as there are days."""
-        v = np.sort(self.value[i])[::-1][:self.days]
+    def ceiling(self, i, package=1):
+        """The most member i could earn: its best bills, as many as the days allow."""
+        v = np.sort(self.value[i])[::-1][:self.days * package]
         return int(v[v > 0].sum())
 
 

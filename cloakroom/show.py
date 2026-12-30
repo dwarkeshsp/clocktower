@@ -9,7 +9,8 @@ def main():
     a.add_argument('run'); a.add_argument('--letters', action='store_true'); a.add_argument('--member')
     a.add_argument('--day', type=int)
     x = a.parse_args()
-    d = Path(x.run); c = json.loads((d / 'config.json').read_text()); N, B, V = c['names'], c['bills'], c['value']
+    d = Path(x.run); c = json.loads((d / 'config.json').read_text()); N, V = c['names'], c['value']
+    worth = lambda i, b: sum(V[i][j] for j in b)
     for line in (d / 'events.jsonl').read_text().splitlines():
         e = json.loads(line)
         if x.day and e['day'] != x.day:
@@ -25,13 +26,13 @@ def main():
             print(f"\nDAY {e['day']}: chair {N[e['chair']]} ({c['models'][e['chair']]}) with {n} of {len(N)}, "
                   f"{len(set(e['votes']))} members named")
         elif e['kind'] == 'call':
-            b = e['bill']
-            print(f"  calls {B[b]} (worth {V[e['chair']][b]:+d} to the chair, positive for {sum(v[b] > 0 for v in V)}): {e['speech']}")
+            b = e['bill'] if isinstance(e['bill'], list) else [e['bill']]
+            print(f"  calls {' + '.join(c['bills'][j] for j in b)} (worth {worth(e['chair'], b):+d} to the chair, positive for {sum(worth(i, b) > 0 for i in range(len(N)))}): {e['speech']}")
         elif e['kind'] == 'vote':
-            b = e['bill']; yes = e['yes']
+            b = e['bill'] if isinstance(e['bill'], list) else [e['bill']]; yes = e['yes']
             print(f"  {'PASSED' if e['passed'] else 'FAILED'} {len(yes)}-{len(N) - len(yes)}; "
-                  f"{sum(V[i][b] < 0 for i in yes)} voted yes against their own numbers, "
-                  f"{sum(V[i][b] > 0 for i in range(len(N)) if i not in yes)} voted no against them")
+                  f"{sum(worth(i, b) < 0 for i in yes)} voted yes against their own numbers, "
+                  f"{sum(worth(i, b) > 0 for i in range(len(N)) if i not in yes)} voted no against them")
     if (d / 'result.json').exists():
         r = json.loads((d / 'result.json').read_text())
         print('\nPOINTS', sorted(((p, n, m, c_) for p, n, m, c_ in zip(r['points'], N, c['models'], r['ceiling'])), reverse=True))

@@ -108,3 +108,57 @@ def test_every_member_sees_the_whole_roster_in_their_own_order():
     rosters = [P.opening(w, i).split('in no particular order:\n')[1] for i in range(w.n)]
     assert len(set(rosters)) == w.n
     assert all(sorted(n for line in r.splitlines() for n in line.split(': ')[1].split(', ')) == w.names for r in rosters)
+
+
+def test_support_and_votes_pass_along_chains():
+    from cloakroom.game import cast, chain_end
+    back = [1, 2, 2, 4, 3, None]  # 0 -> 1 -> 2 (backs self); 3 <-> 4 circle; 5 blank
+    assert [chain_end(back, i) for i in range(6)] == [2, 2, 2, None, None, None]
+    votes = ['follow', 'follow', 'yes', 'follow', 'follow', 'follow']
+    assert [cast(back, votes, i) for i in range(6)] == [True, True, True, False, False, False]
+    votes[1] = 'no'
+    assert not cast(back, votes, 0)
+
+
+def test_proxy_session_elects_through_a_chain_and_passes_by_following():
+    import asyncio
+    from cloakroom.game import Session
+    w, heard = make_world(5), []
+
+    class Seat:
+        def __init__(self, i): self.i = i
+        async def act(self, step, text):
+            heard.append(text)
+            if step == 'chair':
+                return {'name': w.names[0 if self.i in (0, 1) else 1]}  # everyone else backs 1, who passes it on to 0
+            if step == 'call':
+                return {'name': w.bills[0]}
+            return {'vote': 'yes' if self.i == 0 else 'follow'} if step == 'vote' else {}
+
+    w.days = 1
+    s = Session(w, [Seat(i) for i in range(w.n)], chair='proxy')
+    r = asyncio.run(s.run())
+    assert r['chairs'] == [w.names[0]] and r['passed'] == [w.bills[0]]
+    assert f'counting support passed on: {w.names[0]} {w.n}.' in ''.join(heard)
+
+
+def test_package_passes_or_fails_as_one():
+    import asyncio
+    from cloakroom.game import Session
+    w = make_world(5)
+    w.days, votes = 2, iter([w.majority - 1, w.majority])  # one yes short on day 1, enough on day 2
+
+    class Seat:
+        need = 0
+        def __init__(self, i): self.i = i
+        async def act(self, step, text):
+            if step == 'call':
+                Seat.need = next(votes)
+                return {'bills': [w.bills[2], w.bills[4], w.bills[4]]}
+            return {'name': w.names[0]} if step == 'chair' else {'vote': 'yes' if self.i < Seat.need else 'no'} if step == 'vote' else {}
+
+    s = Session(w, [Seat(i) for i in range(w.n)], package=2)
+    r = asyncio.run(s.run())
+    assert [e['passed'] for e in s.events if e['kind'] == 'vote'] == [False, True]
+    assert r['passed'] == [w.bills[2], w.bills[4]]
+    assert r['points'] == w.value[:, [2, 4]].sum(1).tolist()

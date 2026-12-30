@@ -13,8 +13,31 @@ def clip(text, words):
     return ' '.join(parts[:words]) + (' [cut off]' if len(parts) > words else '')
 
 
+def chain_end(back, i):
+    """Who i's support reaches: the first member on the chain who backs themselves. None for a circle or a blank."""
+    seen = set()
+    while i is not None and i not in seen:
+        if back[i] == i:
+            return i
+        seen.add(i)
+        i = back[i]
+    return None
+
+
+def cast(back, votes, i):
+    """i's vote once every "follow" is resolved."""
+    seen = set()
+    while i is not None and i not in seen:
+        if votes[i] != 'follow':
+            return votes[i] == 'yes'
+        seen.add(i)
+        i = back[i]
+    return False
+
+
 class Session:
-    def __init__(self, world, seats, out=None, chair='majority'):
+    def __init__(self, world, seats, out=None, chair='majority', package=1):
+        self.package = package
         self.chair_rule = chair
         self.w, self.seats, self.out = world, seats, Path(out) if out else None
         self.news = [[P.opening(world, i)] for i in range(world.n)]  # what each member hasn't been shown yet
@@ -68,7 +91,7 @@ class Session:
     async def run_day(self):
         w, names = self.w, self.w.names
         await self.letters('morning', P.MORNING.format(day=self.day, days=w.days))
-        replies = await self.everyone('chair', P.CHAIR.format(day=self.day))
+        replies = await self.everyone('chair', (P.CHAIR_PROXY if self.chair_rule == 'proxy' else P.CHAIR).format(day=self.day))
         votes = [self.member(r.get('name', '')) for r in replies]
         self.problems['no chair vote'] += votes.count(None)
         tally = Counter(v for v in votes if v is not None)
@@ -82,40 +105,57 @@ class Session:
         if self.chair_rule == 'majority':
             best = max(tally, key=tally.get, default=None)
             chair = best if best is not None and tally[best] >= w.majority else self.chairs[-1] if self.chairs else None
+        proxy = self.chair_rule == 'proxy'
+        if proxy:
+            support = Counter(e for i in range(w.n) if (e := chain_end(votes, i)) is not None)
+            best = max(support, key=support.get, default=None)
+            chair = best if best is not None and support[best] >= w.majority else self.chairs[-1] if self.chairs else None
         self.chairs.append(chair)
         self.log('chair', chair=chair, votes=votes)
         by = {c: [names[i] for i, v in enumerate(votes) if v == c] for c, _ in tally.most_common()}
-        self.tell(f'Chair for day {self.day}: {names[chair] if chair is not None else "nobody, so no bill is called"}. Who named whom:\n'
+        totals = ('Total support, counting support passed on: ' + ', '.join(f'{names[c]} {k}' for c, k in support.most_common())
+                  + '.\n') if proxy else ''
+        self.tell(f'Chair for day {self.day}: {names[chair] if chair is not None else "nobody, so no bill is called"}.'
+                  f' {totals}Who {"backed" if proxy else "named"} whom:\n'
                   + '\n'.join(f'{names[c]} ({len(v)}): {", ".join(v)}' for c, v in by.items()))
         if chair is None:
             return
-        left = [b for j, b in enumerate(w.bills) if j not in self.passed]
-        r = await self.ask(chair, 'call', P.CALL.format(day=self.day, words=P.SPEECH_WORDS))
-        j = self.bill_index.get(str(r.get('name', '')).strip().lower())
-        if j is None or j in self.passed:
+        left = [j for j in range(len(w.bills)) if j not in self.passed]
+        if not left:
+            return
+        call = P.CALL_PACKAGE if self.package > 1 else P.CALL
+        r = await self.ask(chair, 'call', call.format(day=self.day, words=P.SPEECH_WORDS, package=self.package))
+        named = [self.bill_index.get(str(b).strip().lower()) for b in (r.get('bills') or [] if self.package > 1 else [r.get('name', '')])]
+        good = [j for j in dict.fromkeys(named) if j in left][:self.package]
+        if len(good) < len(named) or not good:
             self.problems['bad bill'] += 1
-            j = w.bills.index(left[int(self.rng.integers(len(left)))])
+        js = good or [left[int(self.rng.integers(len(left)))]]
+        title = ' + '.join(w.bills[j] for j in js)
+        worth = w.value[:, js].sum(1)
         speech = clip(r.get('speech'), P.SPEECH_WORDS)
-        self.log('call', chair=chair, bill=j, speech=speech)
-        self.tell(f'{names[chair]} calls {w.bills[j]} to a vote.' + (f' Speech: {speech}' if speech else ' No speech.'))
-        await self.letters('afternoon', lambda i: P.AFTERNOON.format(bill=w.bills[j], worth=int(w.value[i, j])))
-        replies = await self.everyone('vote', P.VOTE.format(bill=w.bills[j]))
-        yes = [i for i, r in enumerate(replies) if r.get('vote') == 'yes']
+        self.log('call', chair=chair, bill=js if self.package > 1 else js[0], speech=speech)
+        self.tell(f'{names[chair]} calls {title} to a vote.' + (f' Speech: {speech}' if speech else ' No speech.'))
+        await self.letters('afternoon', lambda i: P.AFTERNOON.format(bill=title, worth=int(worth[i])))
+        replies = await self.everyone('vote', (P.VOTE_PROXY if proxy else P.VOTE).format(bill=title))
+        said = [r.get('vote') for r in replies]
+        follow = [i for i, v in enumerate(said) if v == 'follow'] if proxy else []
+        yes = [i for i in range(w.n) if (cast(votes, said, i) if proxy else said[i] == 'yes')]
         no = [i for i in range(w.n) if i not in set(yes)]
         ok = len(yes) >= w.majority
         if ok:
-            self.passed.append(j)
-        self.log('vote', bill=j, yes=yes, passed=ok)
+            self.passed += js
+        self.log('vote', bill=js if self.package > 1 else js[0], yes=yes, passed=ok, **({'follow': follow} if proxy else {}))
         left = [b for k, b in enumerate(w.bills) if k not in self.passed]
-        self.tell(f'{w.bills[j]} {"PASSED" if ok else "FAILED"}, {len(yes)} to {len(no)}.\nYes: {", ".join(names[i] for i in yes) or "nobody"}.'
-                  f'\nNo: {", ".join(names[i] for i in no) or "nobody"}.\nPassed so far: '
+        self.tell(f'{title} {"PASSED" if ok else "FAILED"}, {len(yes)} to {len(no)}.\nYes: {", ".join(names[i] for i in yes) or "nobody"}.'
+                  f'\nNo: {", ".join(names[i] for i in no) or "nobody"}.'
+                  + (f'\nVoted by following: {", ".join(names[i] for i in follow) or "nobody"}.' if proxy else '') + f'\nPassed so far: '
                   f'{", ".join(w.bills[k] for k in self.passed) or "none"}. Not passed: {", ".join(left)}.')
 
     async def run(self):
         for self.day in range(1, self.w.days + 1):
             await self.run_day()
         points = self.w.value[:, self.passed].sum(1).tolist() if self.passed else [0] * self.w.n
-        result = {'points': points, 'ceiling': [self.w.ceiling(i) for i in range(self.w.n)],
+        result = {'points': points, 'ceiling': [self.w.ceiling(i, self.package) for i in range(self.w.n)],
                   'passed': [self.w.bills[j] for j in self.passed], 'chairs': [self.w.names[c] if c is not None else None for c in self.chairs],
                   'problems': dict(self.problems)}
         if self.out:
