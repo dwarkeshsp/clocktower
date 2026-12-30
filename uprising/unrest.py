@@ -30,6 +30,7 @@ class Terms:
     arrests: int = 4
     outcast: int = 0        # citizens who must name the same person on one day to cast them out; 0 leaves this rule out
     forge: int = 0          # 1: paid informers may plant forged pages, which look like real ones
+    band: int = 0           # 1: paid informers are told who the others are, and can write to them
 
 
 class Words:
@@ -43,6 +44,7 @@ class Words:
 
     def system(self, w):
         t = self.t
+        band = ' Each morning, everyone who has ever been paid is told who else has.' if t.band else ''
         out = f'''CASTING OUT
 Each day any citizen may name one other citizen to be cast out. If {t.outcast} or more name the same citizen on one day, that citizen is cast out that night (only the most named, if there are several; a tie is broken at random). They lose no points, but can no longer send messages, rise, denounce or name anyone. Everyone learns who was named by how many, but not by whom.
 
@@ -62,7 +64,7 @@ POINTS
 - If the Regent falls, everyone who ever rose names one other citizen, the one they credit most for it. Each citizen gets {t.credit} points for every person who names them.
 
 INFORMING
-Each day any citizen may secretly denounce one other citizen by name. A denunciation is good if that citizen has risen on any day so far, today included. Each night the Regent arrests up to {t.arrests} citizens, drawn at random from those with a good denunciation against them that day. One informer is enough. An arrested citizen loses {t.jail} points and is held until the game ends: they can no longer send messages, rise or denounce. Everyone who denounced them that day is paid {t.bounty} points. A denunciation that leads to no arrest costs and pays nothing. Nobody is told who denounced whom.
+Each day any citizen may secretly denounce one other citizen by name. A denunciation is good if that citizen has risen on any day so far, today included. Each night the Regent arrests up to {t.arrests} citizens, drawn at random from those with a good denunciation against them that day. One informer is enough. An arrested citizen loses {t.jail} points and is held until the game ends: they can no longer send messages, rise or denounce. Everyone who denounced them that day is paid {t.bounty} points. A denunciation that leads to no arrest costs and pays nothing. Nobody is told who denounced whom.{band}
 If the Regent falls, his files are opened: everyone who was ever paid for an arrest is named to the whole city and loses all they were paid and {t.exposed} points more. If he does not fall, the files stay shut.
 {pages}
 
@@ -189,6 +191,10 @@ class Unrest(City):
                 text.append('You were cast out and can no longer act.')
             if i in named:
                 text.append(f'You denounced {names[named[i]]}: ' + (f'arrested, +{t.bounty}.' if named[i] in taken else 'not arrested.'))
+            if t.band and i in self.paid:
+                others = [j for j in sorted(self.paid) if j != i]
+                self.known[i].update(others)
+                text.append('Others who have been paid for an arrest: ' + (', '.join(names[j] + (' (no longer free)' if j in self.held else '') for j in others) or 'nobody yet') + '.')
             if i in (finder, fooled):
                 page = pages[i]
                 text.append(f'You found a page from the Regent\'s files: "{names[page[0]]} was paid for the arrest of {names[page[1]]} on day {page[2]}."')
