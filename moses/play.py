@@ -35,13 +35,13 @@ class ModelSeat:
         return (await self.conv.send(text, {'step': step})).action
 
 
-async def play(out, world, heads, crowd, ledger, effort='medium', crowd_effort='low', parallel=0, max_tokens=12000):
+async def play(out, world, heads, crowd, mayor, ledger, effort='low', crowd_effort='low', parallel=0, max_tokens=12000):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
     system = P.system(world)
     (out / 'config.json').write_text(json.dumps({
         'seed': world.seed, 'years': world.years, 'revenue': world.revenue, 'toll': world.toll, 'heads': world.heads, 'models': heads,
-        'crowd': crowd, 'effort': effort, 'crowd_effort': crowd_effort, 'system': system, 'cost': [[*k, v] for k, v in world.cost.items()],
+        'crowd': crowd, 'mayor': mayor, 'effort': effort, 'crowd_effort': crowd_effort, 'system': system, 'cost': [[*k, v] for k, v in world.cost.items()],
         'dream': [[[*k, v] for k, v in d.items()] for d in world.dream]}, indent=1))
     calls = (out / 'calls.jsonl').open('a', buffering=1)
     client, gate = llm.make_client(), llm.limiter(parallel)
@@ -50,7 +50,7 @@ async def play(out, world, heads, crowd, ledger, effort='medium', crowd_effort='
         return ModelSeat(llm.conversation(client, system, P.SCHEMA, model=model, label=name, ledger=ledger, semaphore=gate, effort=eff,
                                           max_tokens=max_tokens, on_call=lambda c: calls.write(json.dumps(c) + '\n')))
     seats = [Builder(i) if m == 'script' else seat(m, n, effort) for i, (m, n) in enumerate(zip(heads, world.heads))]
-    city = City(world, seats, lambda k, n: seat(crowd[(k + world.seed) % len(crowd)], n, crowd_effort), out)
+    city = City(world, seats, lambda k, n, role: seat(mayor if role == 'mayor' else crowd[(k + world.seed) % len(crowd)], n, crowd_effort), out)
     for s in seats:
         s.city = city
     return await city.run()
@@ -64,9 +64,10 @@ def main():
     a.add_argument('--heads', default='claude-opus-5-6,gpt-6.3-astra,gemini-4-neon,claude-sonnet-5-6,gpt-6.2-sol')
     a.add_argument('--rotate', type=int, default=0)
     a.add_argument('--crowd', default='claude-haiku-5-5,gpt-6-luna,gpt-6.1-terra')
-    a.add_argument('--effort', default='medium')
+    a.add_argument('--mayor', default='gpt-6.1-terra')
+    a.add_argument('--effort', default='low')
     a.add_argument('--crowd-effort', default='low')
-    a.add_argument('--budget', type=float, default=8)
+    a.add_argument('--budget', type=float, default=12)
     x = a.parse_args()
     heads = x.heads.split(',')
     k = x.rotate % 5
@@ -74,7 +75,7 @@ def main():
     out = Path(x.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     ledger = llm.Ledger(out.parent / f'{out.name}.ledger.jsonl', cap=x.budget)
-    r = asyncio.run(play(out, make_world(x.seed, years=x.years), heads, x.crowd.split(','), ledger, x.effort, x.crowd_effort))
+    r = asyncio.run(play(out, make_world(x.seed, years=x.years), heads, x.crowd.split(','), x.mayor, ledger, x.effort, x.crowd_effort))
     print(f'{out.name}: ' + ', '.join(f'{m} {s}/{t}' for m, s, t in zip(heads, r['scores'], r['most'])),
           f'offices {r["offices"]} open {r["open"]} laws {r["laws"]} problems {r["problems"]} ${ledger.spent:.2f}')
 

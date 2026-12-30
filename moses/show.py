@@ -21,6 +21,8 @@ for e in map(json.loads, (d / 'events.jsonl').open()):
         print(f'  allotted {e["allot"]} left {e["left"]}')
     elif k == 'appoint':
         print(f'  MAYOR MOVES {e["office"]}: {who(e["old"])} -> {who(e["new"])}')
+    elif k == 'vacant':
+        print(f'  UP FOR APPOINTMENT: {e["offices"]}')
     elif k == 'blocked':
         print(f'  BLOCKED BY TENURE: {e["office"]} stays with {who(e["holder"])}, not {who(e["person"])}')
     elif k == 'bonds':

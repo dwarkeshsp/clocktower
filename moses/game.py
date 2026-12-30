@@ -32,7 +32,7 @@ class Office:
 
 class City:
     def __init__(self, world, heads, official, out=None):
-        """heads: 5 seats. official(k, name): the seat of the k-th official to arrive."""
+        """heads: 5 seats. official(k, name, role): the seat of the k-th official to arrive."""
         self.w, self.new_seat, self.out = world, official, Path(out) if out else None
         self.offices = {n: Office(n, i) for i, n in enumerate(OFFICES)}
         self.heads = [Player(n, 'commissioner', s, P.commissioner(world, i, OFFICES[i]))
@@ -180,7 +180,7 @@ class City:
         k, self.arrived = self.arrived, self.arrived + 1
         name = self.w.pool[k]
         taste, wish = tastes(self.w, k, role == 'mayor')
-        p = Player(name, role, self.new_seat(k, name), P.official(self.w, name, role, start, end, taste, wish), taste, wish, end)
+        p = Player(name, role, self.new_seat(k, name, role), P.official(self.w, name, role, start, end, taste, wish), taste, wish, end)
         self.log('arrive', who=name, role=role, end=end, taste=taste, wish=wish)
         return p
 
@@ -250,8 +250,8 @@ class City:
         return [n for n in OFFICES if n != office and (n, office, lot) not in self.permits
                 and any(c['district'] in ('all', d) for c in self.in_force('PERMIT', n))]
 
-    async def rule(self):
-        r = await self.ask(self.mayor, 'mayor', P.MAYOR.format(year=self.year, treasury=self.treasury))
+    async def rule(self, fill=''):
+        r = await self.ask(self.mayor, 'mayor', P.MAYOR.format(year=self.year, treasury=self.treasury, fill=fill))
         said = []
         for a in r.get('appoint') or []:
             o, h = self.find(a.get('office'), OFFICES), self.find(a.get('person'), self.heads)
@@ -340,7 +340,14 @@ class City:
         self.elections()
         paid = self.income()
         self.tell(self.record() + ('\n' + '\n'.join(paid) if paid else ''))
-        bills = [await self.rule()]
+        fill = ''
+        if y > 1 and (y - 1) % self.w.term == 0:
+            up = ', '.join(n for n in OFFICES if not self.in_force('TENURE', n)) or 'none'
+            rs = await asyncio.gather(*(self.ask(h, 'greet', P.GREET.format(year=y, open=up)) for h in self.heads))
+            self.post(self.heads, rs)
+            self.log('vacant', offices=up)
+            fill = '' if up == 'none' else P.FILL.format(open=up)
+        bills = [await self.rule(fill)]
         for i, h in enumerate(self.heads):
             if any(o.holder == i for o in self.offices.values()):
                 h.news.append(self.accounts(i))

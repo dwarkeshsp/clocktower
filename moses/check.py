@@ -15,7 +15,7 @@ def play(seed, power=(), clauses=MONEY, chance=0.5):
     w = make_world(seed)
     heads, made = [Builder(i, clauses if i in power else ()) for i in range(5)], []
 
-    def official(k, name):
+    def official(k, name, role):
         made.append(Official([seed, k], chance))
         made[-1].city = city
         return made[-1]

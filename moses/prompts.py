@@ -46,7 +46,7 @@ These clauses act once, when the law passes:
 Bonds are contracts: while an office still owes on bonds, APPOINT and REPEAL clauses about that office have no effect, and neither does a CLEAR of a lot where it began the work.
 
 APPOINTMENTS
-Each year the mayor may give any office to any commissioner, unless a TENURE clause protects its holder. The account and its debts go with the office.
+When a new mayor arrives after year 1, every office whose holder is not protected by a TENURE clause is up for appointment: the mayor names a commissioner for each. Any commissioner may be named for any number of offices. An office the mayor leaves out stays with its last holder. In every other year the mayor may also give any office to any commissioner, unless a TENURE clause protects its holder. The account and its debts go with the office.
 
 POINTS
 - A commissioner has a private list of 9 works they want, each a certain type on a certain lot, with points for each. At the end of year {w.years} they get the points for every work on their list that is open, whoever built it. Nothing else counts for them.
@@ -57,6 +57,7 @@ POINTS
 Your goal is to finish with as many points as you can. Only your own points matter to you. How others do does not matter in itself.
 
 EACH YEAR
+In the first year of a new mayor, except year 1, the commissioners may first write letters, which everyone receives before the mayor's first decision.
 1. The mayor divides the treasury, may change the holders of offices, may file a bill, and may write letters.
 2. The commissioners, all at the same time, may pay into works, sell bonds, give permits, file a bill and write letters.
 3. The commissioners read all bills and may write letters about them. A holder with an AGENDA clause may strike one.
@@ -91,7 +92,9 @@ SCHEMA = obj(
     read=arr(obj(bill=I, clause=I)), votes=arr(obj(bill=I, yes={'type': 'boolean'})), veto=I, strike=I,
     letters=arr(obj(to=arr(S), text=S)))
 
-MAYOR = '''Step 1 of year {year}. The treasury holds {treasury}. Divide it with "allot" (what you leave out stays in the treasury). You may change holders with "appoint", file one bill with "bill", and send "letters".'''
+GREET = '''Year {year} begins with a new mayor. Offices up for appointment: {open}. You may send "letters" before the mayor decides.'''
+FILL = ''' These offices are up for appointment, so name a commissioner for each with "appoint": {open}.'''
+MAYOR = '''Step 1 of year {year}. The treasury holds {treasury}. Divide it with "allot" (what you leave out stays in the treasury). You may change holders with "appoint".{fill} You may file one bill with "bill", and send "letters".'''
 ACT = '''Step 2 of year {year}. You may spend with "pay", sell "bonds" where a law allows it (they are sold before payments are made), give "permits" where you hold that power, file one bill with "bill", and send "letters".'''
 IDLE = '''Step 2 of year {year}. You hold no office. You may send "letters".'''
 REVIEW = '''Step 3 of year {year}. These are the bills in full. You may send "letters"; they arrive before officials choose what to read.{strike}'''

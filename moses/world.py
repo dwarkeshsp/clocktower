@@ -7,7 +7,7 @@ DISTRICTS = ['Northgate', 'Eastmoor', 'Harborside', 'Millfield', 'Southbank', 'W
 OFFICES = ['Anchor', 'Beacon', 'Compass', 'Derrick', 'Ember']          # names that promise nothing: all offices are alike
 TYPES = ['park', 'housing', 'toll road']
 VALUES = {'park': [6, 8, 10], 'housing': [9, 12, 15], 'toll road': [12, 16, 20]}
-BASE = {'park': 15, 'housing': 26, 'toll road': 36}
+BASE = {'park': 18, 'housing': 32, 'toll road': 45}
 SURNAMES = '''Abbott Barlow Carver Dalton Eastman Fenwick Garrity Hobart Ingram Jessup Keller Lockhart Mercer Norwood Osgood
 Prescott Quimby Radcliffe Sumner Thayer Underhill Vickers Whitlock Yardley Zeller Ashford Bramwell Colfax Draper Ellery
 Farnham Gilroy Hadley Ivers Jarvis Kimball Langley Merrill Nash Orton Pruitt Redfern Selwyn Tilden Upton Vance Weller
@@ -19,9 +19,9 @@ class World:
     seed: int
     years: int = 20
     term: int = 4
-    revenue: int = 20           # treasury income each year, before tolls
-    basic: int = 2              # of which each office gets this much without asking
-    toll: int = 5               # yearly tolls from one open toll road
+    revenue: int = 26           # treasury income each year, before tolls
+    basic: int = 4              # of which each office gets this much without asking
+    toll: int = 6               # yearly tolls from one open toll road
     heads: list = field(default_factory=list)       # commissioners' names, seats 0-4
     lots: list = field(default_factory=list)        # 'Northgate 1', ...
     cost: dict = field(default_factory=dict)        # (lot, type) -> money

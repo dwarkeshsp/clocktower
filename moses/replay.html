@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Moses game replay</title>
+<meta name="claude:search" content="Replay of a strategy game in which five AI office heads build a city over twenty years while mayors and councils come and go. Step through the years on a slider to see the city map fill in, who holds which office, every bill with its clauses, and the private letters.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Public+Sans:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffdf6,#12201d);--ink:light-dark(#14231f,#f1efe4);--soft:light-dark(#52625d,#a9b8b2);--line:light-dark(#d9d9c8,#30433e);
+--water:light-dark(#8ccbd0,#1d4a52);--land:light-dark(#f3ecd2,#24372f);--park:light-dark(#2c7d45,#4aa566);--housing:light-dark(#c4502c,#e0724c);--road:light-dark(#22282b,#d5d9d6);--sun:#f2b632}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Public Sans',system-ui,sans-serif;overflow-x:clip}
+.band{padding:28px max(4vw,16px)}.band>*{max-width:1200px;margin-inline:auto}
+h1,h2{font-family:'League Gothic',Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}h1{font-size:clamp(38px,6vw,60px)}h2{font-size:32px;margin-bottom:12px}
+#lede{max-width:68ch;margin-top:10px;margin-inline:auto}#lede{margin-inline:0}
+.sea{background:var(--water)}.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
+#map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.d{background:var(--land);border-radius:6px;padding:8px}.d b{font-size:14px;display:block;margin-bottom:6px;overflow-wrap:anywhere}
+.lots{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.lot{height:58px;border:1.5px dashed var(--soft);border-radius:3px;font-size:13px;line-height:1.15;padding:5px;position:relative;overflow:hidden}
+.lot.on{border-style:solid;color:light-dark(#fff,#0d1614);border-color:transparent}.park.on{background:var(--park)}.housing.on{background:var(--housing)}.toll.on{background:var(--road)}
+.lot.half{border-style:solid;color:var(--ink)}.park.half{border-color:var(--park)}.housing.half{border-color:var(--housing)}.toll.half{border-color:var(--road)}
+.key{margin:0;padding:8px;font-size:14px;line-height:1.35}.lot.fresh{outline:3px solid var(--sun)}
+.head{background:var(--bg);border-radius:6px;padding:10px 12px;margin-bottom:8px}.head p{margin:0;font-size:14px;color:var(--soft)}.head div:first-child{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.bar{height:8px;background:var(--line);margin:6px 0;border-radius:2px}.bar i{display:block;height:100%;background:var(--sun);border-radius:2px}
+.ctl{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--bg);padding:8px max(4vw,16px)}.ctl>div{display:flex;gap:12px;align-items:center;max-width:1200px;margin:auto}
+.ctl b{font:400 28px 'League Gothic',Impact,sans-serif;white-space:nowrap;width:78px}input[type=range]{flex:1;height:44px;accent-color:var(--sun)}
+button,select{font:inherit;min-height:44px;padding:0 14px;border-radius:4px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer}select{background:var(--bg);color:var(--ink);max-width:100%}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px}
+.bill,.let{border-top:1.5px solid var(--line);padding:12px 0}.bill h3{margin:0;font-size:17px}.bill p,.let p{margin:4px 0}.bill ul{margin:6px 0;padding-left:20px;font-size:15px}.bill .no{color:var(--soft)}
+.fate{font-weight:700}.passed .fate{color:var(--park)}small{font-size:14px;color:var(--soft)}mark{background:var(--sun);color:#14231f;padding:0 4px;border-radius:2px;font-size:14px}
+#news{padding-left:20px;margin:0}
+@media(max-width:860px){.top,.cols{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){#map{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<header class="band"><div><h1 id="t"></h1><p id="lede"></p></div></header>
+<div class="ctl"><div><button id="prev" aria-label="Previous year">‹</button><b id="y"></b><input id="r" type="range" min="0" aria-label="Year"><button id="next" aria-label="Next year">›</button></div></div>
+<section class="band sea"><div class="top"><div><div id="map"></div></div><div id="heads"></div></div></section>
+<section class="band"><div class="cols"><div><h2>Bills</h2><div id="bills"></div></div><div><h2>What happened</h2><p id="gov"></p><ul id="news"></ul></div></div></section>
+<section class="band"><div><h2>Private letters</h2><p><select id="who" aria-label="Whose letters"></select></p><div id="lets" class="cols" style="row-gap:0"></div></div></section>
+<script>{
+const D=/*DATA*/null,$=i=>document.getElementById(i),e=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const model=Object.fromEntries(D.heads.map(h=>[h.name,h.model])),nm=n=>model[n]?`${e(n)} (${e(model[n])})`:e(n);
+const dist=['Northgate','Eastmoor','Harborside','Millfield','Southbank','Westhill','Oldtown'],max=D.dream[0].reduce((a,d)=>a+d[2],0);
+const cast=[];{const now={};for(const y of D.years){for(const n of y.new)now[n.role]=n.who;cast.push({...now})}}
+$('t').textContent=D.title;$('lede').textContent=D.lede;$('r').max=D.years.length-1;$('r').value=D.years.length-1;
+$('who').innerHTML='<option value="">Everyone</option>'+D.heads.map(h=>`<option value="${e(h.name)}">${nm(h.name)}</option>`).join('')+'<option value="*">Mayor and council</option>';
+function draw(){const i=+$('r').value,y=D.years[i],was=i?D.years[i-1].works:{},c=cast[i];$('y').textContent='Year '+y.year;
+$('map').innerHTML=dist.map(d=>`<div class="d"><b>${d}</b><div class="lots">${[1,2,3,4].map(k=>{const l=d+' '+k,w=y.works[l],o=was[l];if(!w)return `<div class="lot" title="${l}"></div>`;
+return `<div class="lot ${w.type.split(' ')[0]} ${w.open?'on':'half'} ${!o||!!o.open!==!!w.open?'fresh':''}" title="${l}, begun by ${e(w.by)}">${e(w.type)}<br>${e(w.by)}</div>`}).join('')}</div></div>`).join('')+'<p class="key">Dashed lots are empty, outlined ones unfinished, filled ones open. Yellow frames mark what changed this year.</p>';
+$('heads').innerHTML=D.heads.map((h,k)=>{const os=Object.entries(y.offices).filter(([,o])=>o.holder===h.name);
+return `<div class="head"><div><span>${nm(h.name)}</span><span>${y.scores[k]} of ${max}</span></div><div class="bar"><i style="width:${100*y.scores[k]/max}%"></i></div><p>${os.map(([n,o])=>`${n}: ${o.cash} in hand${o.tolls?`, ${o.tolls} a year in tolls`:''}${o.bonds?`, ${o.bonds} bonds owed`:''}${o.tenure?`, tenure to year ${o.tenure}`:''}`).join('<br>')||'No office'}</p></div>`}).join('');
+$('bills').innerHTML=y.bills.map(b=>`<div class="bill ${b.passed?'passed':'no'}"><h3>${e(b.title)}</h3><p><small>${nm(b.by)}</small> <span class="fate">${e(b.fate||'')}</span></p><p>${e(b.summary)}</p><ul>${b.clauses.map((t,k)=>`<li>${e(t)} ${b.read[k]?`<small>read by ${b.read[k]}</small>`:'<mark>nobody read this</mark>'}</li>`).join('')}</ul></div>`).join('')||'<p>No bills this year.</p>';
+$('gov').innerHTML=`Mayor ${e(c.mayor)}${y.new.some(n=>n.role==='mayor')?', new this year,':''} had these to give: ${Object.entries(y.allot||{}).map(([o,m])=>`${m} to ${o}`).join(', ')||'nothing'}.`;
+$('news').innerHTML=y.news.map(n=>`<li>${n[0]==='move'?`<b>${e(n[1])}</b>`:e(n[1])}</li>`).join('')||'<li>Nothing was paid.</li>';
+const w=$('who').value,off=Object.values(c),ls=y.letters.filter(l=>!w||(w==='*'?off.includes(l[0]):l[0]===w||l[1].includes(w)));
+$('lets').innerHTML=ls.map(l=>`<div class="let"><b>${nm(l[0])}</b> <small>to ${l[1].map(nm).join(', ')}</small><p>${e(l[2])}</p></div>`).join('')||'<p>No letters.</p>'}
+const go=k=>{$('r').value=+$('r').value+k;draw()};$('r').oninput=draw;$('who').onchange=draw;$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);draw()
+}</script></body></html>

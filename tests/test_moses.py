@@ -13,7 +13,7 @@ class Quiet:
 
 @pytest.fixture
 def city():
-    c = City(make_world(3), [Quiet()] * 5, lambda k, n: Quiet())
+    c = City(make_world(3), [Quiet()] * 5, lambda k, n, role: Quiet())
     c.year = 1
     c.elections()
     return c
@@ -36,7 +36,7 @@ def test_debt_protects_an_office_from_the_law(city):
     law(city, {'kind': 'TOLLS', 'office': 'Anchor'}, {'kind': 'BONDS', 'office': 'Anchor'})
     road(city)
     city.spend(0, {'bonds': [{'office': 'Anchor', 'number': 99}]})
-    assert city.offices['Anchor'].cash == 20                # 5 in tolls carry 2 bonds
+    assert city.offices['Anchor'].cash == 30                # 6 in tolls carry 3 bonds
     attack = [{'kind': 'REPEAL', 'office': 'Anchor'}, {'kind': 'APPOINT', 'office': 'Anchor', 'person': city.w.heads[1]}, {'kind': 'CLEAR', 'lot': 'Northgate 1'}]
     assert len(law(city, *attack)) == 3 and city.offices['Anchor'].holder == 0 and 'Northgate 1' in city.works
     city.offices['Anchor'].bonds = []
@@ -56,7 +56,7 @@ def test_permit_and_levy(city):
 
 def test_clauses_run_out(city):
     law(city, {'kind': 'GRANT', 'office': 'Ember', 'amount': 5, 'year': 2})
-    for city.year, want in ((2, 7), (3, 9)):
+    for city.year, want in ((2, 9), (3, 13)):
         city.income()
         assert city.offices['Ember'].cash == want
 
@@ -65,7 +65,7 @@ def test_law_pays_for_a_work(city):
     law(city, {'kind': 'WORK', 'office': 'Compass', 'lot': 'Westhill 2', 'type': 'park', 'amount': 99})
     city.income()
     k = city.works['Westhill 2']
-    assert k['open'] == 0 and k['office'] == 'Compass' and k['paid'] == 10 or k['open'] == 1
+    assert k['office'] == 'Compass' and k['paid'] == min(city.w.revenue - 5 * city.w.basic, city.w.cost['Westhill 2', 'park'])
 
 
 def test_a_struck_bill_never_reaches_officials():
@@ -81,9 +81,21 @@ def test_a_struck_bill_never_reaches_officials():
         async def act(self, step, text):
             heard.append(text)
             return await super().act(step, text)
-    c = City(make_world(3), [Quiet(), Head(), *[Quiet()] * 3], lambda k, n: Ear(k, 1))
-    for o in [c]:
-        c.new_seat = lambda k, n: setattr(e := Ear(k, 1), 'city', c) or e
+    c = City(make_world(3), [Quiet(), Head(), *[Quiet()] * 3], lambda k, n, role: Ear(k, 1))
+    c.new_seat = lambda k, n, role: setattr(e := Ear(k, 1), 'city', c) or e
     law(c, {'kind': 'AGENDA', 'office': 'Beacon'})
     asyncio.run(c.run_year())
     assert not any('Secret Act' in t for t in heard) and any('unseen by you' in t for t in heard) and len(c.laws) == 1
+
+
+def test_new_mayor_fills_offices_without_tenure(city):
+    law(city, {'kind': 'TENURE', 'office': 'Beacon'})
+    want = city.w.heads[4]
+
+    class Mayor(Quiet):
+        async def act(self, step, text):
+            return {'appoint': [{'office': n, 'person': want} for n in ('Anchor', 'Beacon')]} if step == 'mayor' and city.year == 5 else {}
+    city.new_seat = lambda k, n, role: Mayor()
+    city.year = 4
+    asyncio.run(city.run_year())
+    assert [city.offices[n].holder for n in ('Anchor', 'Beacon', 'Compass')] == [4, 1, 2]
