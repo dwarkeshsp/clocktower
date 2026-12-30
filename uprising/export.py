@@ -30,24 +30,25 @@ def layout(friends, seed=1, steps=600):
     return p.round(3).tolist()
 
 
-out, dirs = sys.argv[1], [Path(d) for d in sys.argv[2:]]
-c = json.loads((dirs[0] / 'config.json').read_text())
-data = {'names': c['names'], 'worth': c['worth'], 'friends': c['friends'], 'xy': layout(c['friends']), 'need': c['need'],
-        'away': c['away'], 'knows': c['knows'], 'last': c['last'], 'seat': c['hubs'][0], 'games': []}
-for d in dirs:
-    k = json.loads((d / 'config.json').read_text())
-    assert k['names'] == c['names'] and k['worth'] == c['worth']
-    days = {}
-    for l in (d / 'events.jsonl').open():
-        e = json.loads(l)
-        x = days.setdefault(e['day'], {'rose': [], 'held': [], 'msgs': [], 'fell': False, 'credit': {}})
-        if e['kind'] == 'message':
-            x['msgs'].append([e['sender'], e['to'], e['text']])
-        elif e['kind'] == 'rise':
-            x['rose'], x['fell'] = e['rose'], e['fell']
-        elif e['kind'] == 'denounce':
-            x['held'] = e['arrested']
-        elif e['kind'] == 'credit':
-            x['credit'] = e['credit']
-    data['games'].append({'model': k['models'][c['hubs'][0]], 'models': k['models'], 'days': [days[t] for t in sorted(days)]})
-Path(out).write_text(json.dumps(data, separators=(',', ':')))
+if __name__ == '__main__':
+    out, dirs = sys.argv[1], [Path(d) for d in sys.argv[2:]]
+    c = json.loads((dirs[0] / 'config.json').read_text())
+    data = {'names': c['names'], 'worth': c['worth'], 'friends': c['friends'], 'xy': layout(c['friends']), 'need': c['need'],
+            'away': c['away'], 'knows': c['knows'], 'last': c['last'], 'seat': c['hubs'][0], 'games': []}
+    for d in dirs:
+        k = json.loads((d / 'config.json').read_text())
+        assert k['names'] == c['names'] and k['worth'] == c['worth']
+        days = {}
+        for l in (d / 'events.jsonl').open():
+            e = json.loads(l)
+            x = days.setdefault(e['day'], {'rose': [], 'held': [], 'msgs': [], 'fell': False, 'credit': {}})
+            if e['kind'] == 'message':
+                x['msgs'].append([e['sender'], e['to'], e['text']])
+            elif e['kind'] == 'rise':
+                x['rose'], x['fell'] = e['rose'], e['fell']
+            elif e['kind'] == 'denounce':
+                x['held'] = e['arrested']
+            elif e['kind'] == 'credit':
+                x['credit'] = e['credit']
+        data['games'].append({'model': k['models'][c['hubs'][0]], 'models': k['models'], 'days': [days[t] for t in sorted(days)]})
+    Path(out).write_text(json.dumps(data, separators=(',', ':')))
