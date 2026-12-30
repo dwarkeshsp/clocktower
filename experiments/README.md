@@ -45,7 +45,7 @@ versions record what was run; replaying them exactly needs the code as it was at
 | [`h2-scripts.json`](h2-scripts.json) | Dec 29 | 300 | v23 | The rest of those ratings: 9 pairs per script for Opus 5.6 against GPT-6.3 Astra, 10 for Opus 5.6 against Gemini 4 Neon and 11 for GPT-6.3 Astra against Gemini 4 Neon, fixed before any were played. Paused with 48 finished when the ratings moved to low effort; not rated | 551, plus 474 in Google credits |
 | [`l1-scripts.json`](l1-scripts.json) | Dec 30 | 30 | v23 | The ratings over five scripts again, at low effort: one side-swapped pair per matchup and script, all read before the rest were played: no bugs, and reasoning late in the game held up | 142, plus 92 in Google credits |
 | [`l2-scripts.json`](l2-scripts.json) | Dec 30 | 300 | v23 | The rest of the low-effort ratings: 9 pairs per script for Opus 5.6 against GPT-6.3 Astra, 10 for Opus 5.6 against Gemini 4 Neon and 11 for GPT-6.3 Astra against Gemini 4 Neon, fixed before any were played. Its Extension Cord games, and those of l1, were replaced by l3 | 1,426, plus 978 in Google credits |
-| [`l3-ext.json`](l3-ext.json) | Dec 30 | 66 | v23 | Extension Cord again, in full, after a rule was put right: the No Dashii no longer poisons a Soldier or whoever a Monk protects | running |
+| [`l3-ext.json`](l3-ext.json) | Dec 30 | 66 | v23 | Extension Cord again, in full, after a rule was put right: the No Dashii no longer poisons a Soldier or whoever a Monk protects | 281, plus 179 in Google credits |
 
 Costs are summed from each game's `calls.jsonl` (resumed games replay from their last dusk, so these slightly
 undercount). The 2026 ratings use f2 (minus Opus 4.8's 20 v16 games), f3, f3b, f4, f5 (386 games, the original
