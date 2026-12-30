@@ -24,11 +24,19 @@ class World:
     away: list              # the days the guard is away: only then can a rising succeed
     knows: list             # per citizen, the days whose guard they know about, private
     hubs: list = field(default_factory=list)
+    files: str = ''         # the informer game: everyone wants the Regent gone, and files are 'sealed' or 'opened'
     reach: bool = False     # may write to anyone whose name they have heard, not only to neighbours
 
     @property
     def n(self):
         return len(self.names)
+
+    def tempt(self, files, arrests=2):
+        """The informer game. Nobody is loyal, so every denunciation is a betrayal for pay."""
+        assert files in ('sealed', 'opened')
+        self.files, self.arrests = files, arrests
+        self.worth = np.abs(self.worth)
+        return self
 
     @property
     def foe(self):

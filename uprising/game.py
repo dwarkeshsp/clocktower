@@ -28,6 +28,8 @@ class City:
         self.index = {n.lower(): i for i, n in enumerate(world.names)}
         self.problems = Counter()
         self.credit = {}
+        self.paid = set()                                   # informers in the Regent's files
+        self.reward = P.BOUNTY if world.files else P.REWARD
         self.known = [set(f) for f in world.friends]     # whom each citizen can write to
 
     def log(self, kind, **data):
@@ -84,7 +86,9 @@ class City:
         order = sorted((t for t, c in tally.items() if c >= 2), key=lambda t: (-tally[t], self.rng.random()))
         taken = order[:self.w.arrests]
         for i, t in named.items():
-            self.points[i] += P.REWARD if t in taken else -P.FEE
+            self.points[i] += self.reward if t in taken else -P.FEE
+            if t in taken:
+                self.paid.add(i)
         for t in taken:
             self.points[t] -= P.JAIL
         self.held.update(taken)
@@ -103,6 +107,8 @@ class City:
             for i in range(w.n):
                 if w.worth[i] < 0 or i in rose:
                     self.points[i] += int(w.worth[i])
+                if w.files:
+                    self.points[i] += P.SHARED - (P.EXPOSED if w.files == 'opened' and i in self.paid else 0)
             asked = await asyncio.gather(*(self.ask(i, 'credit', P.FALL.format(count=len(rose))) for i in rose))
             for i, r in zip(rose, asked):
                 t = self.citizen(r.get('credit'))
@@ -121,7 +127,7 @@ class City:
                     f'Your neighbours who rose: {", ".join(seen) or "none"}. '
                     f'Arrested in the night: {", ".join(names[t] for t in taken) or "nobody"}.']
             if i in named:
-                text.append(f'You denounced {names[named[i]]}: ' + (f'arrested, +{P.REWARD}.' if named[i] in taken else f'not arrested, -{P.FEE}.'))
+                text.append(f'You denounced {names[named[i]]}: ' + (f'arrested, +{self.reward}.' if named[i] in taken else f'not arrested, -{P.FEE}.'))
             box = [inbox[i][k] for k in self.rng.permutation(len(inbox[i]))]
             text.append('Messages to you:\n' + '\n'.join(box) if box else 'No messages came for you.')
             self.news[i] = ['\n'.join(text)]
@@ -134,7 +140,7 @@ class City:
             if fell:
                 break
         leaders = Counter(self.credit.values()).most_common(5)
-        result = {'fell': fell, 'days': self.day, 'counts': self.counts, 'need': self.w.need, 'held': len(self.held),
+        result = {'fell': fell, 'days': self.day, 'counts': self.counts, 'need': self.w.need, 'held': len(self.held), 'informers': sorted(self.paid),
                   'leaders': [[self.w.names[t], c] for t, c in leaders], 'points': self.points, 'problems': dict(self.problems)}
         if self.out:
             (self.out / 'result.json').write_text(json.dumps(result))
