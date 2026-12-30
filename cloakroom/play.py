@@ -73,10 +73,11 @@ def main():
     a.add_argument('--effort', default='low', help="e.g. low, or low,claude-opus-5-6=high")
     a.add_argument('--chair', choices=list(P.CHAIR_RULE), default='majority')
     a.add_argument('--package', type=int, default=3, help='most bills the chair may put in one vote')
-    a.add_argument('--secret', action='store_true', help='announce only how many members named each person for chair')
+    a.add_argument('--secret', action=argparse.BooleanOptionalAction, default=True, help='announce only how many members named each person for chair, not who did')
     a.add_argument('--budget', type=float, default=10)
     a.add_argument('--parallel', type=int, default=0)
     x = a.parse_args()
+    x.secret = x.secret and x.chair != 'proxy'  # passed-on support has to be public
     world = make_world(x.seed, x.members, x.bills, x.days)
     models = deal(world, x.pool.split(','), x.rotate)
     for s in x.seat:

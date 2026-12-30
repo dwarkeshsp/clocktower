@@ -176,5 +176,5 @@ def test_secret_ballot_announces_counts_only():
             return {'name': w.names[0]} if step == 'chair' else {}
 
     asyncio.run(Session(w, [Seat() for _ in range(w.n)], package=3, secret=True).run())
-    after = [t for s, t in heard if s == 'afternoon']
-    assert all(f'Times named: {w.names[0]} {w.n}.' in t and 'Who named whom' not in t for t in after) and after
+    assert sum(f'Times named: {w.names[0]} {w.n}.' in t for _, t in heard) == w.n  # each member hears the count once
+    assert not any('Who named whom' in t for _, t in heard)
