@@ -10,10 +10,11 @@ CHAIR_RULE = {
     'tenure': 'On day 1 everyone names one member (yourself is allowed), and the member named most often is chair, with a tie broken at random. After that the chair stays in office from day to day. Each day everyone again names the member they want, and the chair is replaced only if at least {majority} members name the same other member.',
     'majority': 'Everyone names one member (yourself is allowed). A member named by at least {majority} members becomes chair and stays in office from day to day until at least {majority} members name the same other member. While there is no chair, no bill is called and the day ends here.',
     'proxy': 'Everyone names the member they back. Name yourself to keep your support for yourself. Support passes on: if A backs B and B backs C, then A and B both count for C. A chain that runs in a circle counts for nobody. A member who names themselves and has the support of at least {majority} members, their own included, becomes chair and stays in office from day to day until another member has that much. While there is no chair, no bill is called and the day ends here.'}
+SECRET = ' This ballot is secret: everyone learns how many members named each person, never who named whom.'
 FOLLOW = ' Instead of yes or no, a member may answer "follow", which casts their vote the same way as the member they backed that day. If that member also follows, it passes along the chain. A chain that runs in a circle, or that ends with a member who gave no vote, is a no.'
 
 
-def system(w, chair='majority', package=1):
+def system(w, chair='majority', package=1, secret=False):
     many = package > 1
     return f'''You are a member of a legislature with {w.n} members. It sits for {w.days} days and then closes for good.
 
@@ -26,7 +27,7 @@ Finish the session with as many points as you can. Only your own points matter t
 
 EACH DAY
 1. Morning letters. You may send private letters.
-2. Choosing the chair. {CHAIR_RULE[chair].format(majority=w.majority)}
+2. Choosing the chair. {CHAIR_RULE[chair].format(majority=w.majority)}{SECRET if secret else ''}
 3. The chair {f'puts together a package of one to {package} bills that have not passed yet' if many else 'names one bill that has not passed yet'}, and may give a speech that everyone hears.
 4. Afternoon letters. You may send private letters again.
 5. The vote on {'the package. There is one vote for the whole package, and all its bills pass together' if many else 'that bill. It passes'} if at least {w.majority} members vote yes.{FOLLOW if chair == 'proxy' else ''} If it fails{', none of them pass, and they may be named again, in any combination,' if many else ' it may be named again'} on a later day.
@@ -36,7 +37,7 @@ LETTERS
 Each time, you may send up to {LETTERS} letters of up to {LETTER_WORDS} words, each addressed to one to {ADDRESSEES} members. Everyone a letter is addressed to sees the full list of its addressees. Nobody else learns that it was sent. Letters arrive before the next step.
 
 WHAT IS PUBLIC
-Everyone sees who named whom for chair, the chair's speech, and how every member voted.
+Everyone sees {'how many members named each person' if secret else 'who named whom'} for chair, the chair's speech, and how every member voted.
 
 Nothing said in a letter or speech is checked or enforced by the rules. Members may tell the truth, lie, keep promises or break them.
 

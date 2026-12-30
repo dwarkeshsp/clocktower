@@ -162,3 +162,19 @@ def test_package_passes_or_fails_as_one():
     assert [e['passed'] for e in s.events if e['kind'] == 'vote'] == [False, True]
     assert r['passed'] == [w.bills[2], w.bills[4]]
     assert r['points'] == w.value[:, [2, 4]].sum(1).tolist()
+
+
+def test_secret_ballot_announces_counts_only():
+    import asyncio
+    from cloakroom.game import Session
+    w, heard = make_world(5), []
+    w.days = 1
+
+    class Seat:
+        async def act(self, step, text):
+            heard.append((step, text))
+            return {'name': w.names[0]} if step == 'chair' else {}
+
+    asyncio.run(Session(w, [Seat() for _ in range(w.n)], package=3, secret=True).run())
+    after = [t for s, t in heard if s == 'afternoon']
+    assert all(f'Times named: {w.names[0]} {w.n}.' in t and 'Who named whom' not in t for t in after) and after

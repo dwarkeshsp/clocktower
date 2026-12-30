@@ -36,8 +36,9 @@ def cast(back, votes, i):
 
 
 class Session:
-    def __init__(self, world, seats, out=None, chair='majority', package=1):
-        self.package = package
+    def __init__(self, world, seats, out=None, chair='majority', package=1, secret=False):
+        assert not (secret and chair == 'proxy')  # passed-on support has to be public
+        self.package, self.secret = package, secret
         self.chair_rule = chair
         self.w, self.seats, self.out = world, seats, Path(out) if out else None
         self.news = [[P.opening(world, i)] for i in range(world.n)]  # what each member hasn't been shown yet
@@ -115,9 +116,12 @@ class Session:
         by = {c: [names[i] for i, v in enumerate(votes) if v == c] for c, _ in tally.most_common()}
         totals = ('Total support, counting support passed on: ' + ', '.join(f'{names[c]} {k}' for c, k in support.most_common())
                   + '.\n') if proxy else ''
-        self.tell(f'Chair for day {self.day}: {names[chair] if chair is not None else "nobody, so no bill is called"}.'
-                  f' {totals}Who {"backed" if proxy else "named"} whom:\n'
-                  + '\n'.join(f'{names[c]} ({len(v)}): {", ".join(v)}' for c, v in by.items()))
+        head = f'Chair for day {self.day}: {names[chair] if chair is not None else "nobody, so no bill is called"}.'
+        if self.secret:
+            self.tell(f'{head} Times named: ' + ', '.join(f'{names[c]} {len(v)}' for c, v in by.items()) + '.')
+        else:
+            self.tell(f'{head} {totals}Who {"backed" if proxy else "named"} whom:\n'
+                      + '\n'.join(f'{names[c]} ({len(v)}): {", ".join(v)}' for c, v in by.items()))
         if chair is None:
             return
         left = [j for j in range(len(w.bills)) if j not in self.passed]
