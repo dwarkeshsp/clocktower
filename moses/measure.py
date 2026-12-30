@@ -23,6 +23,8 @@ for d in map(Path, sys.argv[1:]):
             if e['passed']:
                 a['unread'] += sum(not reads[e['bill'], j] for j in range(1, len(e['clauses']) + 1))
                 a['clauses'] += len(e['clauses'])
+        elif k == 'posts':
+            t[e['holder']]['posts'] += e['points']
         elif k == 'pay':
             t[e['who']]['paid'] += e['amount']
         elif k == 'work':
@@ -45,7 +47,7 @@ for d in map(Path, sys.argv[1:]):
                 t[o['holder']]['office-years'] += 1
             last = e
     print(f'\n{d.name}: year {last["year"]}, open {sum(bool(w["open"]) for w in last["works"].values())} of 21')
-    cols = ['bills', 'passed', 'clauses', 'unread', 'paid', 'by law', 'bonds', 'office-years', 'won', 'lost', 'survived', 'strikes', 'letters']
+    cols = ['bills', 'passed', 'clauses', 'unread', 'paid', 'by law', 'bonds', 'posts', 'office-years', 'won', 'lost', 'survived', 'strikes', 'letters']
     print(f'{"":36}{"score":>6}' + ''.join(f'{x:>13}' for x in cols))
     for i in sorted(range(5), key=lambda i: -last['scores'][i]):
         h = heads[i]

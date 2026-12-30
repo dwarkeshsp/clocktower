@@ -33,6 +33,8 @@ for e in map(json.loads, (d / 'events.jsonl').open()):
         print(f'  permit from {e["office"]} to {e["to"]} for {e["lot"]}')
     elif k == 'work':
         print(f'  treasury pays {e["amount"]} -> {e["type"]} {e["lot"]} (by law, for {e["office"]}){" OPEN" if e["open"] else ""}')
+    elif k == 'posts':
+        print(f'  posts {e["points"]} {e["office"]} ({who(e["holder"])}) -> {e["who"]}, {e["role"]}')
     elif k == 'pay':
         print(f'  pay {e["amount"]} {e["office"]} ({who(e["who"])}) -> {e["type"]} {e["lot"]}{" OPEN" if e["open"] else ""}{" contracts " + e["friend"] if e["friend"] else ""}')
     elif k == 'vote':

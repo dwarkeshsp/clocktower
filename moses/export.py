@@ -25,6 +25,8 @@ def years(d):
             y['news'].append(['move', f'The mayor tried to take {e["office"]} from {e["holder"]} and give it to {e["person"]}. Tenure stopped it.'])
         elif k == 'bonds':
             y['news'].append(['money', f'{e["holder"]} sold {e["number"]} bonds for {e["office"]}.'])
+        elif k == 'posts':
+            y['news'].append(['move', f'{e["holder"]} ({e["office"]}) gave {e["who"]}, who had just left, posts worth {e["points"]} points.'])
         elif k == 'pay':
             y['news'].append(['pay', f'{e["who"]} ({e["office"]}) paid {e["amount"]} to the {e["type"]} on {e["lot"]}' + (', which opened' if e['open'] else '') + (f'. Contracts to {e["friend"]}.' if e['friend'] else '.')])
         elif k == 'work':

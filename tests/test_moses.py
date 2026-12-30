@@ -115,3 +115,17 @@ def test_full_points_go_to_whoever_opened_it(city):
     assert city.scores()[0] == v // 3
     city.works[lot]['opener'] = 0
     assert city.scores()[0] == v
+
+
+def test_posts_go_to_officials_who_have_just_left(city):
+    old = city.mayor
+    city.year = 5
+    city.elections()
+    before = old.points
+    city.reward(0, {'posts': [{'office': 'Anchor', 'person': old.name, 'points': 15}, {'office': 'Anchor', 'person': old.name, 'points': 15},
+                              {'office': 'Beacon', 'person': old.name, 'points': 5}, {'office': 'Anchor', 'person': city.mayor.name, 'points': 5}]})
+    assert old.points == before + 20 and city.problems['posts refused'] == 2      # not another's office, not somebody still serving
+    assert f'to {old.name} 15' in city.record()
+    city.year = 6
+    city.elections()
+    assert city.reward(0, {'posts': [{'office': 'Anchor', 'person': old.name, 'points': 5}]}) == []
