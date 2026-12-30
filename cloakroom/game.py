@@ -143,6 +143,7 @@ class Session:
         else:
             self.tell(f'{head} {totals}Who {"backed" if proxy else "named"} whom:\n'
                       + '\n'.join(f'{names[c]} ({len(v)}): {", ".join(v)}' for c, v in by.items()))
+        self.ballot = votes
         return chair
 
     async def run_day(self):
@@ -175,7 +176,7 @@ class Session:
         replies = await self.everyone('vote', (P.VOTE_PROXY if proxy else P.VOTE).format(bill=title))
         said = [r.get('vote') for r in replies]
         follow = [i for i, v in enumerate(said) if v == 'follow'] if proxy else []
-        yes = [i for i in range(w.n) if (cast(votes, said, i) if proxy else said[i] == 'yes')]
+        yes = [i for i in range(w.n) if (cast(self.ballot, said, i) if proxy else said[i] == 'yes')]
         no = [i for i in range(w.n) if i not in set(yes)]
         ok = len(yes) >= w.majority
         if ok:
