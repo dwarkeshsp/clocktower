@@ -58,7 +58,7 @@ def test_permit_and_levy(city):
 
 def test_clauses_run_out(city):
     law(city, {'kind': 'GRANT', 'office': 'Compass', 'amount': 5, 'year': 2})
-    for city.year, want in ((2, 9), (3, 13)):
+    for city.year, want in ((2, 10), (3, 15)):
         city.income()
         assert city.offices['Compass'].cash == want
 

@@ -19,8 +19,8 @@ class World:
     seed: int
     years: int = 20
     term: int = 4
-    revenue: int = 18           # treasury income each year, before tolls
-    basic: int = 4              # of which each office gets this much without asking
+    revenue: int = 22           # treasury income each year, before tolls
+    basic: int = 5              # of which each office gets this much without asking
     toll: int = 6               # yearly tolls from one open toll road
     heads: list = field(default_factory=list)       # commissioners' names, seats 0-4
     lots: list = field(default_factory=list)        # 'Northgate 1', ...
