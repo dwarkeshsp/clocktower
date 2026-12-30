@@ -35,23 +35,23 @@ class ModelSeat:
         return (await self.conv.send(text, {'step': step})).action
 
 
-async def play(out, world, models, effort, ledger, client=None, parallel=0, max_tokens=8000, seat_effort=None):
+async def play(out, world, models, effort, ledger, client=None, parallel=0, max_tokens=8000, seat_effort=None, words=P, game=City, extra=None):
     seat_effort = seat_effort or {}
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
-    system = P.system(world)
+    system = words.system(world)
     (out / 'config.json').write_text(json.dumps({
         'seed': world.seed, 'names': world.names, 'district': world.district, 'friends': world.friends,
         'worth': world.worth.tolist(), 'need': world.need, 'arrests': world.arrests, 'last': world.last, 'away': world.away, 'knows': world.knows,
-        'hubs': world.hubs, 'reach': world.reach, 'files': world.files, 'leaks': world.leaks, 'models': models, 'effort': effort, 'seat_effort': seat_effort, 'system': system}))
+        'hubs': world.hubs, 'reach': world.reach, 'files': world.files, 'leaks': world.leaks, 'models': models, 'effort': effort, 'seat_effort': seat_effort, 'system': system, **(extra or {})}))
     calls = (out / 'calls.jsonl').open('a', buffering=1)
     client = client or llm.make_client()
     gate = llm.limiter(parallel)
-    seats = [ModelSeat(llm.conversation(client, system, P.SCHEMA, model=m, label=world.names[i], ledger=ledger,
+    seats = [ModelSeat(llm.conversation(client, system, words.SCHEMA, model=m, label=world.names[i], ledger=ledger,
                                         semaphore=gate, effort=seat_effort.get(i) or effort.get(m, effort['*']), max_tokens=max_tokens,
                                         on_call=lambda c: calls.write(json.dumps(c) + '\n')))
              for i, m in enumerate(models)]
-    return await City(world, seats, out).run()
+    return await game(world, seats, out).run()
 
 
 def deal(world, pool):
