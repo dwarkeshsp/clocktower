@@ -1,0 +1,32 @@
+{
+ "note": "Extension Cord played again in full after a rule was put right (docs/protocol-history.md): as many games as l1 and l2 had of it, on new deals.",
+ "out": "games/v23/l3",
+ "seed": 440000,
+ "players": "10-12",
+ "budget": 2000,
+ "seating": "decoy",
+ "effort": "low",
+ "matchups": [
+  {
+   "name": "opus56-v-astra63-ext",
+   "good": "claude-opus-5-6",
+   "evil": "gpt-6.3-astra",
+   "pairs": 10,
+   "script": "ext"
+  },
+  {
+   "name": "opus56-v-neon-ext",
+   "good": "claude-opus-5-6",
+   "evil": "gemini-4-neon",
+   "pairs": 11,
+   "script": "ext"
+  },
+  {
+   "name": "astra63-v-neon-ext",
+   "good": "gpt-6.3-astra",
+   "evil": "gemini-4-neon",
+   "pairs": 12,
+   "script": "ext"
+  }
+ ]
+}

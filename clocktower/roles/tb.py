@@ -314,7 +314,7 @@ class Monk(Role):
 
     async def act(self, game, p, targets, character, n):
         if game.g.works(p, 'Monk'):
-            game.g.add_effect('safe', targets[0], p, game.g.tick + 1)
+            game.g.add_effect('safe', targets[0], p, game.g.tick + 1, detail='demon')  # from its poison too
         else:
             game.failed(p)
 

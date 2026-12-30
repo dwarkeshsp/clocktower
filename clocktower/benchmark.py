@@ -29,7 +29,8 @@ SETTINGS = {'player_effort': 'low', 'good_effort': 'low', 'evil_effort': 'low', 
             'private_beats': 4, 'public_beats': 1, 'max_days': 15, 'characters': None}
 V17 = {'player_effort': 'high', 'good_effort': 'high', 'evil_effort': 'high', 'max_output_tokens': 8000,  # (what differed then)
        'private_beats': 6, 'public_beats': 3, 'waves': 3, 'conversations': False}
-FINAL = {'v17': ('ce0551612dd2',), 'v23': ('6aaf8d7ede54',)}
+FINAL = {'v17': ('ce0551612dd2',), 'v23': ('6aaf8d7ede54', 'dbea0bc96269')}
+REPLAYED = {('6aaf8d7ede54', 'ext')}  # (engine, script) with a rule wrong on that script alone: its games were all played again
 
 
 def engine(root=HERE):
@@ -61,6 +62,8 @@ def why_not(config):
         return 'non-standard ' + ', '.join(changed)
     if protocol not in FINAL:
         return f'protocol {protocol} is not final'
+    if any((e, config.get('script')) in REPLAYED for e in engines):
+        return 'played before a rule was put right on this script'
     return '' if set(engines) <= set(FINAL[protocol]) else f'not played on the final engine of {protocol}'
 
 

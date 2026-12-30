@@ -227,6 +227,26 @@ class ExtensionCordTests(unittest.TestCase):
         self.assertNotIn('Marionette', heard(g, H))
         self.assertNotIn('fellow', heard(g, H))
 
+    def test_the_monk_keeps_off_the_no_dashiis_poison_for_the_night(self):
+        chars = ['Dreamer', 'Oracle', 'Monk', 'Artist', 'Empath', 'Poisoner', 'No Dashii']  # it poisons the Dreamer and the Empath
+        for poisoned, told in (('Drew', True), ('Casey', False)):  # the Monk's own poisoning ends the protection
+            g = table('ext', chars, {1: {F: at(poisoned)}, 2: {A: at(B), C: at(A), F: at(poisoned), G: at(D)}})
+            g.st = ScriptedStoryteller(random.Random(3))
+            seen = []
+            learn = g.learn
+            g.learn = lambda p, *a, **k: (seen.append((g.day, p.name, g.g.is_poisoned(p))), learn(p, *a, **k))[1]
+            play(g, 1, 2)
+            self.assertIn((1, A, True), seen)
+            self.assertIn((2, A, not told), seen)
+            self.assertIn((2, E, True), seen)
+            self.assertTrue(g.g.is_poisoned(g.g[A]))  # by day it is back
+
+    def test_the_no_dashii_does_not_poison_a_soldier(self):
+        chars = ['Soldier', 'Oracle', 'Dreamer', 'Artist', 'Empath', 'Poisoner', 'No Dashii']
+        for poisoned, alive in ((D, True), (A, False)):  # someone else's poison still ends the Soldier's own safety
+            g = play(table('ext', chars, {1: {F: at(poisoned)}, 2: {F: at(poisoned), G: at(A)}}), 1, 2)
+            self.assertEqual(g.g[A].alive, alive)
+
     def test_marionette_is_always_dealt_beside_the_demon(self):
         for seed in range(40):
             names = ALL_NAMES[:10]

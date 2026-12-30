@@ -539,3 +539,11 @@ thinking. On day 1 of the same three Trouble Brewing deals, average thinking tok
 off, so the rule is now the same for everyone and easy to state: each model plays at the least thinking its lab allows. That is also
 faster, cheaper, and closer to the pace of people at a table. The catch: the ratings measure quick play rather than each model's best.
 The 78 finished v23 games at high (h1, h2) are left out, since the two can't be mixed.
+
+**Extension Cord was played again** (Dec 30, 2026; engine `dbea0bc96269`). Reading a sample of the 330 low-effort games turned up a rule the engine had wrong: the
+Monk and the Soldier keep someone safe from everything the Demon does, its poison included (both wiki pages say so), but the No Dashii still
+poisoned them. Among the rated scripts only Extension Cord has a Demon that poisons its neighbours together with a Monk or a Soldier. The engine and
+that script's rules sheet were corrected, and all 66 of its games were replaced by 66 new ones, whoever had won (`experiments/l3-ext.json`), since a
+Demon can change seats in mid-game and picking out the games the mistake touched would have meant choosing by what happened in them. The other
+scripts are untouched: 500 games between random players on them (100 a script, with Sects & Violets) replay event for event on both engines, with the
+same words shown to every seat, so their games stand.

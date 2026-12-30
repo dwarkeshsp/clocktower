@@ -32,6 +32,11 @@ class CountsTest(unittest.TestCase):
     def test_published_games_from_before_fingerprints_still_count(self):
         self.assertEqual(self.why(protocol='v17', engines=None, private_beats=5), '')
 
+    def test_games_from_before_a_rule_was_put_right_do_not_count_on_that_script(self):
+        with mock.patch.object(benchmark, 'REPLAYED', {('abc', 'ext')}):
+            self.assertIn('rule', self.why(script='ext'))
+            self.assertEqual(self.why(script='tb'), '')
+
     def test_the_old_protocol_keeps_its_own_standard_private_time(self):
         self.assertIn('private_beats', self.why(private_beats=6))
         self.assertIn('private_beats', self.why(protocol='v17', private_beats=4))
