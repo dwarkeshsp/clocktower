@@ -71,7 +71,7 @@ def main():
     a.add_argument('--rotate', type=int, default=0)
     a.add_argument('--seat', action='append', default=[])
     a.add_argument('--effort', default='low', help="e.g. low, or low,claude-opus-5-6=high")
-    a.add_argument('--chair', choices=list(P.CHAIR_RULE), default='majority')
+    a.add_argument('--chair', choices=list(P.CHAIR_RULE), default='election')
     a.add_argument('--package', type=int, default=3, help='most bills the chair may put in one vote')
     a.add_argument('--secret', action=argparse.BooleanOptionalAction, default=True, help='announce only how many members named each person for chair, not who did')
     a.add_argument('--budget', type=float, default=10)
