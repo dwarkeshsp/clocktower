@@ -414,7 +414,7 @@ def main(argv=None):
             p.add_argument('--model', default=MODEL, help='player model')
             p.add_argument('--good-model', help='model for the good team (default --model)')
             p.add_argument('--evil-model', help='model for the evil team (default --model)')
-            p.add_argument('--effort', default='high', help='player reasoning effort (same for every model)')
+            p.add_argument('--effort', default='low', help='player reasoning effort (same for every model; the ratings are at low)')
             p.add_argument('--good-effort', help='reasoning effort for the good team (default --effort)')
             p.add_argument('--evil-effort', help='reasoning effort for the evil team (default --effort)')
             p.add_argument('--seat-model', action='append', metavar='SPEC',

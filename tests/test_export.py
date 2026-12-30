@@ -127,10 +127,10 @@ class SeveralScripts(unittest.TestCase):
     def test_only_final_games_are_shown_and_say_their_script(self):
         with tempfile.TemporaryDirectory() as t, mock.patch.dict(benchmark.FINAL, v23=('abc',)):
             root = Path(t)
-            write_game(root / 'v23/h1-a-v-b-bmr/game-01', protocol='v23', engines=['abc'], script='bmr', seating='decoy')
-            write_game(root / 'v23/h1-a-v-b-bmr/game-02', protocol='v23', engines=['other'], script='bmr')
-            self.assertEqual(export.select(root), [('v23/h1-a-v-b-bmr/game-01', 'scripts')])
-            g = export.export_game(root / 'v23/h1-a-v-b-bmr/game-01', 'v23/h1-a-v-b-bmr/game-01')
+            write_game(root / 'v23/l1-a-v-b-bmr/game-01', protocol='v23', engines=['abc'], script='bmr', seating='decoy')
+            write_game(root / 'v23/l1-a-v-b-bmr/game-02', protocol='v23', engines=['other'], script='bmr')
+            self.assertEqual(export.select(root), [('v23/l1-a-v-b-bmr/game-01', 'scripts')])
+            g = export.export_game(root / 'v23/l1-a-v-b-bmr/game-01', 'v23/l1-a-v-b-bmr/game-01')
             self.assertEqual((g['script'], g['seating']), ('Bad Moon Rising', 'decoy'))
 
     def test_what_characters_do(self):

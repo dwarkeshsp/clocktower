@@ -23,7 +23,7 @@ class CountsTest(unittest.TestCase):
     def test_test_games_do_not_count_under_the_same_protocol_name(self):
         for changes, reason in (({'engines': ['old']}, 'final engine'), ({'engines': ['abc', 'old']}, 'final engine'),
                                 ({'engines': None}, 'no engine'), ({'protocol': 'x-2'}, 'not final'),
-                                ({'private_beats': 3}, 'private_beats'), ({'good_effort': 'low'}, 'good_effort'),
+                                ({'private_beats': 3}, 'private_beats'), ({'good_effort': 'high'}, 'good_effort'),
                                 ({'human': True}, 'person'), ({'model': 'codex:a'}, 'subscription'),
                                 ({'evil_model': 'b, cc:a'}, 'subscription'),
                                 ({'seat_models': ['Imp:cc:b']}, 'subscription')):
@@ -35,7 +35,8 @@ class CountsTest(unittest.TestCase):
     def test_the_old_protocol_keeps_its_own_standard_private_time(self):
         self.assertIn('private_beats', self.why(private_beats=6))
         self.assertIn('private_beats', self.why(protocol='v17', private_beats=4))
-        self.assertNotIn('non-standard', self.why(protocol='v17', private_beats=6, public_beats=3, waves=3, max_output_tokens=8000))
+        self.assertNotIn('non-standard', self.why(protocol='v17', private_beats=6, public_beats=3, waves=3, max_output_tokens=8000,
+                                                   player_effort='high', good_effort='high', evil_effort='high'))
         self.assertIn('conversations', self.why(protocol='v17', private_beats=6, conversations=True))
 
     def test_an_edit_to_the_engine_changes_the_fingerprint_and_other_code_does_not(self):

@@ -70,7 +70,8 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
   5.2, 5.4, GPT-4o) are told so in their system prompt.
 - Every seat's text reaches the others in one typography (straight quotes, plain dashes and hyphens,
   no bullets, arrows, emoji or markdown), so writing style can't mark a team.
-- Every model plays at its lab's "high" effort, with the same per-turn output ceiling of 16K tokens (8K up to v21)
+- Every model plays at "low" effort ("high" before the rated games of Dec 30, 2026), the least thinking its lab
+  allows for the newest models, with the same per-turn output ceiling of 16K tokens (8K up to v21)
   (thinking included). A turn that hits the ceiling is retried once with the least thinking the
   model allows (thinking off for adaptive Claude models that allow it, else low effort; a 1K budget
   for older Claude models; low effort for OpenAI), so thinking stays bounded without losing the turn. Out of credit (auto-reload lagging), a

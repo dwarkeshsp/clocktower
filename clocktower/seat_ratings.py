@@ -31,7 +31,7 @@ from .benchmark import uses_cli, why_not
 from .characters import EVERY_EVIL
 
 ROOT = Path(__file__).resolve().parent.parent
-BATCHES = ['v23/h*-*']      # the rated games over several scripts (Dec 2026 on); the website reads this list too
+BATCHES = ['v23/l*-*']      # the rated games over several scripts (Dec 2026 on); the website reads this list too
 K = 400 / math.log(10)      # logits -> Elo points
 RATING_SD, TERM_SD = 1.5, 3  # priors, in logits, as in ratings.py
 VOICE_SD = 50 / K           # how much models are expected to differ in reading, or giving away, a voice

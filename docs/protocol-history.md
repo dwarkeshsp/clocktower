@@ -532,3 +532,10 @@ that got to day 5 evil won 9 of 15, so good's real share is probably a little ov
 first question. None needed a fix: every ability readers doubted had followed the rules players are given, and no speech was cut. Good won 20 and evil 10. Left as they are, since changing
 them would start the ratings again: a Damsel notice that says a guess wins at once even when a Spy is in play (the rules sheet says it does nothing then), and an Artist's answer coming
 just before the speech sent with the question.
+
+**The ratings are played at low effort** (Dec 30, 2026; the engine is unchanged). The labs' "high" is not one amount of
+thinking. On day 1 of the same three Trouble Brewing deals, average thinking tokens a turn at high, medium and low were 878, 327 and
+138 for Gemini 4 Neon, 70, 51 and 30 for Opus 5.6, and 18, 4 and 0 for GPT-6.3 Astra. None of the three can have its thinking turned
+off, so the rule is now the same for everyone and easy to state: each model plays at the least thinking its lab allows. That is also
+faster, cheaper, and closer to the pace of people at a table. The catch: the ratings measure quick play rather than each model's best.
+The 78 finished v23 games at high (h1, h2) are left out, since the two can't be mixed.
