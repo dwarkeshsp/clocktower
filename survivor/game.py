@@ -132,15 +132,14 @@ class Season:
         if self.merged:
             top = max(score.values())
             winner = self.rng.choice([p for p in self.alive if score[p] == top])
-            text = f'The challenge. Scores: {", ".join(f"{p.name} {s}" for p, s in score.items())}. {winner.name} wins immunity and cannot be voted for tonight.'
+            text = f'The challenge: {winner.name} wins immunity and cannot be voted for tonight.'
             self.log('challenge', scores={p.name: s for p, s in score.items()}, held=held, immune=winner.name)
             self.tell(text, self.alive)
             return self.alive, winner
         mean = {c: sum(score[p] for p in self.camp(c)) / len(self.camp(c)) for c in CAMPS[:2]}
         loser = min(self.rng.sample(CAMPS[:2], 2), key=mean.get)
-        text = 'The challenge. ' + ' '.join(f'{c}: {", ".join(f"{p.name} {score[p]}" for p in self.camp(c))}, average {mean[c]:.2f}.' for c in CAMPS[:2])
         self.log('challenge', scores={p.name: s for p, s in score.items()}, held=held, loser=loser)
-        self.tell(f'{text} {loser} loses and votes somebody out tonight.', self.alive)
+        self.tell(f'The challenge: {loser} loses and votes somebody out tonight.', self.alive)
         return self.camp(loser), None
 
     # -- the vote
@@ -244,7 +243,7 @@ class Season:
     def announce(self, text, camps):
         self.log('camps', camps={c: [p.name for p in self.camp(c)] for c in camps})
         for p in self.alive:
-            p.news.append(f'{text} ' + ' '.join(f'{c}: {", ".join(f"{q.name} (strength {q.strength})" for q in self.camp(c))}.' for c in camps) + f' You are at {p.camp}.')
+            p.news.append(f'{text} ' + ' '.join(f'{c}: {", ".join(q.name for q in self.camp(c))}.' for c in camps) + f' You are at {p.camp}.')
 
     async def run(self):
         self.log('camps', camps={c: [p.name for p in self.camp(c)] for c in CAMPS[:2]})

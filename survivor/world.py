@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 NAMES = ['Alma', 'Boris', 'Cleo', 'Dario', 'Edith', 'Farid', 'Greta', 'Hugo', 'Ines', 'Jonah', 'Kira', 'Lars', 'Mona', 'Nico', 'Odette', 'Pavel']
 CAMPS = ['Kelp', 'Flint', 'Ember']                 # the two starting camps, and the merged one
-STRENGTHS = [1, 1, 2, 2, 3, 3, 4, 4]               # the same eight in each starting camp; nobody is weakest alone
+STRENGTHS = [1, 1, 2, 2, 3, 3, 4, 4]               # the same eight in each starting camp; each player knows only their own
 SPOTS = 6
 DIE = 6
 SWAP, MERGE, FINAL, IDOLS_END = 12, 10, 3, 5       # numbers of players left

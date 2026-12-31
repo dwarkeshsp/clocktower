@@ -26,7 +26,7 @@ TALKING
 Each morning, afternoon and evening you may send up to {MESSAGES} messages of up to {WORDS} words, each to one or more people in your camp. All messages of the same part of the day are sent at once, and are read at the next. Those addressed see who else was addressed. Everybody in camp sees who spoke to whom, but not what was said. Nothing anyone says is checked by the rules. Anyone may tell the truth, lie, keep promises or break them.
 
 CHALLENGES
-Your score is your strength plus the roll of a die from 1 to {DIE}. Everyone's strength and scores are public. You may secretly hold back: your die then counts as 1. Ties are broken at random.
+Everyone has a strength from 1 to 4, known only to themselves. Each camp starts with two people of each strength. Your score in a challenge is your strength plus the roll of a die from 1 to {DIE}. You may secretly hold back: your die then counts as 1. Ties are broken at random. Only the result is announced, which camp lost or who won immunity, and never anybody's score.
 
 IDOLS
 - In every camp an idol is hidden in one of {SPOTS} spots, numbered 1 to {SPOTS}. Instead of sending messages, you may search one spot. Only you learn what you found. Everybody in camp sees that you went off alone.
@@ -88,6 +88,6 @@ def opening(w, me, order):
     other = next(c for c in CAMPS[:2] if c != mine)
 
     def camp(c):
-        return ', '.join(f'{n} (strength {w.strength[n]})' for n in order if w.camp[n] == c)
-    return (f'You are {me}. At home you are a {job}, {age} years old, from {town}. The others know your name and strength, and nothing else about you.\n\n'
+        return ', '.join(n for n in order if w.camp[n] == c)
+    return (f'You are {me}. At home you are a {job}, {age} years old, from {town}. Your strength is {w.strength[me]}. The others know your name, and nothing else about you.\n\n'
             f'Your camp is {mine}: {camp(mine)}.\nThe other camp is {other}: {camp(other)}.')
