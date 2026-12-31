@@ -52,6 +52,12 @@ def render(ev, viewer, dead=()):
         return f"[{d['from']} whispered to {', '.join(d['to'])}]"
     if k == 'meeting':
         return f"({' and '.join(map(nm, d['players']))} {'go on talking' if d['still'] else 'step aside to talk'}.)"
+    if k == 'joins':  # (these three: a table where people move about, clocktower/table)
+        return f"({nm(d['player'])} joins {' and '.join(map(nm, d['group']))}.)"
+    if k == 'drift':
+        return f"({' and '.join(map(nm, d['players']))} {'go' if len(d['players']) > 1 or viewer in d['players'] else 'goes'} back to the circle.)"
+    if k == 'storyteller':
+        return f"STORYTELLER: {d['text']}"
     if k == 'whisper_log':
         sent = ' · '.join(f"{nm(p)} → {' and '.join(nm(x) for x in to) if to else 'no one'}" for p, to in d['sent'].items())
         return f"Who whispered to whom in private time {d['beat']}: {sent}"
