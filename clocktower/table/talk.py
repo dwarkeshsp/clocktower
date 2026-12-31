@@ -54,6 +54,7 @@ class Table(Game):
         super().__init__({}, storyteller, **kw)
         self.st.game, self.own_page = self, own_page
         self.circle, self.huddles, self.mingling = Group(list(self.names)), [], False
+        self.once = {}  # rulings that hold for the day
         self.seen = False  # whether the Storyteller has been told who is who
 
     # ---- what the Storyteller sees, and what they are asked ---------------------------------------------------------------
@@ -69,6 +70,11 @@ class Table(Game):
             self.seen = True
             self.st.heard.append('The characters are dealt. Clockwise: ' + ', '.join(
                 f'{p.name} {p.character}' for p in self.g.players) + ' (and back to the start).')
+        if choice.id.startswith('overhear:'):  # (a slip out of madness in private: the engine asks at every remark, a person decides once a day)
+            key = (self.day, choice.id)
+            if key not in self.once:
+                self.once[key] = super().decide(choice)
+            return self.once[key]
         return super().decide(choice)
 
     async def ask_many(self, requests):
