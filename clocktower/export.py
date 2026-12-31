@@ -12,8 +12,8 @@ Pages are hand-written fragments (site/src/pages) wrapped in site/src/layout.htm
                            (site/content/notes.json gives every rated game its title and tagline)
     data/games/<id>.json.gz   one game: its seats and every event in order (the page inflates it)
 
-Which games: the rated games over five scripts (`seat_ratings.BATCHES`), and the 2026 Trouble Brewing study: its rating
-fit (`ratings.BATCHES`), the 20 Opus 4.8 games that fit drops, and the mixed-team games. reader.py opens any others.
+Which games: the rated games over five scripts (`ratings.BATCHES`), and the 2026 Trouble Brewing study: its rating
+fit (`first_study.ratings.BATCHES`), the 20 Opus 4.8 games that fit drops, and the mixed-team games. reader.py opens any others.
 """
 from __future__ import annotations
 import argparse
@@ -28,15 +28,16 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import characters, probe, seat_ratings
+from . import ratings
 from .benchmark import why_not
-from .ratings import BATCHES, DROPPED
-from .render import render
+from .engine import characters, probe
+from .engine.render import render
+from .first_study.ratings import BATCHES, DROPPED
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / 'site'
 MIXED_BATCHES = ['v17/b1-*', 'v17/b2-*']
-GROUPS = [*((b, 'scripts') for b in seat_ratings.BATCHES), *((b, 'study') for b in BATCHES), *((b, 'mixed') for b in MIXED_BATCHES)]
+GROUPS = [*((b, 'scripts') for b in ratings.BATCHES), *((b, 'study') for b in BATCHES), *((b, 'mixed') for b in MIXED_BATCHES)]
 EVIL = characters.EVERY_EVIL
 
 # Display name and lab of every model in the published games.
@@ -320,7 +321,7 @@ def judge(g, out):
 def results(rows, town=None):
     """data/results.json: both rating fits, and the counts behind them."""
     released = {m['id']: m['released'] for m in _json(ROOT / 'experiments/models-2026.json')}
-    scripts, study = ROOT / 'docs/plans/h1-ratings.json', _json(ROOT / 'docs/plans/f2-ratings.json')
+    scripts, study = ROOT / 'results/ratings.json', _json(ROOT / 'results/first-study.json')
     out = {'models': {k: {'name': n, 'lab': lab, 'released': released.get(k)} for k, (n, lab) in MODELS.items()},
            'study': {**study, **tally(r for r in rows if r['group'] == 'study')}}
     out['models'][MIXED_ID] = {'name': 'Opus 5.5 + GPT-5.6 Sol', 'lab': 'mixed'}

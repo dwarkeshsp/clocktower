@@ -247,7 +247,7 @@
     dayButtons();
     square = new Square($('#square'), g);
     $('#read').hidden = false;
-    await document.fonts.ready;
+    await Promise.all(['17px Literata', 'italic 17px Literata', '17px "Hanken Grotesk"', '17px "Grenze Gotisch"'].map((f) => document.fonts.load(f).catch(() => {})));
     const seq = params.get('e') && +params.get('e'), at = seq ? g.events.findIndex((e) => e.s >= seq) : -1;
     if (at >= 0) openDay(g.events[at].n || 1, at);
     else if (params.get('day') > 1) openDay(Math.min(lastDay(), +params.get('day')));

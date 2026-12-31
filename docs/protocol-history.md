@@ -3,7 +3,7 @@
 Each game directory holds `events.jsonl` (every event, with who could see it), `transcript.md`
 (omniscient replay with summarized thinking), `conversations/` (each seat's full API conversation),
 `calls.jsonl` (per-call usage and cost), `config.json` (settings, including `protocol`),
-`result.json` and, from v5 on, `probes.jsonl` (belief probes; see below). The current version is `PROTOCOL` in `clocktower/cli.py`; bump it (and add a section
+`result.json` and, from v5 on, `probes.jsonl` (belief probes; see below). The current version is `PROTOCOL` in `clocktower/runner.py`; bump it (and add a section
 here) whenever a change affects how games play.
 
 ## v1 — development (Sept 25–26, 2026)
@@ -283,7 +283,7 @@ makes whom you talk to a visible choice. Cost: private time was ~34% of spend wi
 one whisper is roughly +10% cost and wall-clock. A 6-beat variant (`--private-beats 6`) is tested
 alongside. The w1 experiment (50 games) checks whether it tilts balance toward either side.
 
-w1 (Oct 1, 50 games, seeds 90000+, `games/v14/w1-*`; reader reports in docs/findings/protocol-design/w1/): evil won 12/38
+w1 (Oct 1, 50 games, seeds 90000+, `games/v14/w1-*`; reader reports in docs/first-study/findings/protocol-design/w1/): evil won 12/38
 at 4 private beats (32%) and 5/12 at 6 (42%), against 19/58 (33%) under the old 3x2 rule for the same
 model pairings: no detectable shift (adjusted odds ratios 1.06 and 1.38, wide intervals). The "hive mind"
 comes from public day-1 claims, not whispers: good players named their role to ~2 people in private
@@ -318,7 +318,7 @@ v15 without the public whisper log (and without the c3h hint): whispers are invi
 Kept from v15: 6 private beats, the prompt's statement of the number of beats ("choose carefully whom to
 spend them on") and the whispers left on each private turn, and the harness fixes.
 
-f2 (Oct 1, 109 of 110 games, `games/v16/f2-*`, readers in docs/findings/round-robin-2026/): the 11 models released in 2026,
+f2 (Oct 1, 109 of 110 games, `games/v16/f2-*`, readers in docs/first-study/findings/round-robin-2026/): the 11 models released in 2026,
 full round robin, one side-swapped pair each, $4.4k. Engine sound; two clear tiers (Fable 5 onward
 +360 Elo); 25% duds, mostly older-model blunders and deal luck. Two defects: (1) the low-effort retry
 did not bound adaptive-thinking Claude models: Opus 4.8 re-hit the 8K ceiling on 40% of retries and
@@ -336,7 +336,7 @@ Result (Oct 2): 352 games (f2 minus Opus 4.8's 20 + f3 + f3b; 262 v17 games, ~$7
 releases gain ~645 Elo a year (90% CI 530 to 820); detection +634, deception +692, not separable. Top:
 GPT-6 Astra 1858, GPT-6.1 Sol 1729; Anthropic's best Fable 5.1 1595; lowest Opus 4.8 1194. Setup effects
 (Elo toward good vs Poisoner): Spy +67, Scarlet Woman -67, Baron +80; 12 players +68. Ratings: `python -m clocktower ratings`
-(docs/plans/f2-ratings.json; the current fit, 386 games with f4 and f5, is in the README).
+(results/first-study.json; the current fit, 386 games with f4 and f5, is in the README).
 
 ## Other scripts (Dec 2026, in development)
 Until v18 each script had its own protocol. Trouble Brewing stayed v17: the engine was rebuilt with one card per

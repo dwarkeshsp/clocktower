@@ -3,16 +3,16 @@ import asyncio
 import random
 import unittest
 
-from clocktower.agents import RandomSeat, ScriptedStoryteller
-from clocktower.characters import BMR, TB
-from clocktower.game import ALL_NAMES, Game
-from clocktower.state import random_setup
-from clocktower.state import setup_error as script_setup_error
+from clocktower.engine.agents import RandomSeat, ScriptedStoryteller
+from clocktower.engine.characters import BMR, TB
+from clocktower.engine.game import ALL_NAMES, Game
+from clocktower.engine.state import random_setup
+from clocktower.engine.state import setup_error as script_setup_error
 from clocktower.llm import Reply
-from clocktower.prompts import player_system
-from clocktower.referee import ModelReferee
-from clocktower.schema import player_schema
-from clocktower.storyteller import norm
+from clocktower.engine.prompts import player_system
+from clocktower.engine.referee import ModelReferee
+from clocktower.engine.schema import player_schema
+from clocktower.engine.storyteller import norm
 
 A, B, C, D, E, F, G, H = ALL_NAMES[:8]
 BLANK = {'say': '', 'whispers': [], 'nominate': None, 'vote': None, 'targets': [], 'character': None, 'gossip': None}

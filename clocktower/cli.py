@@ -1,395 +1,45 @@
-"""Command line: run AI games, play as a human, simulate, or summarise (`python -m clocktower --help`).
+"""Command line: play games, look at them, rate models, and run whole experiments (`python -m clocktower --help`).
 
-    python -m clocktower run                          # one game, Claude Opus 5.5 in every seat, scripted Storyteller
-    python -m clocktower run --model random           # random practice bots, no API calls
-    python -m clocktower run --days 1                 # stop after the first day (smoke test)
-    python -m clocktower run --games 6 --parallel 3   # a batch, three games at a time
     python -m clocktower play                         # you and friends vs the AIs, in the browser
-    python -m clocktower sim --games 20               # random players, no API calls
-    python -m clocktower report games/*               # summarise finished games
-    python -m clocktower analyze games/v5/*/game-*    # win rates and belief-probe scores by model pairing
-    python -m clocktower plan MODELS.json ... > P.json  # a tournament plan; `tournament P.json` runs it
-    python -m clocktower tournament P.json --resume-stopped  # relaunch a plan's stopped games
-    python -m clocktower ratings [--lab-trends]       # the 2026 Bradley-Terry fit and its pages
-    python -m clocktower allocate ...                 # where extra games go (clocktower/allocate.py)
-    python -m clocktower mixed games/v17/b1-          # mixed-team analysis
-    python -m clocktower memory-check MODEL           # does a new model see its earlier reasoning? (llm.MODELS)
-    python -m clocktower fetch 'v17/f3-*'             # download game logs from the Hugging Face dataset
+    python -m clocktower run                          # one game, Claude Opus 5.5 in every seat, scripted Storyteller
+    python -m clocktower run --games 6 --parallel 3   # a batch, three games at a time
+    python -m clocktower run --days 1                 # stop after the first day (smoke test)
+    python -m clocktower sim --games 20 --script bmr  # random players, no API calls
+
+    python -m clocktower fetch 'v23/l3-*'             # download game logs from the Hugging Face dataset
+    python -m clocktower watch                        # read games in the browser, finished or still running
     python -m clocktower replay games/X --view Casey  # re-read a game from one seat (or public/omniscient)
-    python -m clocktower watch [FOLDER ...]           # replay games at http://127.0.0.1:8800
-    python -m clocktower site                         # the old spectator app as static files in site/legacy/
+    python -m clocktower report games/X games/Y       # outcome, cost and speech of finished games
+    python -m clocktower analyze games/v23/*/game-*   # win rates and votes by model pairing
+
+    python -m clocktower ratings                      # fit the published ratings from games/v23
+    python -m clocktower verify                       # do the recorded games still play out the same on this code?
+    python -m clocktower plan MODELS.json ... > P.json  # a tournament plan; `tournament P.json` runs it
+    python -m clocktower supervise games/v23/l2       # watch running batches; pause them if something goes wrong
+    python -m clocktower memory-check MODEL           # does a new model see its earlier reasoning? (llm/models.py)
 """
 from __future__ import annotations
 import argparse
 import asyncio
-import hashlib
 import json
 import os
-import random
-import shutil
 import sys
-import time
-from dataclasses import dataclass
+from importlib import import_module
 from pathlib import Path
 
-from . import benchmark, seating
-from .agents import ModelSeat, RandomSeat
-from .characters import SCRIPTS
-from .game import ALL_NAMES, Game
-from .llm import CLAUDE_CODE_PREFIX, CLI_PREFIXES, CODEX_PREFIX, MODEL, Ledger, conversation, limiter, make_client, spec
-from .prompts import player_system
-from .referee import REFEREE, ModelReferee
-from .schema import player_schema
+from .engine import seating
+from .engine.characters import SCRIPTS
+from .llm import MODEL
+from .runner import PROTOCOL, run_batch, simulate
+from .store import GAMES
 
-ROOT = Path(__file__).resolve().parent.parent
-GAMES = ROOT / 'games'
-PROTOCOL = 'v23'  # one version for the whole engine; a change that affects play bumps it and adds to docs/protocol-history.md
+OWN_PARSER = {'ratings': 'fit the ratings from the rated games (clocktower/ratings.py)',
+              'verify': 'play recorded games again from their recorded replies and compare (clocktower/verify.py)',
+              'memory-check': 'does a model see its own earlier reasoning next turn? (llm/models.py `memory`)'}
 
 
-@dataclass
-class Shared:
-    """One client, spend ledger and request limit for every game in this process."""
-    client: object
-    ledger: Ledger
-    semaphore: object  # an asyncio.Semaphore, or llm.NoLimit
-
-
-def uses(args, prefix):
-    """Whether a seat of this run may play a model with this prefix: a team's model or a per-seat override."""
-    teams = [args.good_model or args.model, args.evil_model or args.model]
-    return (any(m.strip().startswith(prefix) for t in teams for m in t.split(','))
-            or any(f':{prefix}' in s for s in getattr(args, 'seat_model', None) or []))
-
-
-def uses_claude_code(args):
-    """Whether a seat of this run may play a cc: model (llm_claude_code.py)."""
-    return uses(args, CLAUDE_CODE_PREFIX)
-
-
-def check_codex_login(args):
-    """Before anything is spent or written: codex: seats start only on a ChatGPT login (llm_codex.py)."""
-    if uses(args, CODEX_PREFIX):
-        from .llm_codex import LoginError, login
-        try:
-            login()
-        except LoginError as e:
-            raise SystemExit(str(e)) from None
-
-
-def check_claude_code_login(args):
-    """Before anything is spent or written: cc: seats run under Claude Code's saved login, so the run starts only if
-    that login bills as asked (a subscription; the API with --claude-code-api-billing). Each start checks again with
-    the option as given then. Without cc: seats the option means nothing and is ignored."""
-    api = getattr(args, 'claude_code_api_billing', False)
-    if not uses_claude_code(args):
-        if api:
-            print('--claude-code-api-billing ignored: no seat of this run plays a cc: model', file=sys.stderr)
-        return
-    from .llm_claude_code import LoginError, login
-    try:
-        login(api)
-    except LoginError as e:
-        raise SystemExit(str(e)) from None
-
-
-def shared(args):
-    if args.workspace:
-        os.environ.setdefault('ANTHROPIC_WORKSPACE_ID', args.workspace)
-    return Shared(make_client(), Ledger(GAMES / 'ledger.jsonl', cap=args.budget), limiter(args.concurrency))
-
-
-def table_size(players, seed):
-    """'12' is always 12 players; a range '10-12' picks one by seed (10 + seed % 3), so a side-swapped
-    pair, which shares its seed, shares its table size too."""
-    lo, _, hi = str(players).partition('-')
-    lo, hi = int(lo), int(hi or lo)
-    if not 5 <= lo <= hi <= 15:
-        raise ValueError(f'--players must be within 5-15, got {players}')
-    return lo + (seed or 0) % (hi - lo + 1)
-
-
-def _model(text, effort):
-    """'claude-opus-5-5@low' -> ('claude-opus-5-5', 'low'); no suffix keeps `effort`."""
-    model, _, e = text.partition('@')
-    return model, e or effort
-
-
-def seat_models(g, args, seed):
-    """Which model (and effort) plays each seat, once the characters are dealt.
-
-    A team's model may be a comma list (`--good-model A,B,C`): the team's seats, in an order shuffled
-    by the seed, take the models in turn, so a mixed team splits as evenly as it can. Then each
-    `--seat-model` override applies, in order: `good:MODEL:N` / `evil:MODEL:N` gives N of that team's
-    seats (picked by the seed; N defaults to 1) to MODEL, and `CHARACTER:MODEL` (e.g. `Imp:gpt-6-astra`)
-    gives the seat dealt that character. Any model may carry an effort, `MODEL@low`."""
-    rng = random.Random(f'{seed}-seats')
-    out = {}
-    for team in ('good', 'evil'):
-        spec_ = {'good': args.good_model, 'evil': args.evil_model}[team] or args.model
-        effort = {'good': args.good_effort, 'evil': args.evil_effort}[team] or args.effort
-        models = [_model(m.strip(), effort) for m in spec_.split(',')]
-        seats = [p.name for p in g.players if (p.evil) == (team == 'evil')]
-        rng.shuffle(seats)
-        for i, name in enumerate(seats):
-            out[name] = models[i % len(models)]
-    rule = getattr(args, 'seating', 'teams')
-    if rule != 'teams':  # one model a side, seated by a named rule (seating.py)
-        teams = {t: [p.name for p in g.players if p.evil == (t == 'evil')] for t in ('good', 'evil')}
-        one = {t: out[teams[t][0]] for t in teams}
-        assert all(out[x] == one[t] for t in teams for x in teams[t]), '--seating needs one model a side'
-        out = seating.seat(rule, teams['good'], teams['evil'], one['good'], one['evil'], seed)
-    for override in getattr(args, 'seat_model', None) or []:
-        who, _, rest = override.partition(':')
-        if who in ('good', 'evil'):
-            model, _, n = rest.rpartition(':') if rest.rpartition(':')[2].isdigit() else (rest, '', '')
-            effort = {'good': args.good_effort, 'evil': args.evil_effort}[who] or args.effort
-            seats = sorted(p.name for p in g.players if p.evil == (who == 'evil'))
-            for name in rng.sample(seats, int(n or 1)):
-                out[name] = _model(model, effort)
-        else:
-            p = next((q for q in g.players if q.character == who), None)
-            if p is None:
-                continue  # that character isn't in this game
-            effort = (args.evil_effort if p.evil else args.good_effort) or args.effort
-            out[p.name] = _model(rest, effort)
-    return out
-
-
-def random_seat(name, rng, names, script):
-    return RandomSeat(name, random.Random(rng.random()), names, script)
-
-
-def build(args, seed, out, env: Shared | None = None, humans=None, minion=None, demon=None):
-    """`humans(g)`, if given, is called once the characters are dealt and returns {seat name: HumanSeat}
-    for the seats people play (web.py); the model 'random' is a free practice bot (RandomSeat)."""
-    characters = args.characters.split(',') if args.characters else None
-    script = SCRIPTS[getattr(args, 'script', 'tb')]
-    names = ALL_NAMES[:len(characters) if characters else table_size(args.players, seed)]
-    game = Game({}, None, names=names, seed=seed, private_beats=args.private_beats,
-                public_beats=args.public_beats, max_days=args.days, characters=characters,
-                minion=minion, out=out, probes=getattr(args, 'probes', False), script=script.key, demon=demon)
-    if env is None:  # sim: random players, no API
-        rng = random.Random(seed + 1)
-        game.seats = {n: random_seat(n, rng, names, script) for n in names}
-        return game, []
-    ttl = '1h' if humans else '5m'  # a human can take longer than five minutes between turns
-    convs = []
-    game.meta['models'] = {}
-    players = {m.strip() for x in (args.good_model or args.model, args.evil_model or args.model) for m in x.split(',')}
-    players = {m for m in players | {x.partition(':')[2] for x in getattr(args, 'seat_model', None) or []} if m != 'random'}
-    if players:  # (a free game stays free, and one played on subscriptions has its referee on one too)
-        referee = (CLAUDE_CODE_PREFIX if all(m.startswith(CLI_PREFIXES) for m in players) else '') + REFEREE
-        game.referee = ModelReferee(lambda system, schema: conversation(
-            env.client, system, schema, label='referee', ledger=env.ledger, semaphore=env.semaphore,
-            on_call=game.record_call, model=getattr(args, 'referee', None) or referee, effort='medium', max_tokens=4000))
-    assigned, people = {}, {}  # seat -> (model, effort) and seat -> HumanSeat, fixed once the characters are dealt
-    bots = random.Random(seed + 1)
-
-    def seat(name, team):  # called once the characters are dealt
-        if not assigned:
-            assigned.update(seat_models(game.g, args, seed))
-            people.update(humans(game.g) if humans else {})
-        if name in people:
-            game.meta['models'][name] = 'human'
-            return people[name]
-        model, effort = assigned[name]
-        game.meta['models'][name] = model if effort == args.effort else f'{model}@{effort}'
-        if model == 'random':
-            return random_seat(name, bots, names, script)
-        system = player_system(len(names), spec(model)['memory'], game.private_beats, script)
-        billing = {'api_billing': getattr(args, 'claude_code_api_billing', False)} if model.startswith(
-            CLAUDE_CODE_PREFIX) else {}
-        c = conversation(env.client, system, player_schema(names, script), label=name, ledger=env.ledger,
-                         semaphore=env.semaphore, on_call=game.record_call, model=model, effort=effort,
-                         max_tokens=args.max_output, ttl=ttl, flex=args.flex, **billing)
-        convs.append((name, c))
-        return ModelSeat(c)
-
-    game.seat_factory = seat
-    config = {'protocol': PROTOCOL, 'script': script.key, 'demon': demon, 'model': args.model, 'good_model': args.good_model, 'evil_model': args.evil_model,
-              'player_effort': args.effort, 'good_effort': args.good_effort or args.effort,
-              'evil_effort': args.evil_effort or args.effort, 'max_output_tokens': args.max_output,
-              'seat_models': getattr(args, 'seat_model', None) or [],
-              'good_memory': spec(_model((args.good_model or args.model).split(',')[0], '')[0])['memory'],
-              'evil_memory': spec(_model((args.evil_model or args.model).split(',')[0], '')[0])['memory'],
-              'storyteller': 'scripted', 'seating': getattr(args, 'seating', 'teams'),
-              'seed': seed,
-              'private_beats': game.private_beats, 'public_beats': args.public_beats,
-              'whispers': 'private', 'minion': minion,
-              'max_days': args.days, 'human': bool(humans), 'characters': characters, 'probes': args.probes,
-              'openai_tier': 'flex' if args.flex else 'default',
-              'players': len(names), 'players_arg': str(args.players),
-              'player_prompt_sha': hashlib.sha256(player_system(len(names), private_beats=game.private_beats, script=script).encode()).hexdigest()[:12]}
-    if uses_claude_code(args):  # what `cost` means in this game's logs: this start's billing (run_batch checked it)
-        from .llm_claude_code import login
-        checked = login(getattr(args, 'claude_code_api_billing', False))
-        config.update(claude_code_billing=checked['billing'], claude_code_login=checked['login'])
-    if uses(args, CODEX_PREFIX):
-        from .llm_codex import login
-        checked = login()
-        config.update(codex_billing=checked['billing'], codex_login=checked['login'], codex_version=checked['version'])
-    path = out / 'config.json'
-    before = json.loads(path.read_text()).get('engines', []) if path.exists() else []
-    config['engines'] = sorted({*before, benchmark.engine()})  # which games may be rated: benchmark.py
-    path.write_text(json.dumps(config, indent=2))
-    return game, convs
-
-
-def save_conversations(game, convs):
-    if not game.out:
-        return
-    d = game.out / 'conversations'
-    d.mkdir(exist_ok=True)
-    for name, c in convs:
-        (d / f'{name}.json').write_text(json.dumps({'system': c.system, 'messages': c.messages}, indent=1))
-
-
-def summary(result, out):
-    t = result['tokens']
-    print(f"\n{(result['winner'] or 'no winner').upper()} — {result['reason']}  (days: {result['days']})")
-    print(f"cost ${result['cost']:.2f} over {result['calls']} calls, {result['seconds'] / 60:.1f} min; tokens: "
-          f"{t['cache_read'] / 1e6:.2f}M cached, {t['cache_write'] / 1e6:.2f}M written, {t['input'] / 1e3:.0f}K uncached, "
-          f"{t['output'] / 1e3:.0f}K output")
-    print(f'logs: {out}')
-
-
-async def play_one(args, seed, out, env, humans=None, serve=None, minion=None, demon=None):
-    game, convs = build(args, seed, out, env, humans, minion, demon)
-    if serve:
-        serve(game)
-    try:
-        result = await game.run()
-    finally:
-        save_conversations(game, convs)
-    summary(result, game.out)
-    return result
-
-
-async def run_batch(args):
-    check_claude_code_login(args)
-    check_codex_login(args)
-    env = shared(args)
-    base = args.seed if args.seed is not None else random.randrange(2 ** 32)
-    stamp = time.strftime('%Y%m%d-%H%M%S')
-    script, protocol = SCRIPTS[args.script], PROTOCOL
-    runs, minions = GAMES / protocol, script.minions
-
-    def listed(text, allowed, option):
-        picks = [x.strip() for x in text.split(',')] if text else None
-        assert not picks or all(x in allowed for x in picks), f'{option} must name: {allowed}'
-        return picks
-    forced = listed(getattr(args, 'minions', None), minions, '--minions')
-    demons = listed(getattr(args, 'demons', None), script.demons, '--demons')
-    if args.games == 1 and not args.swap:
-        out = Path(args.out) if args.out else runs / f'{stamp}-{base}'
-        return [await play_one(args, base, out, env, minion=forced and forced[0], demon=demons and demons[0])]
-    root = Path(args.out) if args.out else runs / f'batch-{stamp}'
-    limit = asyncio.Semaphore(args.parallel or 10 ** 6)  # 0 = every game of the batch at once (swaps included)
-    numbers = parse_only(args.only) if args.only else range(1, args.games + 1)
-
-    swapped = argparse.Namespace(**{**vars(args), 'good_model': args.evil_model or args.model,
-                                    'evil_model': args.good_model or args.model,
-                                    'good_effort': args.evil_effort, 'evil_effort': args.good_effort})
-
-    async def one(k, a=args, suffix=''):  # game k gets seed base + k - 1, and a guaranteed Minion: the plan's
-        # choice (--minions, one per game, so a batch can balance them) or else picked by the seed
-        minion = None if args.characters else (forced[(k - 1) % len(forced)] if forced
-                                               else minions[(base + k - 1) % len(minions)])
-        # with several Demons on the script, each comes up equally often too, with every Minion in turn
-        demon = None if args.characters or len(script.demons) == 1 else (
-            demons[(k - 1) % len(demons)] if demons else
-            script.demons[((base + k - 1) + (base + k - 1) // len(minions)) % len(script.demons)])
-        out = root / f'game-{k:02d}{suffix}'
-        done = out / 'result.json'
-        cfg = out / 'config.json'
-        if cfg.exists() and json.loads(cfg.read_text()).get('protocol') != protocol:
-            raise SystemExit(f'{out} holds {json.loads(cfg.read_text()).get("protocol")} games; write {protocol} games '
-                             f'to a new folder (games/{protocol}/...)')
-        if done.exists() and json.loads(done.read_text()).get('winner'):
-            return json.loads(done.read_text())  # finished earlier: keep it (so a batch can be resumed)
-        if out.exists() and not (out / 'checkpoint.pkl').exists():
-            shutil.rmtree(out)  # an unfinished game with no checkpoint restarts from scratch
-        # otherwise it continues from its last dusk (Game.restore)
-        async with limit:
-            return await play_one(a, base + k - 1, out, env, minion=minion, demon=demon)
-
-    side = getattr(args, 'side', 'both')
-    jobs = [one(k) for k in numbers] if side != 'swap' else []
-    if args.swap and side != 'normal':  # the same seed again with the models' sides swapped, so setup luck cancels
-        jobs += [one(k, swapped, '-swap') for k in numbers]
-    results = await asyncio.gather(*jobs)
-    from .report import main as report
-    report(sorted(str(p) for p in root.iterdir() if p.is_dir()))
-    return results
-
-
-def parse_only(spec):
-    out = []
-    for part in spec.split(','):
-        a, _, b = part.partition('-')
-        out += range(int(a), int(b or a) + 1)
-    return out
-
-
-def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] in ('allocate', 'mixed', 'memory-check', 'seat-ratings'):  # commands with their own argument parsers
-        from importlib import import_module
-        return import_module(f'.{argv[0].replace("-", "_")}', __package__).main(argv[1:])
-    ap = argparse.ArgumentParser(prog='clocktower', description='Blood on the Clocktower (Trouble Brewing) played by '
-                                 'language models: run games and experiments, rate models, watch or play.')
-    sub = ap.add_subparsers(dest='command', required=True, metavar='COMMAND')
-    rp = sub.add_parser('report', help='summarise finished games (win rates, days, cost)')
-    rp.add_argument('paths', nargs='+')
-    an = sub.add_parser('analyze', help='win rates, voting and belief-probe scores by model pairing')
-    an.add_argument('paths', nargs='+')
-    sv = sub.add_parser('supervise', help='watch running batches; pause them on errors, lost turns or overspend')
-    sv.add_argument('roots', nargs='+', help='batch directory prefixes, e.g. games/v8/t2')
-    sv.add_argument('--max-spend', type=float, help='pause if these games cost more than this (USD)')
-    sv.add_argument('--review-after', type=float, help='exit (without pausing) after this many minutes')
-    wp = sub.add_parser('watch', help="replay your games in the website's viewer, live ones too (http://127.0.0.1:8800)")
-    wp.add_argument('folders', nargs='*', help='folders of games (default: games/)')
-    wp.add_argument('--port', type=int, default=8800)
-    wp.add_argument('--games', default=str(GAMES))
-    sp = sub.add_parser('site', help='build the spectator app as static files (site/)')
-    sp.add_argument('--games', default=str(GAMES))
-    sp.add_argument('--out', default=str(ROOT / 'site' / 'legacy'))  # site/src and site/dist hold the public website
-    pl = sub.add_parser('plan', help='write a tournament plan (JSON) for a list of models')
-    pl.add_argument('models', help='JSON file: a list of model ids, or of {id, short, ...}, in release order')
-    pl.add_argument('--within', type=int, help='only pairs at most this many places apart (default: all pairs)')
-    pl.add_argument('--pairs', type=int, default=1, help='side-swapped pairs per matchup')
-    pl.add_argument('--seed', type=int, default=80000)
-    pl.add_argument('--out', help="default: games/<protocol>/f1")
-    pl.add_argument('--players', default='10-12')
-    pl.add_argument('--script', choices=tuple(SCRIPTS), help='the script to play (default: Trouble Brewing)')
-    pl.add_argument('--seating', choices=seating.RULES, help='who sits where (seating.py; default: teams)')
-    tp = sub.add_parser('tournament', help='run every matchup of a plan at once (resumable)')
-    tp.add_argument('plan')
-    tp.add_argument('--dry-run', action='store_true', help='print the commands instead')
-    tp.add_argument('--only', help='comma-separated matchup names: run just these (same seeds as in the full plan)')
-    tp.add_argument('--resume-stopped', action='store_true',
-                    help='relaunch, one process each, every game that stopped (seat failed, budget, halted) and is not running')
-    tp.add_argument('--claude-code-api-billing', action='store_true',
-                    help='pass --claude-code-api-billing to every run the plan launches')
-    ra = sub.add_parser('ratings', help='the 2026 Bradley-Terry fit (docs/plans/f2-ratings.json) and its pages')
-    ra.add_argument('--games', default=str(GAMES), help='folder holding v16/ and v17/ game logs (events.jsonl needed)')
-    ra.add_argument('--models', default=str(ROOT / 'experiments/models-2026.json'))
-    ra.add_argument('--out', default=str(ROOT / 'docs/plans/f2-ratings.json'))
-    ra.add_argument('--boot', type=int, default=500, help='bootstrap resamples (over side-swapped pairs)')
-    ra.add_argument('--no-page', dest='page', action='store_false', help="don't rebuild the HTML pages")
-    ra.add_argument('--lab-trends', action='store_true', help='also per-lab gains (docs/charts/lab-trends.json)')
-    for name, text in (('allocate', 'where extra games go, by a fixed rule (see clocktower/allocate.py)'),
-                       ('mixed', 'mixed-team analysis (clocktower/mixed.py)'),
-                       ('seat-ratings', 'one fit for any script and seating (clocktower/seat_ratings.py)'),
-                       ('memory-check', 'does a model see its own earlier reasoning next turn? (for llm.MODELS)')):
-        sub.add_parser(name, help=text)  # dispatched above, before parsing
-    sub.add_parser('gemini-models', help='list the Gemini models your GEMINI_API_KEY can call')
-    fp = sub.add_parser('fetch', help='download game logs from the Hugging Face dataset (e.g. v9/e1-*)')
-    fp.add_argument('patterns', nargs='+')
-    rv = sub.add_parser('replay', help='re-read a game from one seat, the public view or omniscient')
-    rv.add_argument('path')
-    rv.add_argument('--view', default='omniscient', help='a player name, public, or omniscient')
-    rv.add_argument('--thinking', action='store_true', help='include thinking (omniscient or that player)')
+def game_options(sub):
+    """`run`, `play` and `sim`: everything that sets up a game."""
     helps = {'run': 'play one game or a batch with AI seats (the eval)',
              'play': 'host a table in the browser: you and friends vs AI seats',
              'sim': 'random players, no API calls (an engine check)'}
@@ -398,7 +48,7 @@ def main(argv=None):
         p.add_argument('--seed', type=int)
         p.add_argument('--private-beats', type=int, default=4, help='rounds of private conversations on day 1 (fewer on later days)')
         p.add_argument('--script', choices=tuple(SCRIPTS), default='tb',
-                       help='tb: Trouble Brewing (rated); bmr: Bad Moon Rising; sv: Sects & Violets')
+                       help=', '.join(f'{k}: {s.name}' for k, s in SCRIPTS.items()))
         p.add_argument('--demons', help='comma-separated Demon for game 1, 2, ... (scripts with several; default: in rotation)')
         p.add_argument('--minions', help='comma-separated guaranteed Minion for game 1, 2, ... (tournament passes a balanced choice; '
                                             'default for a bare run: by seed)')
@@ -422,7 +72,7 @@ def main(argv=None):
                            help='per-seat override, repeatable: good:MODEL[:N], evil:MODEL[:N] (N seats of that '
                                 'team, picked by seed) or CHARACTER:MODEL (e.g. Imp:gpt-6-astra); MODEL@effort ok')
             p.add_argument('--seating', choices=seating.RULES, default='teams',
-                           help='teams: one model a side; decoy: some good players also run on the evil model; random (seating.py)')
+                           help='teams: one model a side; decoy: some good players also run on the evil model; random (engine/seating.py)')
             p.add_argument('--max-output', type=int, default=16000,
                            help='per-turn output ceiling, thinking included, identical for every model')
             p.add_argument('--budget', type=float, default=1000.0, help='cap on total spend in games/ledger.jsonl')
@@ -452,66 +102,114 @@ def main(argv=None):
             p.add_argument('--port', type=int, default=int(os.environ.get('PORT', 8765)))
             p.add_argument('--host', default='0.0.0.0', help='address to listen on (127.0.0.1: this computer only)')
             # for play: spend allowed this session, on top of the ledger; and no effort unless one is given,
-            # so a table's AI seats use the play server's own default (web.Settings.effort; PLAY_EFFORT)
+            # so a table's AI seats use the play server's own default (play/settings.py; PLAY_EFFORT)
             p.set_defaults(budget=100.0, effort=None)
-    args = ap.parse_args(argv)
-    if args.command == 'gemini-models':
-        from .llm import list_gemini_models
-        for name, display, inp, out in list_gemini_models():
-            print(f'{name:40} {display:32} in {inp}  out {out}')
-        return
-    if args.command == 'report':
-        from .report import main as report
-        report(args.paths)
-    elif args.command == 'supervise':
-        from .supervise import main as supervise
-        raise SystemExit(supervise(args.roots, args.max_spend, args.review_after))
-    elif args.command == 'analyze':
-        from .analyze import main as analyze
-        analyze(args.paths)
-    elif args.command == 'watch':
-        from .reader import serve as watch
-        watch(args.folders or [args.games], args.port)
-    elif args.command == 'site':
-        from .site import build as build_site
-        build_site(args.games, args.out)
-    elif args.command == 'plan':
-        from .tournament import make_plan
-        models = json.loads(Path(args.models).read_text())
-        plan = make_plan(models, args.within, args.pairs, args.seed,
-                         args.out or f'games/{PROTOCOL}/f1', args.players)
-        plan.update({k: v for k, v in (('script', args.script), ('seating', args.seating)) if v})
-        print(json.dumps(plan, indent=1))
-    elif args.command == 'tournament':
-        from .tournament import run as tournament, stopped
-        only = set(args.only.split(',')) if args.only else None
-        if args.resume_stopped:
-            names = stopped(args.plan)
-            print(len(names), 'stopped games:', ' '.join(names), flush=True)
-            if not names:
-                return
-            only = set(names)
-        extra = ['--claude-code-api-billing'] if args.claude_code_api_billing else []
-        raise SystemExit(tournament(args.plan, args.dry_run, only, extra))
-    elif args.command == 'ratings':
-        from .ratings import main as ratings
-        ratings(args.games, args.out, args.models, args.boot, args.page, args.lab_trends)
-    elif args.command == 'fetch':
-        from .store import fetch
-        print(fetch(args.patterns))
-    elif args.command == 'replay':
-        from .report import replay
-        replay(args.path, args.view, args.thinking)
-    elif args.command == 'run':
-        asyncio.run(run_batch(args))
-    elif args.command == 'play':
-        from .web import main as play  # spend and caps: PLAY_* environment variables (docs/hosting.md)
-        play(args)
-    else:
-        base = args.seed if args.seed is not None else random.randrange(2 ** 32)
-        results = []
-        for i in range(args.games):
-            game, _ = build(args, base + i, None)
-            results.append(asyncio.run(game.run()))
-        wins = {w: sum(r['winner'] == w for r in results) for w in ('good', 'evil', None)}
-        print(f'{args.games} random games: {wins}')
+
+
+def parser():
+    ap = argparse.ArgumentParser(prog='clocktower', description='Blood on the Clocktower played by language models: '
+                                 'run games and experiments, rate models, watch or play.')
+    sub = ap.add_subparsers(dest='command', required=True, metavar='COMMAND')
+    game_options(sub)
+    p = sub.add_parser('fetch', help='download game logs from the Hugging Face dataset (e.g. v23/l3-*)')
+    p.add_argument('patterns', nargs='+')
+    p = sub.add_parser('watch', help='read games in the browser, finished or still running')
+    p.add_argument('roots', nargs='*', default=[GAMES], help='folders of games (default: games/)')
+    p.add_argument('--port', type=int, default=8800)
+    p = sub.add_parser('replay', help='re-read a game from one seat, the public view or omniscient')
+    p.add_argument('path')
+    p.add_argument('--view', default='omniscient', help='a player name, public, or omniscient')
+    p.add_argument('--thinking', action='store_true', help='include thinking (omniscient or that player)')
+    p = sub.add_parser('report', help='summarise finished games (win rates, days, cost)')
+    p.add_argument('paths', nargs='+')
+    p = sub.add_parser('analyze', help='win rates, voting and belief-probe scores by model pairing')
+    p.add_argument('paths', nargs='+')
+    for name, text in OWN_PARSER.items():
+        sub.add_parser(name, help=text)  # dispatched in main, before parsing
+    p = sub.add_parser('plan', help='write a tournament plan (JSON) for a list of models')
+    p.add_argument('models', help='JSON file: a list of model ids, or of {id, short, ...}, in release order')
+    p.add_argument('--within', type=int, help='only pairs at most this many places apart (default: all pairs)')
+    p.add_argument('--pairs', type=int, default=1, help='side-swapped pairs per matchup')
+    p.add_argument('--seed', type=int, default=80000)
+    p.add_argument('--out', default=f'games/{PROTOCOL}/f1', help='default: %(default)s')
+    p.add_argument('--players', default='10-12')
+    p.add_argument('--script', choices=tuple(SCRIPTS), help='the script to play (default: Trouble Brewing)')
+    p.add_argument('--seating', choices=seating.RULES, help='who sits where (engine/seating.py; default: teams)')
+    p = sub.add_parser('tournament', help='run every matchup of a plan at once (resumable)')
+    p.add_argument('plan')
+    p.add_argument('--dry-run', action='store_true', help='print the commands instead')
+    p.add_argument('--only', help='comma-separated matchup names: run just these (same seeds as in the full plan)')
+    p.add_argument('--resume-stopped', action='store_true',
+                   help='relaunch, one process each, every game that stopped (seat failed, budget, halted) and is not running')
+    p.add_argument('--claude-code-api-billing', action='store_true',
+                   help='pass --claude-code-api-billing to every run the plan launches')
+    p = sub.add_parser('supervise', help='watch running batches; pause them on errors, lost turns or overspend')
+    p.add_argument('roots', nargs='+', help='batch directory prefixes, e.g. games/v23/l2')
+    p.add_argument('--max-spend', type=float, help='pause if these games cost more than this (USD)')
+    p.add_argument('--review-after', type=float, help='exit (without pausing) after this many minutes')
+    sub.add_parser('gemini-models', help='list the Gemini models your GEMINI_API_KEY can call')
+    return ap
+
+
+def tournament(args):
+    from . import tournament
+    only = set(args.only.split(',')) if args.only else None
+    if args.resume_stopped:
+        only = set(names := tournament.stopped(args.plan))
+        print(len(names), 'stopped games:', ' '.join(names), flush=True)
+        if not names:
+            return
+    extra = ['--claude-code-api-billing'] if args.claude_code_api_billing else []
+    raise SystemExit(tournament.run(args.plan, args.dry_run, only, extra))
+
+
+def plan(args):
+    from .tournament import make_plan
+    out = make_plan(json.loads(Path(args.models).read_text()), args.within, args.pairs, args.seed, args.out, args.players)
+    out.update({k: v for k, v in (('script', args.script), ('seating', args.seating)) if v})
+    print(json.dumps(out, indent=1))
+
+
+def gemini_models():
+    from .llm import list_gemini_models
+    for name, display, inp, out in list_gemini_models():
+        print(f'{name:40} {display:32} in {inp}  out {out}')
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in OWN_PARSER:
+        return import_module(f'.{argv[0].replace("-", "_")}', __package__).main(argv[1:])
+    args = parser().parse_args(argv)
+    match args.command:  # each command's module is imported only when it runs
+        case 'run':
+            asyncio.run(run_batch(args))
+        case 'sim':
+            simulate(args)
+        case 'play':
+            from .play import server  # spend and caps: PLAY_* environment variables (docs/hosting.md)
+            server.main(args)
+        case 'fetch':
+            from .store import fetch
+            print(fetch(args.patterns))
+        case 'watch':
+            from .reader import serve
+            serve(args.roots, args.port)
+        case 'replay':
+            from .report import replay
+            replay(args.path, args.view, args.thinking)
+        case 'report':
+            from .report import main as report
+            report(args.paths)
+        case 'analyze':
+            from .analyze import main as analyze
+            analyze(args.paths)
+        case 'plan':
+            plan(args)
+        case 'tournament':
+            tournament(args)
+        case 'supervise':
+            from .supervise import main as supervise
+            raise SystemExit(supervise(args.roots, args.max_spend, args.review_after))
+        case 'gemini-models':
+            gemini_models()

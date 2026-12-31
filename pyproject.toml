@@ -1,14 +1,14 @@
 [project]
 name = "clocktower"
 version = "0.1.0"
-description = "Blood on the Clocktower (Trouble Brewing) played by language models, with human seats"
+description = "Blood on the Clocktower played by language models, rated on deception and detection; people can join too"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Dwarkesh Patel" }]
 requires-python = ">=3.11"
 dependencies = [
-    "anthropic>=1.8",         # Claude conversations (OpenAI and OpenRouter use the standard library)
+    "anthropic>=1.8",         # Claude conversations (the other providers use the standard library)
     "huggingface_hub>=0.30",  # fetching game logs
     "numpy>=1.26",            # ratings, allocation, mixed-team analysis
     "tzdata>=2025.2",         # daily budget boundaries in minimal hosting images
@@ -32,4 +32,4 @@ build-backend = "setuptools.build_meta"
 include = ["clocktower*"]
 
 [tool.setuptools.package-data]
-clocktower = ["viewer/*", "table/*", "table/fonts/*"]
+clocktower = ["play/page/*", "play/page/fonts/*"]

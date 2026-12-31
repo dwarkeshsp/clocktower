@@ -1,4 +1,4 @@
-"""The Claude Code route (llm_claude_code.py) against a fake `claude` program: no usage, no keys.
+"""The Claude Code route (llm/claude_code.py) against a fake `claude` program: no usage, no keys.
 
 The fake records every call (arguments, stdin, working directory, chosen environment variables) and keeps
 sessions in files, as Claude Code does, so the tests can check that a probe leaves the seat's session as it
@@ -24,7 +24,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from clocktower import cli, llm, llm_claude_code
+from clocktower import cli, llm, runner
+from clocktower.llm import claude_code
 from clocktower.llm import NO_LIMIT, Ledger, SeatFailed, conversation
 
 FAKE = r'''#!PYTHON
@@ -325,8 +326,8 @@ class RouteTest(unittest.TestCase):
         self.ledger = Ledger(Path(self.tmp.name) / 'ledger.jsonl')
         patches = [mock.patch.dict(os.environ, {**self.fake.env, 'ANTHROPIC_API_KEY': 'sk-should-not-pass',
                                                 'CLAUDECODE': '1', 'CLAUDE_CODE_SESSION_ID': 'parent'}),
-                   mock.patch.dict(llm_claude_code.LOGINS, clear=True),
-                   mock.patch.object(llm_claude_code, 'RETRY_SECONDS', (0, 0, 0))]
+                   mock.patch.dict(claude_code.LOGINS, clear=True),
+                   mock.patch.object(claude_code, 'RETRY_SECONDS', (0, 0, 0))]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
@@ -341,7 +342,7 @@ class RouteTest(unittest.TestCase):
 
     def test_first_turn_starts_a_session_and_later_turns_resume_it_at_the_last_reply(self):
         c = self.conv()
-        self.assertIsInstance(c, llm_claude_code.ClaudeCodeConversation)
+        self.assertIsInstance(c, claude_code.ClaudeCodeConversation)
         replies = [self.send(c, f'turn {n}') for n in range(1, 6)]
         calls = [x['argv'] for x in self.fake.calls()]
         sid = flag(calls[0], '--session-id')
@@ -363,7 +364,7 @@ class RouteTest(unittest.TestCase):
         self.assertNotIn('signature', json.dumps(c.messages))
 
     def test_the_users_memory_files_are_off(self):
-        env = llm_claude_code.child_env()
+        env = claude_code.child_env()
         for k in ('AUTO_MEMORY', 'CLAUDE_MDS', 'ORG_MEMORY'):
             self.assertEqual(env[f'CLAUDE_CODE_DISABLE_{k}'], '1')
 
@@ -574,7 +575,7 @@ PLANTED = (b'player.one@example.invalid', b'Example Players Guild', b'org-plante
 
 
 class LoginTest(unittest.TestCase):
-    """The login check (llm_claude_code.login) on each kind of login Claude Code 2.1.353 reported, with and without
+    """The login check (claude_code.login) on each kind of login Claude Code 2.1.353 reported, with and without
     --claude-code-api-billing, against the fake's `auth status`."""
 
     def setUp(self):
@@ -583,17 +584,17 @@ class LoginTest(unittest.TestCase):
         self.fake = FakeClaude(self.tmp.name)
         env = {k: v for k, v in os.environ.items() if k not in ('ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN')}
         for p in (mock.patch.dict(os.environ, {**env, **self.fake.env}, clear=True),
-                  mock.patch.dict(llm_claude_code.LOGINS, clear=True)):
+                  mock.patch.dict(claude_code.LOGINS, clear=True)):
             p.start()
             self.addCleanup(p.stop)
 
     def check(self, api_billing, saved='claude.ai', **env):
-        llm_claude_code.LOGINS.clear()
+        claude_code.LOGINS.clear()
         with mock.patch.dict(os.environ, {'FAKE_CLAUDE_LOGIN': saved, **env}):
-            return llm_claude_code.login(api_billing)
+            return claude_code.login(api_billing)
 
     def refused(self, api_billing, saved='claude.ai', **env):
-        with self.assertRaises(llm_claude_code.LoginError) as e:
+        with self.assertRaises(claude_code.LoginError) as e:
             self.check(api_billing, saved, **env)
         for secret in PLANTED:
             self.assertNotIn(secret.decode(), str(e.exception))
@@ -679,7 +680,7 @@ class LoginTest(unittest.TestCase):
 
     def test_the_login_is_checked_once_per_process(self):
         os.environ['FAKE_CLAUDE_LOGIN'] = 'claude.ai'
-        first = llm_claude_code.login(False)
+        first = claude_code.login(False)
         c = conversation(None, SYSTEM, SCHEMA, model=MODEL, label='Alex', ledger=Ledger(Path(self.tmp.name) / 'l'),
                          semaphore=NO_LIMIT)
         self.assertEqual((first, c.billing), ({'billing': 'subscription', 'login': 'claude.ai'}, 'subscription'))
@@ -700,9 +701,9 @@ class GameTest(unittest.TestCase):
         self.fake = FakeClaude(self.tmp.name)
         env = {k: v for k, v in os.environ.items() if k not in ('ANTHROPIC_API_KEY', 'MY_ANTHROPIC_API_KEY')}
         patches = [mock.patch.dict(os.environ, {**env, **self.fake.env}, clear=True),
-                   mock.patch.dict(llm_claude_code.LOGINS, clear=True),
-                   mock.patch.object(llm_claude_code, 'RETRY_SECONDS', (0, 0, 0)),
-                   mock.patch.object(cli, 'GAMES', Path(self.tmp.name) / 'games')]  # its ledger.jsonl
+                   mock.patch.dict(claude_code.LOGINS, clear=True),
+                   mock.patch.object(claude_code, 'RETRY_SECONDS', (0, 0, 0)),
+                   mock.patch.object(runner, 'GAMES', Path(self.tmp.name) / 'games')]  # its ledger.jsonl
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
@@ -810,7 +811,7 @@ class GameTest(unittest.TestCase):
     def test_a_login_that_bills_otherwise_starts_no_game(self):
         out = Path(self.tmp.name) / 'game'
         for saved, option in (('console', []), ('claude.ai', ['--claude-code-api-billing'])):
-            llm_claude_code.LOGINS.clear()
+            claude_code.LOGINS.clear()
             with mock.patch.dict(os.environ, {'FAKE_CLAUDE_LOGIN': saved}), self.assertRaises(SystemExit) as stop:
                 quiet(cli.main, ['run', '--model', MODEL, '--players', '5', '--days', '1', '--seed', '3', '--out',
                                  str(out), *option])
@@ -839,12 +840,12 @@ class GameTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {'FAKE_CLAUDE_FAIL_ON': 'Day 2, private time 1'}):
             first = self.run_game(out, 2)  # on the subscription, stopped by a failed seat
         self.assertTrue(first['stopped'].startswith('seat failed'))
-        llm_claude_code.LOGINS.clear()
+        claude_code.LOGINS.clear()
         with self.assertRaises(SystemExit):  # API billing asked for, but only the subscription login is there
             quiet(cli.main, ['run', '--model', MODEL, '--players', '5', '--days', '2', '--seed', '3', '--out',
                              str(out), '--claude-code-api-billing'])
         self.assertTrue((out / 'checkpoint.pkl').exists())
-        llm_claude_code.LOGINS.clear()
+        claude_code.LOGINS.clear()
         with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'sk-test-key'}):
             quiet(cli.main, ['run', '--model', MODEL, '--players', '5', '--days', '2', '--seed', '3', '--out',
                              str(out), '--claude-code-api-billing'])

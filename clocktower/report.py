@@ -11,7 +11,7 @@ import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .characters import EVERY_EVIL
+from .engine.characters import EVERY_EVIL
 
 
 def load(path):
@@ -65,7 +65,7 @@ def main(paths):
 
 
 def replay(path, view='omniscient', thinking=False):
-    from .render import render
+    from .engine.render import render
     _, events, _ = load(path)
     for ev in events:
         if ev['kind'] == 'thinking' and not (thinking and view in ('omniscient', ev['data']['player'])):
