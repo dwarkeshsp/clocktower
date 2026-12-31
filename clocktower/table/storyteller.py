@@ -87,7 +87,8 @@ class Storyteller:
             p, target = self.about
             g = self.game.g
             state = 'has no working ability (they are drunk, poisoned or not who they think they are), so this may be false' if g.impaired(p) else 'has a working ability'
-            target = f' about {" and ".join([target] if isinstance(target, str) else target)}' if target else ''
+            names = [target] if isinstance(target, str) else target if isinstance(target, (list, tuple)) else []  # (a Juggler's is a count)
+            target = f' about {" and ".join(names)}' if names else ''
             truths = [v for v in choice.values if _key(v) in choice.truths]
             true = f' A working ability could show: {"; ".join(short(v) for v in truths)}.' if 0 < len(truths) <= 12 else ''
             return f'What does {p.name}, the {p.shown}, learn{target}? {p.name} {state}.{true}'
