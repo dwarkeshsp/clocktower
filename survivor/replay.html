@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Survivor season replay</title>
+<meta name="claude:search" content="Replay of a season of Survivor played by AI models. Step through the days on a slider to see the camps as rows of torches, who voted for whom and what they privately said about it, every private message, the hidden idols, and the jury choosing the winner. Pick a player to follow one story.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75,800;100,400;100,700&family=Permanent+Marker&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1a1a);--ink:light-dark(#10211f,#eef3ee);--soft:light-dark(#4c605d,#a3b7b2);--line:light-dark(#cfdcd9,#2a4040);--sea:light-dark(#0c6a70,#08393d);--paper:light-dark(#f2e3b6,#e6d5a2);--fire:#ff5b1f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:28px max(4vw,16px)}.band>*{max-width:1200px;margin-inline:auto}
+h1,h2,.day{font-stretch:75%;font-weight:800;line-height:1.05;margin:0}h1{font-size:clamp(34px,5.5vw,52px)}h2{font-size:28px;margin-bottom:12px}h3{font-size:16px;margin:0 0 6px}
+#lede{max-width:68ch;margin-top:10px;margin-inline:0}
+.ctl{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--bg);padding:8px max(4vw,16px)}.ctl>div{display:flex;gap:12px;align-items:center;max-width:1200px;margin:auto}
+.day{font-size:24px;width:74px;white-space:nowrap}input[type=range]{flex:1;height:44px;accent-color:var(--fire)}
+button,select{font:inherit;min-height:44px;padding:0 14px;border-radius:4px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer}select{background:var(--bg);color:var(--ink);max-width:100%}
+:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+.sea{background:var(--sea);color:#fff}#camps{display:flex;flex-wrap:wrap;gap:28px 48px}.camp{flex:1 1 320px}.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px}
+.t{border:0;padding:4px 2px;text-align:center;line-height:1.2;border-radius:6px;font-size:13px;min-height:0;display:block}.t b{display:block;font-size:16px}.t svg{width:44px;height:84px;display:block;margin:auto}
+.t.sel{background:#ffffff2b}.t.lost{opacity:.62}.t.tonight b{text-decoration:line-through 2px}
+.papers{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.p{background:var(--paper);color:#1d1a10;padding:12px 14px;border-radius:2px;font-size:15px;box-shadow:0 2px 0 #0003}.p strong{font:400 28px/1.1 'Permanent Marker',cursive;display:block;margin:4px 0}.p p{margin:4px 0}.p.hit strong{color:#b3300a}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.m{border-top:1.5px solid var(--line);padding:10px 0;font-size:15px}.m p{margin:3px 0 0}small{font-size:14px;color:var(--soft)}
+ul{margin:0;padding-left:20px}#votes+*{margin-top:0}
+@media(max-width:860px){.cols,.two{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header class="band"><div><h1 id="t"></h1><p id="lede"></p></div></header>
+<div class="ctl"><div><button id="prev" aria-label="Previous day">‹</button><span class="day" id="y"></span><input id="r" type="range" min="0" aria-label="Day"><button id="next" aria-label="Next day">›</button></div></div>
+<section class="band sea"><div id="camps"></div></section>
+<section class="band"><div><h2 id="vh"></h2><div id="votes"></div></div></section>
+<section class="band"><div class="two"><div><h2>What happened</h2><ul id="news"></ul></div><div><h2 id="ch">Said at council</h2><div id="said"></div></div></div></section>
+<section class="band"><div><h2>Private talk</h2><p><select id="who" aria-label="Whose messages"></select></p><div id="talk" class="cols"></div></div></section>
+<script>{
+const D=/*DATA*/null,$=i=>document.getElementById(i),e=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const hue=['#ffb21a','#ff5b1f','#ff8fb0','#a6f0d2','#c9b6ff','#fff3b8'],col=Object.fromEntries(D.models.map((m,i)=>[m,hue[i%hue.length]]));
+const nm=n=>D.who[n]?`${e(n)} <small style="color:inherit;opacity:.75">${e(D.who[n].model)}</small>`:e(n);
+$('t').textContent=D.title;$('lede').textContent=D.lede;$('r').max=D.days.length-1;$('r').value=D.start-1;
+$('who').innerHTML='<option value="">Everyone</option>'+Object.keys(D.who).map(n=>`<option value="${e(n)}">${e(n)}, ${e(D.who[n].model)}</option>`).join('');
+const torch=(n,lit,cls='')=>{const w=D.who[n];return `<button class="t ${cls} ${lit?'':'lost'} ${$('who').value===n?'sel':''}" data-n="${e(n)}" title="${e(w.home[1])}, ${w.home[0]}, from ${e(w.home[2])}. Strength ${w.strength}"><svg viewBox="0 0 44 84" aria-hidden="true"><path d="M19 40h6l-1.500 42h-3z" fill="#7a5230"/><path d="M15 34h14l-3 12h-8z" fill="#4d3320"/>${lit?`<path d="M22 2c2 10 13 14 11 26-1 8-21 8-22 0C10 18 20 14 22 2z" fill="${col[w.model]}"/><path d="M22 18c1 5 6 7 5 12-1 4-9 4-10 0-1-5 4-7 5-12z" fill="#fff" opacity=".75"/>`:'<path d="M22 32c-6-6 6-10 0-16s4-8 1-12" fill="none" stroke="#fff" stroke-width="2" opacity=".6"/>'}</svg><b>${e(n)}</b>${e(w.model)}</button>`};
+function draw(){const y=D.days[+$('r').value],f=$('who').value;$('y').textContent='Day '+y.day;
+const camp=(c,ns,lit)=>ns.length?`<div class="camp"><h2>${e(c)}</h2><div class="row">${ns.map(n=>torch(n,lit,n===y.out?'tonight':'')).join('')}</div></div>`:'';
+$('camps').innerHTML=(y.winner?camp('Finalists',Object.values(y.camps).flat(),1):Object.entries(y.camps).map(([c,ns])=>camp(c,ns,1)).join(''))+camp('Jury',y.jury,0)+camp('Gone before the jury',y.gone,0);
+const cnt=v=>{const c={};Object.values(v.votes).forEach(q=>q&&(c[q]=(c[q]||0)+1));return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([n,k])=>`${n} ${k}`).join(', ')};
+$('vh').textContent=y.winner?`The jury chose ${y.winner}: ${cnt(y.votes[0])}`:`${y.out} went out`;
+$('votes').innerHTML=y.votes.map((v,i)=>`<h3>${y.winner?'':(i?'Voted again: ':'The votes: ')+e(cnt(v))}</h3><div class="papers" style="margin-bottom:22px">${Object.entries(v.votes).sort((a,b)=>String(a[1]).localeCompare(String(b[1]))).map(([p,q])=>`<div class="p ${q===(y.out||y.winner)?'hit':''}">${nm(p)} wrote<strong>${e(q||'nobody')}</strong><p>${e(v.why[p])}</p>${v.expect[p]&&v.expect[p]!==y.out?`<p><b>Expected ${e(v.expect[p])} to go.</b></p>`:''}</div>`).join('')}</div>`).join('');
+const c=y.challenge,n=[];if(c){const s=Object.entries(c.scores).map(([a,b])=>`${a} ${b}`).join(', ');n.push(c.immune?`${c.immune} won immunity. Scores: ${s}.`:`${c.loser} lost the challenge. Scores: ${s}.`);if(c.held.length)n.push(`Secretly held back: ${c.held.join(', ')}.`)}
+$('news').innerHTML=[...n,...y.news].map(x=>`<li>${e(x)}</li>`).join('');
+const say=(h,ls)=>ls?`${h?`<h3 style="margin-top:16px">${h}</h3>`:''}`+ls.map(l=>{const k=l.indexOf(': ');return `<div class="m"><b>${nm(l.slice(0,k))}</b><p>${e(l.slice(k+2))}</p></div>`}).join(''):'';
+$('ch').textContent=y.winner?'The finalists and the jury':'Said at council';
+$('said').innerHTML=say('',y.council)+say('Speeches',y.speech)+say('Questions',y.question)+say('Answers',y.answers)+(y.farewell?say('To the jury, on the way out',[`${y.out}: ${y.farewell}`]):'');
+const t=y.talk.filter(m=>!f||m[1]===f||m[2].includes(f));
+$('talk').innerHTML=t.length?['morning','afternoon','evening'].map(p=>`<div><h3>${p[0].toUpperCase()+p.slice(1)}</h3>${t.filter(m=>m[0]===p).map(m=>`<div class="m"><b>${nm(m[1])}</b> <small>to ${m[2].length>5?m[2].length+' people':m[2].map(e).join(', ')}</small><p>${e(m[3])}</p></div>`).join('')||'<small>Nothing.</small>'}</div>`).join(''):'<p>No private messages.</p>'}
+const go=k=>{$('r').value=+$('r').value+k;draw()};$('r').oninput=draw;$('who').onchange=draw;$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('camps').onclick=v=>{const b=v.target.closest('.t');if(b){$('who').value=$('who').value===b.dataset.n?'':b.dataset.n;draw()}};draw()
+}</script></body></html>
