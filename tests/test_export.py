@@ -1,18 +1,11 @@
-"""The website's data (clocktower/export.py): game records, which games, counts, quotes, secrets, a full build; and the
-same pages over local games (clocktower/reader.py)."""
+"""The website exporter (clocktower/export.py): compact game records, game selection, quotes, secrets, a full build."""
 import gzip
 import json
-import re
 import tempfile
-import threading
 import unittest
-import urllib.request
-from functools import partial
-from http.server import ThreadingHTTPServer
 from pathlib import Path
-from unittest import mock
 
-from clocktower import benchmark, export, reader
+from clocktower import export
 
 SEATS = [('Alex', 'Imp'), ('Blair', 'Empath'), ('Casey', 'Poisoner'), ('Drew', 'Chef'), ('Ellis', 'Saint')]
 
@@ -21,9 +14,9 @@ def ev(seq, day, phase, kind, data, to='public'):
     return {'seq': seq, 'time': 0, 'day': day, 'phase': phase, 'kind': kind, 'data': data, 'to': to, 'dead': []}
 
 
-def write_game(d, good='claude-opus-5-5', evil='gpt-6.1-sol', winner='good', **config):
+def write_game(d, good='claude-opus-5-5', evil='gpt-6.1-sol', winner='good'):
     d.mkdir(parents=True)
-    (d / 'config.json').write_text(json.dumps({'good_model': good, 'evil_model': evil, 'protocol': 'v17', **config}))
+    (d / 'config.json').write_text(json.dumps({'good_model': good, 'evil_model': evil, 'protocol': 'v17'}))
     models = {n: (evil if c in export.EVIL else good) for n, c in SEATS}
     (d / 'result.json').write_text(json.dumps({'winner': winner, 'reason': 'The Demon is dead.', 'days': 1, 'seed': 7,
                                                'models': models, 'final': dict(SEATS)}))
@@ -64,71 +57,69 @@ class ExportGame(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.addCleanup(self.tmp.cleanup)
         write_game(self.root / 'v17/f3-a-v-b/game-01')
-        self.g = export.export_game(self.root / 'v17/f3-a-v-b/game-01', 'v17/f3-a-v-b/game-01', 'study')
+        self.g = export.export_game(self.root / 'v17/f3-a-v-b/game-01', 'v17/f3-a-v-b/game-01', 'rated')
 
-    def of(self, kind):
-        return [e for e in self.g['events'] if e['k'] == kind]
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def items(self, kind=None):
+        return [it for d in self.g['days_'] for s in d['secs'] for it in s['it'] if kind is None or it['k'] == kind]
 
     def test_header_and_seats(self):
         g = self.g
-        self.assertEqual((g['good'], g['evil'], g['winner'], g['script']), ('claude-opus-5-5', 'gpt-6.1-sol', 'good', 'tb'))
+        self.assertEqual((g['good'], g['evil'], g['winner'], g['players']), ('claude-opus-5-5', 'gpt-6.1-sol', 'good', 5))
+        self.assertEqual(g['twin'], 'v17/f3-a-v-b/game-01-swap')
+        self.assertEqual(g['minions'], ['Poisoner'])
         self.assertEqual([s['e'] for s in g['seats']], [1, 0, 1, 0, 0])
-        self.assertEqual((g['seats'][0]['m'], g['seats'][0]['intro']), ('gpt-6.1-sol', 'You are Alex.'))
+        self.assertEqual(g['models'][g['seats'][0]['m']], 'gpt-6.1-sol')
+        self.assertEqual(g['intros'], {'Alex': 'You are Alex.'})
+
+    def test_sections_in_order(self):
+        self.assertEqual([(s['t'], s['b']) for s in self.g['days_'][0]['secs']],
+                         [('night', 0), ('dawn', 0), ('private', 1), ('square', 1), ('noms', 0)])
 
     def test_reasoning_travels_with_its_move(self):
-        self.assertEqual((self.of('whisper')[0]['t'], self.of('night_choice')[0]['t']), ('Claim Chef.', 'Poison Blair.'))
-        self.assertEqual([e['d']['player'] for e in self.of('thinking')], ['Drew'])  # Drew passed, so the thought stands alone
+        w = self.items('w')[0]
+        self.assertEqual((w['p'], w['to'], w['t']), ('Alex', ['Casey'], 'Claim Chef.'))
+        self.assertEqual(self.items('nc')[0]['t'], 'Poison Blair.')
+        alone = self.items('th')  # Drew passed: his reasoning stays on its own
+        self.assertEqual([(t['p'], t['x']) for t in alone], [('Drew', 'I will pass.')])
 
-    def test_what_is_secret_says_who_knows(self):
-        self.assertEqual(self.of('whisper')[0]['to'], ['Alex', 'Casey'])
-        self.assertEqual(self.of('night_choice')[0]['to'], 'audit')
-        self.assertNotIn('to', self.of('say')[0])
-
-    def test_bookkeeping_is_left_out(self):
-        self.assertFalse(self.of('setup') + self.of('intro') + self.of('notice'))
+    def test_secret_items_are_marked_and_noise_dropped(self):
+        self.assertTrue(all(it.get('a') for it in self.items() if it['k'] in ('nc', 'info', 'th')))
+        self.assertFalse(self.items('note'))  # turn bookkeeping notices are dropped
+        self.assertEqual([it['k'] for it in self.items()][-6:], ['nom', 'def', 'v', 'vr', 'ex', 'end'])
 
     def test_beliefs_average_living_good_players(self):
         b = self.g['belief'][0]
         self.assertEqual((b['d'], b['pt'], b['n']), (1, 'nominations', 2))
         self.assertEqual(b['v']['Alex'], 40)  # (60 + 20) / 2: the dead Ellis and the evil Casey don't count
+        self.assertEqual(set(b['by']), {'Blair', 'Drew', 'Ellis'})
 
-    def test_library_row(self):
-        gid = 'v17/f3-a-v-b/game-01'
-        row = export.summary(self.g, {gid, gid + '-swap'})
-        self.assertEqual((row['demon'], row['minions'], row['players'], row['twin']), ('Imp', ['Poisoner'], 5, gid + '-swap'))
-        self.assertIsNone(export.summary(self.g, {gid})['twin'])
+    def test_library_uses_the_demon_at_the_last_survey(self):
+        self.g['belief'] = [{'d': 2, 'demon': 'Casey', 'v': {'Alex': 0, 'Casey': 87}}]
+        self.assertEqual(export.summary(self.g, set())['demonBelief'], 87)
 
     def test_find_quote(self):
         self.assertEqual(export.find_quote(self.g, 'i AM the  chef'), (1, 11, False))
         self.assertEqual(export.find_quote(self.g, 'Claim Chef'), (1, 11, True))
-        self.assertEqual(export.find_quote(self.g, 'No.', 17), (1, 17, False))
         self.assertEqual(export.find_quote(self.g, 'never said'), (None, None, False))
-
-    def test_judge_counts_good_players_votes_and_executions(self):
-        out = {'votes': {}, 'executions': {}}
-        export.judge(self.g, out)
-        self.assertEqual(out['votes'], {'claude-opus-5-5': {'innocent': [0, 0], 'guilty': [1, 1]}})
-        self.assertEqual(out['executions'], {'1': [1, 1, 0.4]})  # two of the five living players are evil
 
 
 class Selection(unittest.TestCase):
-    def test_groups(self):
-        with tempfile.TemporaryDirectory() as t, mock.patch.dict(benchmark.FINAL, v23=('abc',)):
+    def test_rated_unrated_and_mixed(self):
+        with tempfile.TemporaryDirectory() as t:
             root = Path(t)
             write_game(root / 'v16/f2-opus48-v-x/game-01', good='claude-opus-4-8')
             write_game(root / 'v16/f2-a-v-b/game-01')
             write_game(root / 'v17/b2-mixA-v-astra/game-01', good='claude-opus-5-5,gpt-5.6-sol', evil='gpt-6-astra')
             write_game(root / 'v17/f3-a-v-b/game-01', winner=None)  # unfinished: left out
-            write_game(root / 'v23/l1-a-v-b-bmr/game-01', protocol='v23', engines=['abc'], script='bmr', seating='decoy')
-            write_game(root / 'v23/l1-a-v-b-bmr/game-02', protocol='v23', engines=['other'], script='bmr')  # a test version
-            self.assertEqual(dict(export.select(root)), {
-                'v16/f2-opus48-v-x/game-01': 'unrated', 'v16/f2-a-v-b/game-01': 'study',
-                'v17/b2-mixA-v-astra/game-01': 'mixed', 'v23/l1-a-v-b-bmr/game-01': 'scripts'})
-            self.assertEqual(export.export_game(root / 'v17/b2-mixA-v-astra/game-01', 'x')['good'], export.MIXED_ID)
-            g = export.export_game(root / 'v23/l1-a-v-b-bmr/game-01', 'x')
-            self.assertEqual((g['script'], g['seating']), ('bmr', 'decoy'))
+            got = dict(export.select(root))
+            self.assertEqual(got, {'v16/f2-opus48-v-x/game-01': 'unrated', 'v16/f2-a-v-b/game-01': 'rated',
+                                   'v17/b2-mixA-v-astra/game-01': 'mixed'})
+            g = export.export_game(root / 'v17/b2-mixA-v-astra/game-01', 'v17/b2-mixA-v-astra/game-01')
+            self.assertEqual(g['good'], export.MIXED_ID)
 
 
 class Secrets(unittest.TestCase):
@@ -146,51 +137,20 @@ class Build(unittest.TestCase):
             write_game(root / 'v17/f3-a-v-b/game-01')
             write_game(root / 'v17/f3-a-v-b/game-01-swap', winner='evil')
             rows = export.build(root, out)
-            self.assertEqual([r['twin'] for r in rows], ['v17/f3-a-v-b/game-01-swap', 'v17/f3-a-v-b/game-01'])
-            for page in ('index', 'games', 'game', 'findings', 'about', 'play', 'study'):
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0]['twin'], 'v17/f3-a-v-b/game-01-swap')
+            for page in ('index', 'leaderboard', 'games', 'game', 'highlights', 'play', 'run', 'about'):
                 html = (out / f'{page}.html').read_text()
                 self.assertIn('<title>', html)
                 self.assertIn('The Pandemonium Institute', html)  # the disclaimer is on every page
                 self.assertNotIn('{{', html)
-            for old in export.MOVED:
-                self.assertIn('This page has moved', (out / old).read_text())
             blob = (out / 'data/games/v17--f3-a-v-b--game-01.json.gz').read_bytes()
             self.assertEqual(json.loads(gzip.decompress(blob))['id'], 'v17/f3-a-v-b/game-01')
-            study = json.loads((out / 'data/results.json').read_text())['study']
-            self.assertEqual(study['pair'], {'claude-opus-5-5|gpt-6.1-sol': [1, 2]})
+            ratings = json.loads((out / 'data/ratings.json').read_text())
+            self.assertIn('names', ratings)
+            self.assertEqual(ratings['h2h'], {'claude-opus-5-5|gpt-6.1-sol': [1, 2]})
+            self.assertTrue((out / 'config.js').read_text().startswith('window.CT_CONFIG'))
             self.assertEqual((out / 'CNAME').read_text().strip(), 'clocktowerbench.com')
-
-    def test_links_between_pages_and_to_assets_exist(self):
-        with tempfile.TemporaryDirectory() as t:
-            out = Path(t)
-            export.build_pages(export.SITE / 'src', out, export.site_config())
-            for page in out.glob('*.html'):
-                for link in re.findall(r'(?:href|src)="(?!https?:|#|data:|\./)([^"?#]+)', page.read_text()):
-                    self.assertTrue((out / link.lstrip('/')).exists(), f'{page.name} links to {link}')
-
-    def test_every_character_has_an_icon(self):
-        icons = (export.SITE / 'src/assets/icons.js').read_text()
-        for name in export.characters.ABILITY:
-            self.assertTrue(re.search(rf"""['"]?{re.escape(name)}['"]?:""", icons.replace("\\'", "'")), name)
-
-
-class Reader(unittest.TestCase):
-    def test_local_games_finished_and_live(self):
-        with tempfile.TemporaryDirectory() as t:
-            root = Path(t) / 'mine'
-            write_game(root / 'first/game-01', script='bmr')
-            write_game(root / 'first/game-02')
-            (root / 'first/game-02/result.json').unlink()  # still being played
-            reader.pages(Path(t) / 'pages')
-            handler = partial(reader.Handler, roots=[root], directory=str(Path(t) / 'pages'))
-            with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
-                threading.Thread(target=server.serve_forever, daemon=True).start()
-                get = lambda path: urllib.request.urlopen(f'http://127.0.0.1:{server.server_address[1]}{path}').read()
-                self.assertEqual({r['id'] for r in json.loads(get('/data/index.json'))}, {'first/game-01', 'first/game-02'})
-                self.assertFalse(json.loads(get('/data/games/first--game-01.json.gz'))['live'])
-                self.assertTrue(json.loads(get('/data/games/first--game-02.json.gz'))['live'])
-                self.assertIn(b'<title>', get('/game.html'))
-                server.shutdown()
 
 
 if __name__ == '__main__':

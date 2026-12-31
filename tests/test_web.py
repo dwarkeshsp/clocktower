@@ -19,12 +19,10 @@ from pathlib import Path
 from unittest import mock
 
 from clocktower.engine.agents import HumanSeat, Request
-from clocktower.engine.characters import SCRIPTS
-from clocktower.play.check import PlayCheck
-from clocktower.engine.game import Game
-from clocktower.llm import BudgetExceeded
 from clocktower.engine.state import Grimoire
+from clocktower.llm import BudgetExceeded
 from clocktower.play import server, settings, table
+from clocktower.play.check import PlayCheck
 from clocktower.play.server import Hub
 from clocktower.play.settings import Settings, redact
 from clocktower.play.store import PlayLedger
@@ -49,8 +47,8 @@ KEY = 'sk-ant-api03-' + 'Zq7' * 20  # a fake own key: it must never reach a file
 
 
 def args(out=None, model='random'):
-    return argparse.Namespace(model=model, good_model=None, evil_model=None, seed=7, private_beats=4,
-                              public_beats=1, days=15, effort='high', good_effort=None, evil_effort=None,
+    return argparse.Namespace(model=model, good_model=None, evil_model=None, seed=7, private_beats=6,
+                              public_beats=3, waves=3, days=15, effort='high', good_effort=None, evil_effort=None,
                               max_output=8000, flex=False, concurrency=0, workspace='x', out=out, cap=None,
                               minions=None, players='10', host='127.0.0.1', port=0)
 
@@ -68,11 +66,6 @@ def settled(t):
     """Whether the table's game thread has ended. A game is 'over' a moment before its thread saves the table;
     closing the database under that save can crash the interpreter."""
     return wait(lambda: not any(th.name == f'game-{t.id}' and th.is_alive() for th in threading.enumerate()), 30)
-
-
-def ended(final):
-    """The game was played out: somebody won, or nobody had by the last day (random play can stall that long)."""
-    return final['reveal']['winner'] in ('good', 'evil') or final['reveal']['reason'].startswith('stopped after day')
 
 
 def play(t, tokens, rng, until=lambda: False, timeout=90):
@@ -180,7 +173,7 @@ class GameTest(unittest.TestCase):
             turns = play(t, [a, b], random.Random(3))
             self.assertEqual(t.status, 'over', t.error)
             final = t.state(a, 0)
-            self.assertTrue(ended(final), final['reveal'])
+            self.assertTrue(final['reveal']['winner'] in ('good', 'evil'))
             people = {s['player'] for s in final['reveal']['seats'] if s['player']}
             self.assertEqual(people, {'Ann', 'Bo'})
             by = {s['player']: s for s in final['reveal']['seats'] if s['player']}
@@ -189,58 +182,6 @@ class GameTest(unittest.TestCase):
             self.assertGreater(turns, 10)
             self.assertIn('Night 1', t.transcript(a))
             self.assertEqual(len(final['players']), 10)
-
-    def test_people_play_the_other_scripts(self):
-        for script in ('bmr', 'sv', 'ecp', 'cat', 'ext'):
-            with self.subTest(script), tempfile.TemporaryDirectory() as d:
-                t = Table(args(d))
-                a = t.join('Ann', 'good', t.host_key)
-                b = t.join('Bo', 'evil')
-                t.set_config(a, {'script': script})
-                t.start(a)
-                play(t, [a, b], random.Random(3))
-                self.assertEqual(t.status, 'over', t.error)
-                final = t.state(a, 0)
-                self.assertTrue(ended(final), final['reveal'])
-                self.assertTrue({s['character'] for s in final['reveal']['seats']} <= set(SCRIPTS[script].all))
-                self.assertEqual(final['script'], script)
-                self.assertEqual(t.rules()['script'], SCRIPTS[script].name)
-                self.assertIn(SCRIPTS[script].demons[0], t.rules()['text'])
-
-    def test_a_lunatic_sees_what_a_demon_would(self):
-        for seed in range(400):
-            g = Game({}, seed=seed, script='bmr')
-            asyncio.run(g.setup())
-            fool = next((p for p in g.g.players if p.character == 'Lunatic'), None)
-            if fool:
-                break
-        view = lambda name: Table.seat_view(g.g, g.starting, name, set(), set())[0]
-        mine, demon = view(fool.name), view(g.g.demon().name)
-        self.assertEqual((mine['kind'], mine['evil']), ('Demon', True))
-        self.assertEqual(mine['known'], dict.fromkeys(fool.memory['minions'], 'Minion'))
-        self.assertEqual({k: len(v) for k, v in mine.items() if k in ('known', 'bluffs')},
-                         {k: len(v) for k, v in demon.items() if k in ('known', 'bluffs')})
-        # nobody who asked for good is made the Lunatic: they would know at once
-        for k in range(50):
-            self.assertNotEqual(assign([('a', 'good')], g.g.players, random.Random(k))['a'], fool.name)
-        good = {p.name for p in g.g.players if not p.evil}  # (unless every good seat is asked for)
-        everyone = assign([(i, 'good' if i < len(good) else 'evil') for i in range(len(g.g.players))], g.g.players, random.Random(0))
-        self.assertEqual({everyone[i] for i in range(len(good))}, good)
-
-
-class MarionetteTest(unittest.TestCase):
-    def test_a_marionette_sees_nothing_of_the_evil_team(self):
-        g = Game({}, seed=3, script='ext', minion='Marionette')
-        asyncio.run(g.setup())
-        m, demon = g.g.with_character('Marionette'), g.g.demon()
-        view = lambda name: Table.seat_view(g.g, g.starting, name, set(), set())[0]
-        self.assertEqual((view(m.name)['evil'], view(m.name)['known'], view(m.name)['bluffs']), (False, {}, []))
-        self.assertEqual(view(demon.name)['known'][m.name], 'Marionette')
-        for q in g.g.players:
-            if q.character in g.script.minions and q is not m:
-                self.assertNotIn(m.name, view(q.name)['known'])
-        for k in range(50):  # nobody who asked for evil is dealt a character who thinks they are good
-            self.assertNotEqual(assign([('a', 'evil')], g.g.players, random.Random(k))['a'], m.name)
 
 
 class PaceTest(unittest.TestCase):
@@ -284,7 +225,7 @@ class PaceTest(unittest.TestCase):
             a_.effort = None
             t = Table(a_)
             got = run_game(t, {**t.config, 'effort': 'low', 'seed': 1, 'out': str(Path(d) / 'g'), 'probes': False})
-            self.assertEqual((got['effort'], got['probes'], got['max_output']), ('low', False, 8000))
+            self.assertEqual((got['effort'], got['probes'], got['waves'], got['max_output']), ('low', False, 3, 8000))
 
     def test_probes_are_off_unless_asked_for(self):
         self.assertFalse(Settings().probes)
@@ -293,7 +234,7 @@ class PaceTest(unittest.TestCase):
         self.assertFalse(Settings.from_env({'PLAY_PROBES': '0'}).probes)
 
     def test_only_play_changes_the_cli_default_effort(self):
-        """The benchmark commands keep --effort low; only `play` leaves it to the play server."""
+        """The benchmark commands keep --effort high; only `play` leaves it to the play server."""
         from clocktower import cli
         got = {}
         with mock.patch('clocktower.play.server.main', side_effect=lambda a_: got.update(play=a_.effort)), \
@@ -302,7 +243,7 @@ class PaceTest(unittest.TestCase):
             cli.main(['play'])
             cli.main(['run', '--model', 'random'])
             cli.main(['play', '--effort', 'high'])
-        self.assertEqual(got['run'], 'low')
+        self.assertEqual(got['run'], 'high')
         self.assertEqual(got['play'], 'high')
         with mock.patch('clocktower.play.server.main', side_effect=lambda a_: got.update(play=a_.effort)):
             cli.main(['play'])
@@ -325,8 +266,8 @@ class PaceTest(unittest.TestCase):
                     seen[tok] = s['next']
                     p, g = s['pending'], s['progress']
                     if g:
-                        self.assertEqual(set(g), {'kind', 'waiting', 'you', 'done', 'of'})
-                        self.assertTrue(all(isinstance(g[k], (int, bool)) for k in ('waiting', 'you', 'done', 'of')), g)
+                        self.assertEqual(set(g), {'kind', 'waiting', 'you', 'done', 'of', 'groups'})
+                        self.assertTrue(all(isinstance(g[k], (int, bool)) for k in ('waiting', 'you', 'done', 'of', 'groups')), g)
                         self.assertLessEqual(g['done'] + g['waiting'], g['of'])
                     if not p:
                         self.assertFalse(g and g['you'])
@@ -336,8 +277,8 @@ class PaceTest(unittest.TestCase):
                     else:
                         self.assertEqual((g['kind'], g['you']), (p['kind'], True), g)
                         self.assertGreaterEqual(g['waiting'], 1)
-                        if p['mode'] == 'public':  # one person speaks at a time
-                            self.assertEqual((g['of'], g['waiting']), (1, 1))
+                        if p['kind'] in ('beat', 'comment'):
+                            self.assertEqual((g['of'], g['groups']), (10, True))
                         kinds.add(p['kind'])
                     if tok == a and p['kind'] == 'beat' and p['mode'] == 'public' and held is None:
                         held = (s['next'], time.time())
@@ -693,19 +634,6 @@ const flush = () => new Promise((r) => setImmediate(r));
             await poll(state(4, [whisper('Bo')], 0));
             return [kept, cleared, both, T.filter, shown().length];""")
         self.assertEqual(got, ['Bo', None, 2, 'all', 3])
-
-    def test_answering_someone_goes_to_the_whole_conversation(self):
-        got = self.page("""
-            const ask = (turn, options, n_targets) => { const s = state(1, [], turn); Object.assign(s.pending, { options, n_targets }); s.rounds = 4; return s; };
-            await poll(ask(1, ['Cy'], 2));
-            const free = [T.form.pickable, T.form.picks, $('dock').innerHTML.includes('Whisper to')];
-            draft('Cy', 'for Cy only');
-            await poll(ask(2, ['Bo'], 0));
-            const reply = [T.form.picks, T.form.text, $('dock').innerHTML.includes('one or two players'), track().length];
-            let sent; const post = api; api = (path, body) => { if (path === 'act') sent = body; return post(path); };
-            T.form.text = 'hello'; replies = [state(1, [], 0)]; submit(false);
-            return [free, reply, sent.action.whispers];""")
-        self.assertEqual(got, [[['Cy'], [], True], [['Bo'], '', False, 7], [{'to': ['Bo'], 'text': 'hello'}]])
 
     def test_whisper_kept_when_the_turn_passes(self):
         got = self.page("""

@@ -8,11 +8,8 @@ Logs go to `<out>-logs/`.
 
 Each game's guaranteed Minion is chosen here, from the plan alone (so a rerun or `--only` gets the same
 choice): a matchup's `args` may force them (`["--minions", "Spy,Baron"]`, one per pair), a matchup may list
-them (`"minions": [...]`, as `clocktower.first_study.allocate` writes), and otherwise each pair gets the Minion its two
+them (`"minions": [...]`, as `clocktower.allocate` writes), and otherwise each pair gets the Minion its two
 models have been dealt least so far in the plan, then the least dealt in the whole plan, cycling.
-
-A plan may name the `script` it plays and the `seating` (seating.py: who sits where, `teams` if not given), and a
-matchup may name its own; Minions are balanced within each script.
 
     python -m clocktower plan experiments/models.json --within 10 --pairs 1 --seed 80000 --out games/v17/f1 > experiments/f1.json
     python -m clocktower tournament experiments/f1.json
@@ -28,7 +25,7 @@ import sys
 import threading
 from pathlib import Path
 
-from .engine.characters import SCRIPTS
+from .engine.characters import MINIONS
 
 SEEDS_PER_MATCHUP = 100  # matchup i uses seeds seed + 100*i onwards, unless it sets its own `seed`
 UPLOAD_EVERY = 1800  # seconds between snapshots of the plan's games to the Hugging Face dataset
@@ -80,12 +77,10 @@ def assign_minions(plan):
     """{matchup name: [guaranteed Minion for pair 1, 2, ...]}, balanced per model and across the plan."""
     per_model = collections.defaultdict(collections.Counter); total = collections.Counter(); out = {}
 
-    script = lambda m: m.get('script', plan.get('script', 'tb'))
-
     def deal(m, minion):
         for model in (m['good'], m['evil']):
-            per_model[model][script(m), minion] += 2  # both games of the side-swapped pair
-        total[script(m), minion] += 2
+            per_model[model][minion] += 2  # both games of the side-swapped pair
+        total[minion] += 2
 
     auto = []
     for m in plan['matchups']:  # forced choices count first, wherever they are in the plan
@@ -101,11 +96,11 @@ def assign_minions(plan):
         else:
             auto.append(m)
     for i, m in enumerate(auto):
-        ms, s, minions = [], script(m), SCRIPTS[script(m)].minions
+        ms = []
         for k in range(m.get('pairs', 1)):
-            pick = min(minions, key=lambda x: (max(per_model[m['good']][s, x], per_model[m['evil']][s, x]),
-                                               per_model[m['good']][s, x] + per_model[m['evil']][s, x], total[s, x],
-                                               (minions.index(x) - i - k) % len(minions)))
+            pick = min(MINIONS, key=lambda x: (max(per_model[m['good']][x], per_model[m['evil']][x]),
+                                               per_model[m['good']][x] + per_model[m['evil']][x], total[x],
+                                               (MINIONS.index(x) - i - k) % len(MINIONS)))
             ms.append(pick); deal(m, pick)
         out[m['name']] = ms
     return out
@@ -118,9 +113,6 @@ def _matchup_commands(plan):
                '--seed', str(m.get('seed', plan['seed'] + SEEDS_PER_MATCHUP * i)), '--players', str(plan.get('players', '10-12')),
                '--good-model', m['good'], '--evil-model', m['evil'], '--out', f"{plan['out']}-{m['name']}",
                '--budget', str(plan.get('budget', 100000))]
-        for flag in ('script', 'seating', 'effort'):
-            if m.get(flag, plan.get(flag)):
-                cmd += [f'--{flag}', m.get(flag, plan.get(flag))]
         for flag in ('good_effort', 'evil_effort'):
             if m.get(flag):
                 cmd += [f"--{flag.replace('_', '-')}", m[flag]]

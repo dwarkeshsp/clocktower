@@ -13,7 +13,7 @@ from ..llm import OPENAI_PREFIXES, TLS
 
 HOME = 'https://clocktowerbench.com'
 
-# What the lobby offers, strongest first: the 2026 rating (results/first-study.json) and the fitted
+# What the lobby offers, strongest first: the 2026 rating (results/ratings.json) and the fitted
 # cost of one AI seat for one game (v16-v17 results), so a host can see roughly what a game costs.
 MODELS = [
     ('gpt-6.3-astra', 'GPT-6.3 Astra', 2021, 0.92),
@@ -37,9 +37,9 @@ TEAMS = ('good', 'evil', 'any')
 SIZES = (10, 11, 12)          # the eval's table sizes (two Minions)
 MAX_PEOPLE = 12
 TIMERS = (0, 60, 120, 300, 600)  # seconds per turn; 0 = wait as long as it takes
-# How hard the AI seats think at a table (the labs' reasoning effort). 'low' is the default, as in the
-# rated games: a day is many waits in a row (one player after another choosing whom to talk to, speaking and
-# voting), each as long as its slowest AI seat.
+# How hard the AI seats think at a table (the labs' reasoning effort). The benchmark plays at 'high'; a table
+# with people at it defaults to 'low' (Settings.effort), because a day is some 75 waits in a row (27 groups of
+# turns, then nominations and one vote at a time), each as long as its slowest AI seat.
 EFFORTS = ('low', 'medium', 'high')
 # Turns whose progress (how many seats the table is waiting on) a seat may see: everything the town does in
 # the open. Never the night: how many players are woken would tell which characters are in play.

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from clocktower import cli, runner
+from clocktower import cli
 
 
 def quiet(fn, *args):
@@ -20,13 +20,13 @@ class CommandLineTests(unittest.TestCase):
     def test_a_random_bot_game_runs_end_to_end_and_writes_its_logs(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / 'game'
-            quiet(cli.main, ['run', '--model', 'random', '--seed', '8', '--out', str(out)])
+            quiet(cli.main, ['run', '--model', 'random', '--seed', '7', '--out', str(out), '--no-probes'])
             result = json.loads((out / 'result.json').read_text())
             config = json.loads((out / 'config.json').read_text())
             self.assertIn(result['winner'], ('good', 'evil'))
             self.assertEqual(result['cost'], 0)
-            self.assertEqual(config['protocol'], runner.PROTOCOL)
-            self.assertEqual(config['players'], 10 + 8 % 3)  # --players 10-12 picks by seed
+            self.assertEqual(config['protocol'], cli.PROTOCOL)
+            self.assertEqual(config['players'], 10 + 7 % 3)  # --players 10-12 picks by seed
             self.assertTrue((out / 'events.jsonl').read_text().strip())
             self.assertIn('Night', (out / 'transcript.md').read_text())
             _, text = quiet(cli.main, ['replay', str(out), '--view', 'public'])

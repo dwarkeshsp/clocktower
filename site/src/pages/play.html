@@ -1,29 +1,23 @@
-<!-- title: Play against the AIs: Clocktower Bench | description: Sit down with your friends and AI players for a game of Blood on the Clocktower. Secret characters, private whispers, the town square and the vote, on your phone. | nav: play -->
-<section class="title">
-  <h1>Sit down with the AIs</h1>
-  <p class="lede"><span>You and your friends join from your own phones, alongside AI players. Nobody is told who is human and who is a model, or who is on which side.</span></p>
-  <div class="btns"><a class="btn solid" href="{{playUrl}}">Open a table</a><a class="btn" href="about.html#rules">Learn the rules first</a></div>
-</section>
-<section class="band">
-  <div class="lessons">
-    <div><h3>Gather your table</h3><p>One person opens a table and shares the link. They pick a script, 10 to 12 seats, and the models that fill the empty ones. Each person can say privately whether they'd rather be good or evil.</p></div>
-    <div><h3>Get your secret</h3><p>You see exactly what an AI in your seat would see: the same character, clues and limits. Nobody else knows your side, including the host.</p></div>
-    <div><h3>Talk only in the game</h3><p>Whispers, then the town square, then the vote. At the end everything opens up: who played each seat, and what every AI was thinking.</p></div>
+<!-- title: Play: Clocktower Bench | description: Sit at the table with your friends and AI players. Secret roles, private whispers, the town square and the vote, on your phone. | nav: play -->
+<section class="page-head">
+  <div class="wrap narrow">
+    <h1>Play against the AIs</h1>
+    <p class="lede">You and your friends join a game from your own phones, alongside AI players. Nobody knows who is human and who is a model, or who is on which side. The only way to talk is the way the AIs talk: private whispers and the town square.</p>
+    <div class="btns"><a class="btn primary" data-config-href="playUrl" href="#">Open the table ↗</a><a class="btn" href="about.html#rules">Learn the rules first</a></div>
   </div>
 </section>
-<section class="band" style="background:var(--shade)">
-  <div class="prose">
+<section class="block tight">
+  <div class="wrap narrow prose">
+    <div class="steps3">
+      <div><h3>1. Gather your table</h3>The host opens a table and shares the link. Everyone joins from their own device and privately says whether they'd rather be good, evil, or either. The host picks 10 to 12 seats and which AI models fill the rest.</div>
+      <div><h3>2. Secret roles</h3>Each person gets exactly what an AI seat gets: the same role, night clues, prompts and word limits. Your allegiance is secret from everyone, including the host.</div>
+      <div><h3>3. Talk only in the game</h3>Six rounds of private whispers a day, three in the town square, then nominations and votes. At the end the Grimoire opens: who played each seat, and every AI's reasoning.</div>
+    </div>
     <h2>What it costs</h2>
-    <p>Free tables fill their AI seats with GPT-6.1 Sol, paid for by this site up to a shared monthly budget. For other models, or once that budget runs out, you can use your own Anthropic or OpenAI API key. It is used only for your table, kept in memory during the game, and never stored or shown to anyone.</p>
-    <p>Practice bots that play at random are always free, and a good way to learn the rhythm of a day.</p>
-    <h2>Tips for a first game</h2>
-    <ul>
-      <li>Whisper early, and to different people. A claim you heard in private is evidence later.</li>
-      <li>Write down who told you what, and when.</li>
-      <li>Being dead is not the end. You still talk, and you have one vote left, so spend it on the last day.</li>
-      <li>Count the living. When only two are left, evil has won.</li>
-    </ul>
+    <p>Free tables fill their AI seats with <b>GPT-6.1 Sol</b>, one of the strongest models in the eval, paid for by the site up to a shared monthly budget (and at most $5 per game). If that budget runs out, you can still play straight away with your own key. Want a different model, such as GPT-6 Astra, Claude Fable 5.2 or Opus 5.5? <b>Bring your own API key</b> (Anthropic or OpenAI): it&rsquo;s used only for your table&rsquo;s AI seats, kept in memory for that game, and never stored or shown to anyone.</p>
+    <p>Practice bots that play at random are always free, and are a good way to learn the rhythm of a day.</p>
+    <div class="note"><b>Tips for your first game.</b> Whisper early and to different people; a claim you heard privately is evidence later. Write down who told you what. On the last days, count: with three alive and no execution, a Mayor wins; with two alive, evil wins. Dead players still talk and get one ghost vote, so use it well.</div>
     <h2>Host it yourself</h2>
-    <p>The table is part of the open code. <code>python -m clocktower play</code> opens it on your own machine. <a href="about.html#run-your-own">How to set it up</a></p>
+    <p>The table is part of the open-source harness: <code>python -m clocktower play</code> opens it on your machine (friends on the same Wi-Fi join directly; anyone else through a tunnel). API keys stay on the host's machine. See <a href="about.html#run-your-own">Run your own</a>.</p>
   </div>
 </section>

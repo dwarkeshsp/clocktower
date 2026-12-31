@@ -9,8 +9,8 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from clocktower.engine.characters import MINIONS, SCRIPTS
-from clocktower.first_study.ratings import fit, load, ratings
+from clocktower.engine.characters import MINIONS
+from clocktower.ratings import fit, load, ratings
 from clocktower.tournament import assign_minions, commands, make_plan
 
 
@@ -56,16 +56,6 @@ class MinionTests(unittest.TestCase):
         full = minion_flags(plan)
         for name, cmd in commands(plan, per_game=True):
             self.assertEqual(cmd[cmd.index('--minions') + 1].split(','), full[name.split('/')[0]])
-
-    def test_a_plan_can_name_its_script_and_seating(self):
-        plan = {**make_plan(['a', 'b', 'c'], pairs=4, out='x'), 'script': 'sv', 'seating': 'decoy'}
-        plan['matchups'][2]['script'] = 'tb'
-        cmds = dict(commands(plan))
-        self.assertEqual(sorted(minion_flags(plan)['a-v-b']), sorted(SCRIPTS['sv'].minions))
-        self.assertEqual(sorted(minion_flags(plan)['b-v-c']), sorted(MINIONS))
-        flag = lambda name, f: cmds[name][cmds[name].index(f) + 1]
-        self.assertEqual([flag('a-v-b', '--script'), flag('b-v-c', '--script'), flag('a-v-b', '--seating')], ['sv', 'tb', 'decoy'])
-        self.assertNotIn('--script', dict(commands(make_plan(['a', 'b'], out='x')))['a-v-b'])
 
     def test_forced_setups_get_no_minion(self):
         plan = make_plan(['a', 'b'], out='x')
@@ -170,7 +160,7 @@ class SuperviseTests(unittest.TestCase):
 
 class MixedRatingTests(unittest.TestCase):
     def test_mixed_team_is_a_twelfth_player_on_the_published_scale(self):
-        from clocktower.first_study import mixed
+        from clocktower import mixed
         o, s5 = mixed.MEMBERS
         strength = {o: -0.3, s5: 0.3, 'x': 0.8, 'y': -0.8, mixed.MIX: 1.0}  # mixing effect +1 logit = +174 Elo
         games = synthetic(strength, n_pairs=600, seed=5)
@@ -184,7 +174,7 @@ class MixedRatingTests(unittest.TestCase):
         self.assertEqual(rec['good_games'], sum(g['good'] == mixed.MIX and g['evil'] == 'x' for g in games))
 
     def test_either_list_order_maps_to_the_mixed_team(self):
-        from clocktower.first_study import mixed
+        from clocktower import mixed
         with tempfile.TemporaryDirectory() as root:
             chars = ['Imp', 'Spy', 'Baron'] + ['Chef'] * 7
             for path, good, evil in (('v17/b2-mixA/game-01', 'claude-opus-5-5,gpt-5.6-sol', 'x'),

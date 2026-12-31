@@ -32,4 +32,4 @@ build-backend = "setuptools.build_meta"
 include = ["clocktower*"]
 
 [tool.setuptools.package-data]
-clocktower = ["play/page/*", "play/page/fonts/*"]
+clocktower = ["viewer/*", "table/*", "table/fonts/*"]

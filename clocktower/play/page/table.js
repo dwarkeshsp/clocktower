@@ -162,13 +162,6 @@ function renderLobby(L) {
       sel.value = c[key]; sel.dataset.v = sig;
     }
   }
-  const sc = $('script'), scripts = L.scripts || [];
-  sc.disabled = !L.me.host;
-  if (sc.dataset.v !== c.script || !sc.options.length) {
-    sc.innerHTML = scripts.map((s) => `<option value="${esc(s.key)}">${esc(s.name)}</option>`).join('');
-    sc.value = c.script; sc.dataset.v = c.script;
-  }
-  $('script-name').textContent = (scripts.find((s) => s.key === c.script) || {}).name || 'Trouble Brewing';
   const tm = $('timer');
   tm.disabled = !L.me.host;
   if (tm.dataset.v !== String(c.timer) || !tm.options.length) {
@@ -225,7 +218,6 @@ function wireLobby() {
   $('size-plus').onclick = () => bump(+1);
   $('good-model').onchange = (e) => set({ good_model: e.target.value });
   $('evil-model').onchange = (e) => set({ evil_model: e.target.value });
-  $('script').onchange = (e) => set({ script: e.target.value });
   $('timer').onchange = (e) => set({ timer: +e.target.value });
   $('effort').onchange = (e) => set({ effort: e.target.value });
   copyButton('share-copy', 'share-url');
@@ -290,20 +282,13 @@ async function home() {
 const T = {};
 function resetTable(game) {
   Object.assign(T, {
-    game, script: null, since: 0, players: [], me: null, pending: null, sent: null, over: false, reveal: null, revealShown: false,
+    game, since: 0, players: [], me: null, pending: null, sent: null, over: false, reveal: null, revealShown: false,
     filter: 'all', who: null, head: '', day: 0, stage: '', nominee: null, yes: new Set(), block: null, tie: false,
     speaking: null, wh: {}, ballot: null, form: null, deadline: null, alertedTurn: null, did: '', needed: null,
     progress: null, townSig: '', whyOpen: false, unsent: null,
   });
   $('feed').innerHTML = '';
   $('reveal').hidden = true;
-}
-
-let rules = null;            // this script's characters and rules text (the /rules call), kept once loaded
-async function loadRules() {
-  if (rules) return;
-  const game = T.game, r = await api('rules');
-  if (T.game === game) { rules = r; if (T.pending) renderDock(); }
 }
 
 let tableTimer = null;
@@ -344,9 +329,7 @@ async function pollState() {
   }
   T.run = S.run;
   T.since = S.next;
-  if (T.script !== S.script) { T.script = S.script; rules = null; loadRules().catch(() => {}); }
   T.players = S.players; T.me = S.me; T.over = S.over; T.reveal = S.reveal; T.spent = S.spent; T.host = S.host;
-  T.rounds = S.rounds;
   T.progress = S.progress || null;
   const feed = $('feed'), stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 160;
   const first = !asked;
@@ -408,19 +391,18 @@ function processEvent(ev) {
 }
 
 // ---------------------------------------------------------------- the phase band: when we are, and whose move it is
-const rounds = () => T.rounds || 4;  // of private time a day: each script's own
-const track = () => [['night', 'Night'], ...Array.from({ length: rounds() }, (_, i) => ['private', `Whispers ${i + 1}`]), ['public', 'Town square'], ['noms', 'Nominations']];
+const TRACK = [['night', 'Night'], ...[1, 2, 3, 4, 5, 6].map((i) => ['private', `Whispers ${i}`]), ...[1, 2, 3].map((i) => ['public', `Town square ${i}`]), ['noms', 'Nominations']];
 
 function phaseInfo() {
   const h = T.head || '';
-  const m = h.match(/private time (\d+)/), q = /town square/.test(h), day = T.day || (h.match(/\d+/) || [0])[0];
+  const m = h.match(/private time (\d+)/), q = h.match(/town square (\d+)/), day = T.day || (h.match(/\d+/) || [0])[0];
   if (T.over || T.stage === 'over') return { key: 'over', title: 'Game over', sub: T.reveal && T.reveal.winner ? `${T.reveal.winner === 'good' ? 'Good' : 'Evil'} wins` : '', pos: -1, icon: ICON.bell };
   if (T.stage === 'night') return { key: 'night', title: h || 'Night', sub: 'The town sleeps', pos: 0, icon: ICON.moon };
-  if (m) return { key: 'private', title: `Day ${day}`, sub: `Whispers ${m[1]} of ${rounds()}`, pos: +m[1], icon: ICON.quill };
-  if (q) return { key: 'public', title: `Day ${day}`, sub: 'Town square', pos: rounds() + 1, icon: ICON.bell };
+  if (m) return { key: 'private', title: `Day ${day}`, sub: `Whispers ${m[1]} of 6`, pos: +m[1], icon: ICON.quill };
+  if (q) return { key: 'public', title: `Day ${day}`, sub: `Town square ${q[1]} of 3`, pos: 6 + +q[1], icon: ICON.bell };
   if (T.stage === 'nominations') {
     const sub = T.nominee ? `On trial: ${T.nominee}` : T.block ? `${T.block.name} on the block · ${T.block.votes}` : 'Nominations';
-    return { key: T.nominee ? 'vote' : 'noms', title: `Day ${day}`, sub, pos: rounds() + 2, icon: T.nominee ? ICON.hand : ICON.arrow };
+    return { key: T.nominee ? 'vote' : 'noms', title: `Day ${day}`, sub, pos: 10, icon: T.nominee ? ICON.hand : ICON.arrow };
   }
   if (T.stage === 'dawn') return { key: 'dawn', title: `Day ${day}`, sub: 'Dawn', pos: 0.5, icon: ICON.sun };
   return { key: 'dawn', title: h || 'The town gathers', sub: '', pos: -1, icon: ICON.sun };
@@ -436,7 +418,7 @@ function turnState() {
 function renderPhase() {
   const P = phaseInfo(), box = $('phase'), ts = turnState();
   document.body.dataset.phase = P.key;
-  const steps = track().map(([k, label], i) => `<li class="${k}${i < P.pos ? ' done' : ''}${Math.floor(P.pos) === i ? ' now' : ''}" title="${label}"></li>`).join('');
+  const track = TRACK.map(([k, label], i) => `<li class="${k}${i < P.pos ? ' done' : ''}${Math.floor(P.pos) === i ? ' now' : ''}" title="${label}"></li>`).join('');
   const turn = ts === 'yours' ? `<span class="turnflag yours"><i class="dot"></i>Your turn${timerHTML()}</span>`
     : ts === 'sealed' ? `<span class="turnflag sealed">${ICON.seal}Sent</span>`
       : ts === 'over' ? '' : `<span class="turnflag wait">${ICON.glass}Waiting</span>`;
@@ -445,7 +427,7 @@ function renderPhase() {
   box.dataset.sig = sig;
   box.className = 'phase ' + P.key;
   box.innerHTML = `<div class="ph-text">${P.icon}<b class="ph-title">${esc(P.title)}</b><span class="ph-sub">${esc(P.sub)}</span></div>
-    ${P.pos >= 0 ? `<ol class="track" aria-hidden="true">${steps}</ol>` : ''}${turn}`;
+    ${P.pos >= 0 ? `<ol class="track" aria-hidden="true">${track}</ol>` : ''}${turn}`;
 }
 
 // ---------------------------------------------------------------- the circle and the strip
@@ -490,12 +472,12 @@ function seatClicked(name) {
 }
 
 function dial() {
-  // 12 ticks: six for private time (its rounds spread over them), three for the town square, nominations, and two for the night.
+  // 12 ticks: six private beats, three town-square beats, nominations, and two for the night.
   let pos = 0;
-  const m = T.head.match(/private time (\d+)/), q = /town square/.test(T.head);
+  const m = T.head.match(/private time (\d+)/), q = T.head.match(/town square (\d+)/);
   if (T.stage === 'night') pos = 10.5;
-  else if (m) pos = Math.round(+m[1] * 6 / rounds()) - 1;
-  else if (q) pos = 7;
+  else if (m) pos = +m[1] - 1;
+  else if (q) pos = 5 + +q[1];
   else if (T.stage === 'nominations') pos = 9;
   else pos = -0.5;
   let ticks = '';
@@ -615,10 +597,9 @@ function stripPrompt(p) {
     .replace(/Set `vote` to true or false; `say` may hold a very short remark \(optional; don't just restate your vote\)\./, 'You may add a very short remark.')
     .replace(/Set `vote` to true \(yes\) or false \(no\)/, 'Vote yes or no')
     .replace(/ \(set `nominate`; your `say` is the accusation\)/, ' (your words are the accusation)')
-    .replace(/ \((put (it|them) in )?`character`\)/, '').replace(/ in `say`/, '').replace(/`/g, '');
+    .replace(/ in `say`/, '').replace(/`/g, '');
 }
 
-const claimed = (head, text) => `<div class="nomcard slay"><div class="h">${ICON.arrow}<span>${head}</span></div><p>${text}</p></div>`;
 const SECTION = { night: 'night', private: 'private', town: 'public', nominations: 'noms' };
 
 function addEvent(ev, quiet) {
@@ -634,7 +615,7 @@ function addEvent(ev, quiet) {
       const big = /^(Night|Day) \d+$/.test(d.text), night = /^Night/.test(d.text);
       const kind = night ? 'night' : /private/.test(d.text) ? 'private' : /town square/.test(d.text) ? 'public' : 'day';
       const icon = { night: ICON.moon, private: ICON.quill, public: ICON.bell, day: ICON.sun }[kind];
-      const label = d.text.replace(/^Day \d+ · /, '').replace(/^private time (\d+)$/, `Whispers $1 of ${rounds()}`).replace(/^town square$/, 'Town square');
+      const label = d.text.replace(/^Day \d+ · /, '').replace(/^private time (\d+)$/, 'Whispers $1 of 6').replace(/^town square (\d+)$/, 'Town square $1 of 3');
       el.className += ` divider ${kind}${big ? ' big' : ''}`;
       el.innerHTML = `<span class="rule"></span>${icon}<span class="lbl">${esc(label)}</span><span class="rule"></span>`;
       break;
@@ -655,16 +636,15 @@ function addEvent(ev, quiet) {
     case 'notice': case 'text':
       cat = 'st'; el.innerHTML = `<div class="notice">${esc(d.text)}</div>`; break;
     case 'dawn':
-      who = d.deaths.concat(d.risen || []);
+      who = d.deaths;
       el.innerHTML = `<div class="dawn${d.deaths.length ? ' deaths' : ''}">${d.narration ? `<p class="narr">${esc(d.narration)}</p>` : ''}
-        ${d.deaths.length ? `<p class="died">${ICON.skull}<span>Died in the night: <b>${d.deaths.map(esc).join(', ')}</b></span></p>` : '<p class="none">Nobody died in the night</p>'}
-        ${(d.risen || []).length ? `<p class="risen"><b>${d.risen.map(esc).join(', ')}</b> ${d.risen.length === 1 ? 'is' : 'are'} alive again</p>` : ''}</div>`;
+        ${d.deaths.length ? `<p class="died">${ICON.skull}<span>Died in the night: <b>${d.deaths.map(esc).join(', ')}</b></span></p>` : '<p class="none">Nobody died in the night</p>'}</div>`;
       break;
     case 'say': {
       who = [d.speaker];
       const dead = T.players.find((p) => p.name === d.speaker && !p.alive);
       el.innerHTML = `<div class="say${d.speaker === me ? ' mine' : ''}${dead ? ' dead' : ''}">${tokenHTML(d.speaker)}
-        <div class="body"><div class="who">${nameTag(d.speaker)}${dead ? ' <span class="tag">dead</span>' : ''}${d.to ? ` <span class="tag">to ${esc(d.to === me ? 'you' : d.to)}</span>` : ''}</div><div class="bubble">${esc(d.text)}</div></div></div>`;
+        <div class="body"><div class="who">${nameTag(d.speaker)}${dead ? ' <span class="tag">dead</span>' : ''}</div><div class="bubble">${esc(d.text)}</div></div></div>`;
       break;
     }
     case 'whisper': {
@@ -707,7 +687,7 @@ function addEvent(ev, quiet) {
       break;
     }
     case 'execution':
-      who = [d.player]; el.innerHTML = `<div class="doom">${ICON.skull}<span><b>${esc(d.player === me ? 'You are' : d.player + ' is')} executed</b>${d.by === 'storyteller' ? ' by the Storyteller. The day ends.' : d.survived ? `, but ${d.player === me ? 'you do' : 'does'} not die` : d.died ? '' : ' (they were already dead)'}</span></div>`; break;
+      who = [d.player]; el.innerHTML = `<div class="doom">${ICON.skull}<span><b>${esc(d.player === me ? 'You are' : d.player + ' is')} executed</b>${d.died ? '' : ' (they were already dead)'}</span></div>`; break;
     case 'no_execution':
       el.innerHTML = '<div class="doom quiet"><span>Nobody is executed today</span></div>'; break;
     case 'virgin':
@@ -716,26 +696,6 @@ function addEvent(ev, quiet) {
       who = [d.shooter, d.target];
       el.innerHTML = `<div class="nomcard slay"><div class="h">${ICON.arrow}<span>The Slayer's shot</span></div><p>${esc(d.shooter)} claims the Slayer's power and shoots at ${esc(d.target)}. ${d.died ? `<b>${esc(d.target)} dies!</b>` : 'Nothing happens.'}</p></div>`;
       break;
-    case 'gossip':
-      who = [d.speaker];
-      el.innerHTML = claimed(`${esc(d.speaker)}'s Gossip statement`, esc(d.text)); break;
-    case 'juggle':
-      who = [d.speaker, ...Object.keys(d.guesses)];
-      el.innerHTML = claimed(`${esc(d.speaker)} juggles`, Object.entries(d.guesses).map(([x, c]) => `${esc(x)} is the ${esc(c)}`).join(', ')); break;
-    case 'last_words':
-      who = [d.player, d.target];
-      el.innerHTML = claimed(`${esc(d.player)} claims the ${esc(d.role)}'s power`, `They choose <b>${esc(d.target)}</b>.`); break;
-    case 'damsel_guess':
-      who = [d.speaker, d.target];
-      el.innerHTML = claimed(`${esc(d.speaker)} guesses the Damsel`, `They say it is <b>${esc(d.target)}</b>. ${d.right ? '<b>They are right!</b>' : 'Nothing happens.'}`); break;
-    case 'boom':
-      who = [d.player, ...d.dead, ...d.left];
-      el.innerHTML = `<div class="doom">${ICON.skull}<span><b>Boom! ${esc(d.player)} was the Boomdandy.</b> ${d.dead.length ? `Dead: ${d.dead.map(esc).join(', ')}. ` : ''}Only ${d.left.map(esc).join(', ')} still live. When the countdown ends, everyone points at one of them.</span></div>`; break;
-    case 'pointing':
-      who = Object.keys(d.fingers);
-      el.innerHTML = claimed('Everyone points', Object.entries(d.fingers).map(([x, t]) => `${esc(x)} at ${esc(t)}`).join(', ') + `. <b>${d.died ? `${esc(d.died)} dies!` : 'It is a tie, and nobody dies.'}</b>`); break;
-    case 'struck':
-      who = [d.player]; el.innerHTML = `<div class="doom">${ICON.skull}<span><b>${esc(d.player)} drops dead!</b> The nomination stands.</span></div>`; break;
     case 'game_over':
       el.innerHTML = `<div class="over-ev ${esc(d.winner)}"><span class="eyebrow">Game over</span><b>${d.winner === 'good' ? 'Good' : d.winner === 'evil' ? 'Evil' : esc(d.winner)} wins</b><em>${esc(d.reason)}</em></div>`; break;
     default:
@@ -762,61 +722,19 @@ function showMine(cat, who) {
   feed.scrollTop = feed.scrollHeight; $('jump').hidden = true;
 }
 
-// ---------------------------------------------------------------- abilities used on a turn
-const CLAIMS = {
-  slayer_shot: { open: "Claim the Slayer's shot…", ask: '', fine: 'Shoot publicly at a player. If you are the real Slayer and hit the Demon, they die; otherwise nothing happens (anyone may claim).' },
-  gossip: { open: 'Make a Gossip statement…', ask: 'Your statement, for example: Alex is evil', fine: 'It is read out to the town. If you are the real Gossip and it is true, somebody dies tonight; otherwise nothing happens (anyone may claim). One a day.' },
-  juggle: { open: "Make the Juggler's guesses…", ask: '', fine: "Up to five guesses, read out to the town. If you are the real Juggler and this is your first day, you learn tonight how many were right (anyone may claim)." },
-  ask_storyteller: { open: "Ask the Storyteller (Artist)…", ask: 'A yes/no question', fine: 'Private: nobody sees it. If you are the Artist, the Storyteller answers, once per game.', secret: true },
-  damsel_guess: { open: 'Guess the Damsel…', ask: '', fine: 'Name a player, out loud. If you are a Minion and right, evil wins at once, but the Minions have one guess between them. Otherwise nothing happens (anyone may guess, once).' },
-  puzzle_guess: { open: 'Guess who is drunk (Puzzlemaster)…', ask: '', fine: 'Private: nobody sees it. If you are the Puzzlemaster, this is your one guess, and the Storyteller names a player as the Demon.', secret: true },
-};
-const NAMED = ['slayer_shot', 'damsel_guess', 'puzzle_guess'];  // claims that are just a player's name
-/** What you can bring to the Storyteller depends on who is on the script. */
-Object.assign(CLAIMS.ask_storyteller, { on: {
-  cat: { open: 'Guess your ability (Amnesiac)…', ask: 'What you think your ability is', fine: 'Private: nobody sees it. If you are the Amnesiac, the Storyteller says cold, warm, hot or bingo, once a day.' },
-  ext: { open: 'Visit the Storyteller (Artist, Fisherman)…', ask: 'A yes/no question, or a request for advice', fine: 'Private: nobody sees it. The Artist gets one yes/no answer per game, and the Fisherman one piece of advice.' },
-} });
-const claimWords = (k) => ({ ...CLAIMS[k], ...((CLAIMS[k].on || {})[T.script] || {}) });
-const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const characters = () => (rules ? rules.characters.map((c) => c.name) : []);
-const guessed = (f) => f.guesses.filter((g) => g.player && g.character);
-/** What this script lets a player do on this turn; in private time, only what needs no audience. */
-function claimsNow(secret) { return (rules && rules.claims || []).filter((k) => CLAIMS[k] && (!secret || CLAIMS[k].secret)); }
-/** The claim on the form in words ('' if none is complete). */
-function claimText(f, past) {
-  switch (f && f.claim) {
-    case 'slayer_shot': return f.shot ? `${past ? 'shot at' : 'shoot'} ${f.shot}` : '';
-    case 'gossip': return f.claimText.trim() ? `${past ? 'made' : 'make'} your statement` : '';
-    case 'juggle': return guessed(f).length ? `${past ? 'juggled' : 'juggle'}` : '';
-    case 'ask_storyteller': return f.claimText.trim() ? `${past ? 'asked' : 'ask'} the Storyteller` : '';
-    case 'damsel_guess': return f.shot ? `${past ? 'guessed' : 'guess'} that ${f.shot} is the Damsel` : '';
-    case 'puzzle_guess': return f.shot ? `${past ? 'guessed' : 'guess'} that ${f.shot} is drunk` : '';
-    default: return '';
-  }
-}
-/** The same claim as the engine takes it. */
-const claimAction = (f) => ({ slayer_shot: { slayer_shot: f.shot }, damsel_guess: { damsel_guess: f.shot }, puzzle_guess: { puzzle_guess: f.shot }, gossip: { gossip: f.claimText.trim() || null },
-  juggle: { juggle: guessed(f) }, ask_storyteller: { ask_storyteller: f.claimText.trim() || null } }[f.claim]);
-
 // ---------------------------------------------------------------- the dock
 const words = (s) => (s.trim().match(/\S+/g) || []).length;
 
 function newForm(p) {
   const others = T.players.map((x) => x.name).filter((x) => x !== T.me.seat);
-  const f = { picks: [], text: '', shot: null, character: '', claim: null, claimText: '', guesses: [{}], turnTo: '', remark: false, err: '' };
-  if (p.kind === 'night' || p.kind === 'ravenkeeper' || p.kind === 'last_words' || p.kind === 'point') Object.assign(f, { mode: 'night', pickable: p.options, max: p.n_targets });
-  else if (p.kind === 'beat' && p.mode === 'private') {
-    const free = p.options || [], reply = free.length > 0 && !p.n_targets;  // someone came to talk to you: it goes to everyone in the conversation
-    Object.assign(f, { mode: 'whisper', pickable: free.length ? free : others, max: 2, reply });
-    if (reply) f.picks = free.slice();
-  }
+  const f = { picks: [], text: '', shot: null, showShot: false, remark: false, err: '' };
+  if (p.kind === 'night' || p.kind === 'ravenkeeper') Object.assign(f, { mode: 'night', pickable: p.options, max: p.n_targets });
+  else if (p.kind === 'beat' && p.mode === 'private') Object.assign(f, { mode: 'whisper', pickable: others, max: 2 });
   else if (p.kind === 'nominate') Object.assign(f, { mode: 'nominate', pickable: p.options, max: 1 });
   else if (p.kind === 'vote') Object.assign(f, { mode: 'vote', pickable: null });
   else if (p.kind === 'defense') Object.assign(f, { mode: 'defense', pickable: null });
   else Object.assign(f, { mode: 'speak', pickable: null });
-  const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
-  if (T.unsent && T.unsent.mode === f.mode && (!f.reply || same(T.unsent.picks, f.picks))) {
+  if (T.unsent && T.unsent.mode === f.mode) {
     f.text = T.unsent.text;
     f.picks = T.unsent.picks.filter((x) => (f.pickable || []).includes(x));
     f.err = `${unsentText()} It is still here: send it now, or change it.`;
@@ -853,33 +771,20 @@ function tickDock() { document.querySelectorAll('[data-timer]').forEach((t) => {
 setInterval(tickDock, 1000);
 
 const KIND = {
-  point: 'The countdown', night: 'Night · your ability', ravenkeeper: 'Ravenkeeper', last_words: 'You have died', whisper: 'Whisper', speak: 'Town square',
-  nominate: 'Nominations', defense: 'You stand accused', vote: 'The vote',
+  night: 'Night · your ability', ravenkeeper: 'Ravenkeeper', whisper: 'Whisper', speak: 'Town square',
+  comment: 'Before the vote', nominate: 'Nominations', defense: 'You stand accused', vote: 'The vote',
 };
-
-// the floor opens around a nomination at three moments; the prompt says which
-const moment = (p) => /after the vote/.test(p.prompt) ? 'after' : /countdown has begun/.test(p.prompt) ? 'countdown' : 'before';
-const COMMENT = {
-  before: ['Before the vote', (who) => `Say something before the vote on ${who}, or stay quiet.`, 'Speak before the vote (or stay quiet)'],
-  after: ['After the vote', (who) => `The vote on ${who} is over. React to it, or stay quiet.`, 'React to the vote (or stay quiet)'],
-  countdown: ['The countdown', () => 'Say who the town should point at, or stay quiet.', 'Speak before everyone points (or stay quiet)'],
-};
-
-const NUMBER = ['', 'a player', 'two players', 'three players'];
 
 function headline(p, f) {
-  const nominee = (p.prompt.match(/after the vote on ([^:]+):/) || [])[1] || (p.options && p.options[0]) || T.nominee || '';
+  const nominee = (p.options && p.options[0]) || T.nominee || '';
   const need = (p.prompt.match(/It takes (\d+) yes votes/) || [])[1];
   if (need) T.needed = +need;
   switch (p.kind === 'comment' ? 'comment' : f.mode) {
-    case 'night': return p.kind === 'ravenkeeper' ? 'You died tonight. Choose a player to learn their character.'
-      : p.kind === 'point' ? 'Point at the player you want to die. Everyone points at the same moment.'
-      : p.kind === 'last_words' ? 'The town has just learned of your death. You may claim a power that acts on it.'
-        : `${p.optional ? 'You may choose' : 'Choose'} ${[NUMBER[f.max], p.characters.length ? 'a character' : ''].filter(Boolean).join(' and ')}.`;
-    case 'whisper': return f.reply ? `You are talking with <b>${esc(f.picks.join(' and '))}</b>. Answer, or say nothing more.` : 'Send a private whisper, or stay silent.';  // to whom: the "Whisper to" buttons in the dock
+    case 'night': return p.kind === 'ravenkeeper' ? 'You died tonight. Choose a player to learn their character.' : `Choose ${f.max === 2 ? 'two players' : 'a player'}.`;
+    case 'whisper': return 'Send a private whisper, or stay silent.';  // to whom: the "Whisper to" buttons in the dock
     case 'speak': return 'Speak to the whole town, or stay quiet.';
-    case 'comment': return COMMENT[moment(p)][1](esc(nominee));
-    case 'nominate': return (/last call/.test(p.prompt) ? 'Last call: the day ends if nobody nominates now. ' : '') + 'Nominate a player for execution, or pass.';
+    case 'comment': return `Say something before the vote on ${esc(nominee)}, or stay quiet.`;
+    case 'nominate': return 'Nominate a player for execution, or pass.';
     case 'defense': return 'Defend yourself to the whole town.';
     case 'vote': return `Execute <b>${esc(nominee)}</b>?${need ? ` <span class="need">${T.yes.size} of ${need} hands</span>` : ''}`;
     default: return '';
@@ -898,14 +803,15 @@ function announce(text) { const a = $('announce'); if (a) { a.textContent = ''; 
 const waitSig = () => [T.stage, T.nominee, T.over, T.me && T.me.alive].join('|');
 
 // ---------------------------------------------------------------- who the table is waiting on
-// While it is your turn nothing new can arrive (in public one person speaks at a time, and in private time or a call for
-// nominations everyone asked answers together), which looks like a frozen chat unless the page says so. The server sends counts only (never which seats).
+// Turns are simultaneous within a group: the engine asks a few seats at once and shows what they said only
+// when all of them have answered, then asks the next group. So while it is your turn nothing new can arrive,
+// which looks like a frozen chat unless the page says so. The server sends counts only (never which seats).
 const people = (n) => `${n} ${n === 1 ? 'player' : 'players'}`;
 
 function tallyHTML() {
   const g = T.progress, ts = turnState();
   if (ts === 'over') return '';
-  const mine = ts === 'yours';
+  const mine = ts === 'yours', priv = T.pending ? T.pending.mode === 'private' : T.stage === 'private';
   if (!g) return mine ? '<p class="tally-line"><b>The table is waiting for you.</b></p>' : '';
   // right after you send, the server may still count you for one poll
   const others = Math.max(0, g.waiting - (g.you ? 1 : 0));
@@ -915,13 +821,15 @@ function tallyHTML() {
   if (mine) {
     who = `Waiting on you${others ? ` and ${others} other${others === 1 ? '' : 's'}` : ''}.`;
     then = 'Nothing new will arrive until you act.';
-    if (g.kind === 'nominate') why = `Every living player who has not nominated today is asked at once, and the answers are shown together. ${g.done} of ${g.of} have answered.`;
+    if (g.groups) why = `Each round, players take their turns a few at a time. What your group ${priv ? 'whispers is delivered' : 'says is shown'} only once all of you have acted, and then the next group goes. So the chat is not stuck: it is waiting for you${others ? ` and ${others === 1 ? 'one other player' : `${others} others`}` : ''}. ${g.done} of ${g.of} players have had their turn this round.`;
+    else if (g.kind === 'nominate') why = `Every living player who has not nominated today is asked at once, and the answers are shown together. ${g.done} of ${g.of} have answered.`;
     else if (g.kind === 'vote') { then = 'The vote goes on when you have voted.'; why = 'Votes are cast one at a time, clockwise from the nominee, each player seeing the hands already raised.'; }
   } else {
     if (!others) return '';
     who = `Waiting on ${people(others)}.`;
-    then = g.kind === 'vote' ? 'Votes go one at a time, clockwise.' : g.kind === 'nominate' ? 'Their answers arrive together.' : '';
-    if (g.kind === 'nominate') why = `Every living player who has not nominated today is asked at once, and the answers are shown together. ${g.done} of ${g.of} have answered.`;
+    then = g.kind === 'vote' ? 'Votes go one at a time, clockwise.' : g.kind === 'defense' ? '' : `Their ${g.groups ? (priv ? 'whispers' : 'words') : 'answers'} arrive ${others === 1 && g.groups ? 'when they have acted' : 'together'}.`;
+    if (g.groups) why = `Each round, players take their turns a few at a time. What a group ${priv ? 'whispers is delivered' : 'says is shown'} only once all of it has acted, so messages come in bursts. ${g.done} of ${g.of} players have had their turn this round.`;
+    else if (g.kind === 'nominate') why = `Every living player who has not nominated today is asked at once, and the answers are shown together. ${g.done} of ${g.of} have answered.`;
   }
   return `<p class="tally-line"><span class="tally-who"><b>${who}</b> ${then}${why ? ` <button type="button" class="why" id="why" aria-expanded="${!!T.whyOpen}" aria-controls="tally-why">Why?</button>` : ''}</span>${count}</p>`
     + (why ? `<p class="tally-why" id="tally-why"${T.whyOpen ? '' : ' hidden'}>${why}</p>` : '');
@@ -961,7 +869,7 @@ function renderDock() {
     return setDockHeight();
   }
   const f = T.form || (T.form = newForm(p));
-  const kindLabel = p.kind === 'comment' ? COMMENT[moment(p)][0] : KIND[p.kind] && f.mode === 'night' ? KIND[p.kind] : KIND[f.mode];
+  const kindLabel = p.kind === 'comment' ? KIND.comment : p.kind === 'ravenkeeper' ? KIND.ravenkeeper : KIND[f.mode];
   dock.className = 'turn ' + (f.mode === 'whisper' ? 'private' : f.mode === 'night' ? 'night' : f.mode === 'vote' || f.mode === 'nominate' || f.mode === 'defense' ? 'blood' : 'public');
   const fold = (open) => `<button type="button" class="fold" id="fold" aria-expanded="${open}" aria-controls="dock-body" title="${open ? 'Fold your move away to read the chronicle' : 'Back to your move'}">${open ? 'Read first' : 'Your move'}<span aria-hidden="true">${open ? ' ▾' : ' ▴'}</span></button>`;
   if (f.min) {  // folded away, to read the chronicle (filtered by player or not) with the whole screen
@@ -980,47 +888,36 @@ function renderDock() {
     return `<button type="button" class="pick${on ? ' on' : ''}${dead ? ' dead' : ''}" data-pick="${esc(n)}" aria-pressed="${on}">${esc(n === T.me.seat ? 'yourself' : n)}</button>`;
   }).join('')}</div>`;
   const textarea = (ph, limit, rows = 3) => `<div class="compose"><textarea id="say" rows="${rows}" placeholder="${ph}" aria-label="${ph}">${esc(f.text)}</textarea><span class="count" id="count">${words(f.text)}/${limit}</span></div>`;
-  const others = T.players.map((x) => x.name).filter((x) => x !== T.me.seat);
-  const select = (attr, list, value, none) => `<select ${attr} aria-label="${none}"><option value="">${none}</option>${list.map((x) => `<option value="${esc(x)}"${x === value ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
-  const turnTo = () => `<div class="slayer-row">${select('id="turn-to"', others, f.turnTo, 'Turn to… (they speak next)')}</div>`;
-  /** Abilities used out loud (or, for the Artist, in private) on a turn: the ones this script has. Anyone may claim them. */
-  const claims = (secret) => {
-    const open = claimsNow(secret);
-    if (!open.length) return '';
-    if (!f.claim) return `<div class="slayer-row">${open.map((k) => `<button class="linkish" data-claim="${k}">${claimWords(k).open}</button>`).join(' ')}</div>`;
-    const c = claimWords(f.claim);
-    const body = NAMED.includes(f.claim) ? `<div class="picks">${others.map((n) => `<button type="button" class="pick${f.shot === n ? ' on' : ''}" data-shot="${esc(n)}" aria-pressed="${f.shot === n}">${esc(n)}</button>`).join('')}</div>`
-      : f.claim === 'juggle' ? f.guesses.map((g, i) => `<div class="guess">${select(`data-guess="${i}" data-part="player"`, others.concat(T.me.seat), g.player, 'Player')} is the ${select(`data-guess="${i}" data-part="character"`, characters(), g.character, 'Character')}</div>`).join('')
-        : `<textarea id="claim-text" rows="2" aria-label="${c.ask}" placeholder="${c.ask}">${esc(f.claimText)}</textarea>`;
-    return `<div class="slayer-box"><div class="fine">${c.fine}</div>${body}<button class="linkish" id="claim-close">Never mind</button></div>`;
+  const slayer = () => {
+    if (!f.showShot) return `<div class="slayer-row"><button class="linkish" id="shot-open">Claim the Slayer's shot…</button></div>`;
+    const others = T.players.map((x) => x.name).filter((x) => x !== T.me.seat);
+    return `<div class="slayer-box"><div class="fine">Shoot publicly at a player. If you are the real Slayer and hit the Demon, they die; otherwise nothing happens (anyone may claim).</div>
+      <div class="picks">${others.map((n) => `<button type="button" class="pick${f.shot === n ? ' on' : ''}" data-shot="${esc(n)}" aria-pressed="${f.shot === n}">${esc(n)}</button>`).join('')}</div>
+      <button class="linkish" id="shot-close">Never mind</button></div>`;
   };
-  const extra = claimText(f), shoots = extra ? ` and ${esc(extra)}` : '';  // every button here makes the claim too: say so
+  const shoots = f.shot ? ` and shoot ${esc(f.shot)}` : '';  // every button here fires a claimed shot: say so
   if (f.mode === 'night') {
-    if (f.max) h += picks(p.options, f.max > 1 ? `Choose ${NUMBER[f.max].split(' ')[0]}` : 'Choose');
-    if (p.characters.length) h += `<div class="pick-label">Character</div>${select('id="character"', p.characters, f.character, 'Choose a character')}`;
-    const chosen = f.picks.map((x) => (x === T.me.seat ? 'yourself' : x)).concat(f.character || []).join(' and ');
-    const ready = f.picks.length === f.max && (!p.characters.length || f.character);
-    foot = `<div class="actions"><button class="primary" id="go" ${ready ? '' : 'disabled'}>Choose ${esc(chosen)}</button>${p.optional ? `<button class="ghost" id="pass">${p.kind === 'last_words' ? 'Say nothing' : 'Not tonight'}</button>` : ''}</div>`;
+    h += picks(p.options, f.max === 2 ? 'Choose two' : 'Choose');
+    foot = `<div class="actions"><button class="primary" id="go" ${f.picks.length === f.max ? '' : 'disabled'}>Choose ${f.max === 2 ? (f.picks.length === 2 ? esc(f.picks.join(' and ')) : 'two') : f.picks[0] ? esc(f.picks[0] === T.me.seat ? 'yourself' : f.picks[0]) : ''}</button></div>`;
   } else if (f.mode === 'whisper') {
-    if (!f.reply) h += picks(f.pickable, 'Whisper to', 'one or two players');
+    h += picks(f.pickable, 'Whisper to', 'one or two players');
     h += textarea(f.picks.length ? `Only ${f.picks.join(' and ')} will see this` : 'Pick one or two players, then whisper…', p.whisper_words, 2);
-    foot = `<div class="actions"><button class="primary violet" id="go" ${f.picks.length && words(f.text) ? '' : 'disabled'}>${f.picks.length ? `Whisper to ${esc(f.picks.join(' & '))}` : 'Whisper'}</button><button class="ghost" id="pass">Stay silent${shoots}</button></div>`;
-    h += claims(true);
+    foot = `<div class="actions"><button class="primary violet" id="go" ${f.picks.length && words(f.text) ? '' : 'disabled'}>${f.picks.length ? `Whisper to ${esc(f.picks.join(' & '))}` : 'Whisper'}</button><button class="ghost" id="pass">Stay silent</button></div>`;
   } else if (f.mode === 'nominate') {
     h += picks(p.options, 'Nominate');
     h += textarea(f.picks[0] ? `Why ${f.picks[0]}? (your accusation)` : 'Pick a player to nominate, or pass', p.words, 2);
     foot = `<div class="actions"><button class="primary blood" id="go" ${f.picks.length ? '' : 'disabled'}>${f.picks[0] ? 'Nominate ' + esc(f.picks[0] === T.me.seat ? 'yourself' : f.picks[0]) : 'Nominate'}${shoots}</button><button class="ghost" id="pass">Pass${shoots}</button></div>`;
-    h += claims(false);
+    h += slayer();
   } else if (f.mode === 'vote') {
     h += f.remark ? textarea('A short remark (optional)', p.words, 1) : '<div class="slayer-row"><button class="linkish" id="remark">Add a remark…</button></div>';
     foot = `<div class="vote-btns"><button class="primary blood" id="yes">${ICON.hand}Raise hand</button><button class="ghost" id="no">Keep it down</button></div>`;
   } else if (f.mode === 'defense') {
-    h += textarea('Your defense, to the whole town', p.words, 3) + turnTo();
+    h += textarea('Your defense, to the whole town', p.words, 3);
     foot = `<div class="actions"><button class="primary" id="go">Defend</button><button class="ghost" id="pass">Say nothing</button></div>`;
   } else {
-    h += textarea(p.kind === 'comment' ? COMMENT[moment(p)][2] : 'Speak to the whole town…', p.words, 2) + turnTo();
-    foot = `<div class="actions"><button class="primary" id="go" ${words(f.text) || extra ? '' : 'disabled'}>${extra && !words(f.text) ? esc(upper(extra)) : 'Speak' + shoots}</button><button class="ghost" id="pass">Stay quiet${shoots}</button></div>`;
-    h += claims(false);
+    h += textarea(p.kind === 'comment' ? 'Speak before the vote (or stay quiet)' : 'Speak to the whole town…', p.words, 2);
+    foot = `<div class="actions"><button class="primary" id="go" ${words(f.text) || f.shot ? '' : 'disabled'}>${f.shot && !words(f.text) ? 'Shoot' : 'Speak' + shoots}</button><button class="ghost" id="pass">Stay quiet${shoots}</button></div>`;
+    h += slayer();
   }
   if (f.err) foot = `<p class="err" role="alert">${esc(f.err)}</p>` + foot;
   const fresh = dock.dataset.turn !== String(p.turn);
@@ -1046,25 +943,13 @@ function renderDock() {
       c.classList.toggle('over', n > limit);
       const go = $('go');
       if (go && f.mode === 'whisper') go.disabled = !(f.picks.length && n);
-      const x = claimText(f);
-      if (go && f.mode === 'speak') { go.disabled = !(n || x); go.textContent = x && !n ? upper(x) : 'Speak' + (x ? ` and ${x}` : ''); }
+      if (go && f.mode === 'speak') { go.disabled = !(n || f.shot); go.textContent = f.shot && !n ? 'Shoot' : 'Speak' + (f.shot ? ` and shoot ${f.shot}` : ''); }
     };
     ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ($('go') || $('yes'))?.click(); } };
   }
   const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
-  dock.querySelectorAll('[data-claim]').forEach((b) => b.onclick = () => { f.claim = b.dataset.claim; renderDock(); const body = $('dock-body'); if (body) body.scrollTop = body.scrollHeight; });
-  dock.querySelectorAll('[data-guess]').forEach((b) => b.onchange = () => {
-    f.guesses[+b.dataset.guess][b.dataset.part] = b.value;
-    if (f.guesses.length < 5 && f.guesses.every((g) => g.player && g.character)) f.guesses.push({});
-    renderDock();
-  });
-  const ct = $('claim-text');
-  if (ct) { ct.oninput = () => { f.claimText = ct.value; }; ct.onchange = () => setTimeout(renderDock, 200); }  // (after the press that took the focus)
-  const tt = $('turn-to');
-  if (tt) tt.onchange = () => { f.turnTo = tt.value; };
-  const ch = $('character');
-  if (ch) ch.onchange = () => { f.character = ch.value; renderDock(); };
-  on('claim-close', () => { Object.assign(f, { claim: null, shot: null, claimText: '', guesses: [{}] }); renderDock(); renderTown(); });
+  on('shot-open', () => { f.showShot = true; renderDock(); });
+  on('shot-close', () => { f.showShot = false; f.shot = null; renderDock(); renderTown(); });
   on('remark', () => { f.remark = true; renderDock(); $('say')?.focus(); });
   on('fold', () => { f.min = true; renderDock(); $('fold')?.focus(); const fd = $('feed'); fd.scrollTop = fd.scrollHeight; });
   on('go', () => submit(false));
@@ -1079,10 +964,10 @@ function setDockHeight() { document.documentElement.style.setProperty('--dock-h'
 
 /** A one-line echo of what this seat just did, shown while it waits (so every tap has visible feedback). */
 function describe(a, f, pass) {
-  const did = claimText(f, true), shot = did ? ` and ${did}` : '';
-  if (pass && !did) return { whisper: 'You stayed silent', nominate: 'You passed', defense: 'You said nothing', speak: 'You stayed quiet' }[f.mode] || 'You passed';
-  if (f.mode === 'night') return `You chose ${a.targets.map((t) => (t === T.me.seat ? 'yourself' : t)).concat(a.character || []).join(' and ')}`;
-  if (f.mode === 'whisper') return (a.whispers.length ? `You whispered to ${a.whispers[0].to.join(' and ')}` : 'You stayed silent') + shot;
+  const shot = a.slayer_shot ? ` and shot at ${a.slayer_shot}` : '';
+  if (pass && !a.slayer_shot) return { whisper: 'You stayed silent', nominate: 'You passed', defense: 'You said nothing', speak: 'You stayed quiet' }[f.mode] || 'You passed';
+  if (f.mode === 'night') return `You chose ${a.targets.map((t) => (t === T.me.seat ? 'yourself' : t)).join(' and ')}`;
+  if (f.mode === 'whisper') return `You whispered to ${a.whispers[0].to.join(' and ')}`;
   if (f.mode === 'nominate') return (a.nominate ? `You nominated ${a.nominate === T.me.seat ? 'yourself' : a.nominate}` : 'You passed') + shot;
   if (f.mode === 'vote') return a.vote ? 'You raised your hand' : 'You kept your hand down';
   if (f.mode === 'defense') return 'You made your defense';
@@ -1093,13 +978,13 @@ async function submit(pass, vote) {
   const p = T.pending, f = T.form, { game, run } = T;
   const a = { say: '', whispers: [], nominate: null, vote: null, targets: [], slayer_shot: null };
   if (!pass) {
-    if (f.mode === 'night') { a.targets = f.picks.slice(); a.character = f.character || null; }
+    if (f.mode === 'night') a.targets = f.picks.slice();
     else if (f.mode === 'whisper') a.whispers = [{ to: f.picks.slice(), text: f.text.trim() }];
     else if (f.mode === 'nominate') { a.nominate = f.picks[0]; a.say = f.text.trim(); }
     else if (f.mode === 'vote') { a.vote = vote; a.say = f.text.trim(); }
-    else { a.say = f.text.trim(); a.turn_to = f.turnTo || null; }
-  }
-  if (f.claim) Object.assign(a, claimAction(f));
+    else a.say = f.text.trim();
+    if (f.shot && (f.mode === 'speak' || f.mode === 'nominate')) a.slayer_shot = f.shot;
+  } else if (f.shot && (f.mode === 'speak' || f.mode === 'nominate')) a.slayer_shot = f.shot;
   if (T.sent === p.turn) return;  // already sent: a double tap must not answer twice
   T.sent = p.turn;                // seal the dock at once, before the server replies
   T.did = describe(a, f, pass);
@@ -1142,15 +1027,7 @@ function alertTurn() {
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 
 // ---------------------------------------------------------------- sheets
-let sheetFrom = null;
-const SETUP_NOTE = {
-  tb: ' (a Baron adds two Outsiders in place of two Townsfolk)',
-  bmr: ' (a Godfather adds or removes one Outsider)',
-  sv: ' (a Fang Gu adds one Outsider, a Vigormortis removes one)',
-  ecp: ' (a Baron adds two Outsiders in place of two Townsfolk)',
-  cat: ' (a Fang Gu adds one Outsider, a Vigormortis removes one, a Godfather does either, and a Balloonist may add one)',
-  ext: ' (a Huntsman brings the Damsel)',
-};
+let rules = null, sheetFrom = null;
 async function openSheet(kind) {
   const body = $('sheet-body'), me = T.me;
   if ($('sheet').hidden) sheetFrom = document.activeElement;
@@ -1181,16 +1058,16 @@ async function openSheet(kind) {
       try { await api('end', {}); closeSheet(); } catch (e) { alert(e.message); }
     };
   } else if (kind === 'script') {
-    await loadRules();
-    $('sheet-title').textContent = rules.script;
+    $('sheet-title').textContent = 'Trouble Brewing';
+    rules = rules || await api('rules');
     const n = T.players.length || 10, [tf, os, mn] = SETUPS[n] || SETUPS[10];
     const group = (k, title, team) => `<h4 class="${team}">${title}</h4>` + rules.characters.filter((c) => c.kind === k).map((c) => `<div class="char ${team}${me && c.name === me.character ? ' mine' : ''}">
       <span class="mini-token ${team}" aria-hidden="true">${esc(c.name[0])}</span><div><b>${esc(c.name)}</b><span>${esc(c.ability)}</span></div></div>`).join('');
-    body.innerHTML = `<p class="fine">This table of ${n}: ${tf} Townsfolk, ${os} Outsider${os === 1 ? '' : 's'}, ${mn} Minion${mn === 1 ? '' : 's'} and 1 Demon${SETUP_NOTE[T.script] || ''}. * = not on the first night.</p>`
-      + group('Townsfolk', 'Townsfolk · good', 'good') + group('Outsider', 'Outsiders · good', 'good') + group('Minion', 'Minions · evil', 'evil') + group('Demon', rules.characters.filter((c) => c.kind === 'Demon').length === 1 ? 'Demon · evil' : 'Demons · evil', 'evil');
+    body.innerHTML = `<p class="fine">This table of ${n}: ${tf} Townsfolk, ${os} Outsider${os === 1 ? '' : 's'}, ${mn} Minion${mn === 1 ? '' : 's'} and the Imp (a Baron adds two Outsiders in place of two Townsfolk). * = not on the first night.</p>`
+      + group('Townsfolk', 'Townsfolk · good', 'good') + group('Outsider', 'Outsiders · good', 'good') + group('Minion', 'Minions · evil', 'evil') + group('Demon', 'Demon · evil', 'evil');
   } else if (kind === 'rules') {
     $('sheet-title').textContent = 'How this table works';
-    await loadRules();
+    rules = rules || await api('rules');
     const parts = rules.text.split(/\n(?=[A-Z][A-Z ]+\n)/);
     const keep = parts.filter((s) => !/^(CHARACTERS|YOUR RESPONSE)\n/.test(s));
     body.innerHTML = `<div class="rules"><p class="note">This is, word for word, what every AI player at this table was told (its system prompt), minus the characters (see the book) and the reply format. You have the same moves: one whisper per private-time turn, speech in the town square, nominations, votes and night choices, under the same word limits. Turns are taken a few players at a time, and a group's words are shown together once all of it has acted. The page tells you how many players the table is waiting on, never which ones.</p>`

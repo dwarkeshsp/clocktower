@@ -9,10 +9,7 @@ import unittest
 from pathlib import Path
 
 from clocktower.engine.agents import ModelSeat, RandomSeat, Request
-from clocktower.engine.characters import SCRIPTS
-from clocktower.engine.game import ALL_NAMES, Game
-from clocktower.engine.referee import ModelReferee
-from clocktower.engine.saving import Unpickler
+from clocktower.engine.game import ALL_NAMES, Game, Unpickler
 from clocktower.engine.state import Grimoire, random_setup
 from clocktower.llm import Reply
 from clocktower.verify import verify
@@ -21,8 +18,8 @@ from clocktower.verify import verify
 class Conversation:
     """Plays at random, logging each reply as the model conversations do; now and then a first attempt is unusable."""
 
-    def __init__(self, name, rng, names, script, game):
-        self.name, self.rng, self.game, self.seat = name, rng, game, RandomSeat(name, rng, names, script)
+    def __init__(self, name, rng, names, game):
+        self.name, self.rng, self.game, self.seat = name, rng, game, RandomSeat(name, rng, names)
         self.messages, self.trimmed, self.last_input = [], 0, 0
 
     async def send(self, text, meta=None, commit=True):
@@ -40,34 +37,24 @@ class Seat(ModelSeat):
         return await super().act(text, request)
 
 
-class Referee:
-    def __init__(self, rng, schema):
-        self.rng, self.verdicts = rng, schema['properties']['verdict']['enum']
-
-    async def send(self, text, meta=None):
-        return Reply({'verdict': self.rng.choice(self.verdicts), 'say': 'That is how it looks.'})
-
-
-def record(out, seed, script):
+def record(out, seed):
     """Play a game into `out` with everything `verify` reads."""
-    config = {'script': script, 'players': 7, 'seed': seed, 'private_beats': 2, 'public_beats': 1, 'max_days': 15,
-              'characters': None, 'minion': None, 'demon': None}
+    config = {'players': 7, 'seed': seed, 'private_beats': 2, 'public_beats': 1, 'waves': 3, 'max_days': 15,
+              'characters': None, 'minion': None}
     names, rng = ALL_NAMES[:7], random.Random(seed)
-    game = Game({}, None, names=names, out=out, script=script,
-                **{k: config[k] for k in ('seed', 'private_beats', 'public_beats', 'max_days', 'characters', 'minion', 'demon')})
+    game = Game({}, None, names=names, out=out, **{k: v for k, v in config.items() if k != 'players'})
     game.meta['models'] = {n: 'gpt-6.1-sol' for n in names}
-    game.seat_factory = lambda name, team: Seat(Conversation(name, random.Random(rng.random()), names, SCRIPTS[script], game))
-    game.referee = ModelReferee(lambda system, schema: Referee(rng, schema))
+    game.seat_factory = lambda name, team: Seat(Conversation(name, random.Random(rng.random()), names, game))
     asyncio.run(game.run())
     (out / 'config.json').write_text(json.dumps(config))
 
 
 class VerifyTest(unittest.TestCase):
     def test_a_recorded_game_plays_out_the_same_and_a_changed_log_is_noticed(self):
-        for seed, script in enumerate(SCRIPTS):
-            with self.subTest(script=script), tempfile.TemporaryDirectory() as tmp:
+        for seed in range(6):
+            with self.subTest(seed=seed), tempfile.TemporaryDirectory() as tmp:
                 out = Path(tmp)
-                record(out, seed, script)
+                record(out, seed)
                 why, digest = verify(out)
                 self.assertEqual(why, '')
                 self.assertEqual(verify(out), ('', digest))
