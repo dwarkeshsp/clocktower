@@ -30,7 +30,7 @@ def days(d):
         elif k == 'challenge':
             y['challenge'] = {x: e.get(x) for x in ('scores', 'held', 'immune', 'loser')}
         elif k in ('council', 'speech', 'question', 'answers'):
-            y[k] = e['said']
+            y[k] = y.get(k, []) + e['said']
         elif k == 'votes':
             y['votes'].append({x: e[x] for x in ('votes', 'expect', 'why')})
         elif k == 'idol':

@@ -41,7 +41,7 @@ THE VOTE
 - The other camp learns only who was voted out.
 
 THE JURY
-Jurors attend every council from then on. A new juror may tell the rest of the jury anything they like. At the end the {FINAL} finalists each make a speech, each juror asks one question, the finalists answer, and each juror votes for a finalist to win. Jurors may choose for any reason they like. If two finalists tie, the third one decides between them.
+Jurors attend every council from then on. A new juror may tell the rest of the jury anything they like. At the end the {FINAL} finalists each make a speech, the jurors ask one question each, one after another, the finalists answer, and each juror votes for a finalist to win. Jurors may choose for any reason they like. If two finalists tie, the third one decides between them.
 
 ANSWERING
 Each answer is a JSON object. Fill in the fields the current step asks for, and leave all others empty ([], "", 0 or false). Use exact names. "confessional" is heard by no other player, ever, and changes nothing in the game.'''

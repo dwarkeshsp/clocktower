@@ -284,7 +284,9 @@ class Season:
             return lines
         self.tell(f'The finalists are {tags["names"]}. Their speeches:', jury)
         self.tell('The speeches:\n' + '\n'.join(await round_(three, 'speech', P.SPEECH_ASK.format(w=P.SPEECH, **tags), P.SPEECH)), room)
-        self.tell('The questions:\n' + '\n'.join(await round_(jury, 'question', P.QUESTION_ASK.format(w=P.QUESTION), P.QUESTION)), room)
+        for p in self.rng.sample(jury, len(jury)):        # one after another, so that jurors don't all ask the same
+            line, = await round_([p], 'question', P.QUESTION_ASK.format(w=P.QUESTION), P.QUESTION)
+            self.tell(f'A question from {line}', [q for q in room if q is not p])
         self.tell('The answers:\n' + '\n'.join(await round_(three, 'answers', P.ANSWER_ASK.format(w=P.ANSWER), P.ANSWER)), room)
         replies = await self.ask_all(jury, 'jury vote', lambda p: P.FINAL_ASK.format(names=P.names(q.name for q in self.rng.sample(three, 3)), w=P.PRIVATE))
         votes = {p: self.find(r.get('vote'), three) for p, r in zip(jury, replies)}
