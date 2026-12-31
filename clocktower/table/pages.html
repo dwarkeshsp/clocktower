@@ -49,14 +49,14 @@ details p{margin:0 0 8px}
 .speech{border-top:1px solid var(--line);padding-top:12px;margin-top:20px}
 .votes{display:flex;flex-wrap:wrap;gap:6px 18px}
 .no{opacity:.62}
-body.hide .token span{background:#fff;color:transparent}body.hide .who.evil{color:var(--good)}body.hide .spoil,body.hide .token small{display:none}
+body.hide .token span{background:#fff;color:transparent}body.hide .who.evil{color:var(--good)}body.hide .spoil,body.hide #result,body.hide .token small{display:none}
 @media(max-width:760px){header .in{grid-template-columns:minmax(0,1fr)}.token b{font-size:15px}.token span{font-size:13px;padding:3px}}
 </style></head><body>
 <header><div class="in"><div>
 <h1>Read the table</h1>
 <p>AI players talk freely, in private or in the circle. An AI Storyteller, given the official advice, runs the day and makes every ruling. Its reasons were private.</p>
 <label for="pick">Game</label><select id="pick"></select>
-<label class="check" for="hide"><input type="checkbox" id="hide"> Hide characters, nights and private reasons</label>
+<label class="check" for="hide"><input type="checkbox" id="hide"> Hide spoilers: characters, nights, private reasons and who won</label>
 </div><div id="circle"></div></div></header>
 <nav><div class="in" id="days"></div></nav>
 <main id="main"><div class="in"><p>Loading the game…</p></div></main>
