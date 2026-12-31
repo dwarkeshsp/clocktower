@@ -54,6 +54,7 @@ class Table(Game):
         super().__init__({}, storyteller, **kw)
         self.st.game, self.own_page = self, own_page
         self.circle, self.huddles, self.mingling = Group(list(self.names)), [], False
+        self.seen = False  # whether the Storyteller has been told who is who
 
     # ---- what the Storyteller sees, and what they are asked ---------------------------------------------------------------
     def emit(self, kind, data, to='public'):
@@ -62,6 +63,13 @@ class Table(Game):
             text = render(self.events[-1], 'omniscient', set(self.events[-1]['dead']))
             if text:
                 self.st.heard.append(text)
+
+    def decide(self, choice):
+        if not self.day and self.g and not self.seen and hasattr(self.st, 'heard'):  # (the choices made while setting up)
+            self.seen = True
+            self.st.heard.append('The characters are dealt. Clockwise: ' + ', '.join(
+                f'{p.name} {p.character}' for p in self.g.players) + ' (and back to the start).')
+        return super().decide(choice)
 
     def learn(self, p, choice, target=None, value=False):
         self.st.about = (p, target)
