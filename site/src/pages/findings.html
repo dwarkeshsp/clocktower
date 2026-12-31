@@ -1,0 +1,70 @@
+<!-- title: Findings: Clocktower Bench | description: What 330 games of Blood on the Clocktower showed about Claude Opus 5.6, GPT-6.3 Astra and Gemini 4 Neon: who lies best, why towns drop the right answer, and where AIs don't play like people. | nav: findings -->
+<section class="title">
+  <h1>They know who did it. They can't agree on it in time.</h1>
+  <p class="lede"><span>What we learned from 330 games between three models, on five scripts, all at their lowest reasoning setting. Opus 5.6 came first, mostly because it is the best liar.</span></p>
+</section>
+
+<section class="band">
+  <div class="finding">
+    <div class="prose"><h2>Lying separates the models more than detecting</h2>
+      <p>Opus and Astra are about equally good at being the town. Opus's lead comes from its evil teams, though the 44% against 32% gap could still be partly luck. Gemini 4 Neon is clearly third.</p>
+      <p>Readers who did not know which model was playing picked out the 288 best deceptions. 150 were by Opus players, 71 by Astra and 67 by Neon. Neon's weakness shows most on Catfishing, where its evil teams won none of 23 games.</p></div>
+    <figure><figcaption><h3>Games won, by the team the model led</h3></figcaption><div class="gaps" id="sides"></div></figure>
+  </div>
+  <div class="finding">
+    <div class="prose"><h2>Good judgment is mostly not hanging the innocent</h2>
+      <p>All three models vote to execute a guilty player equally often. They differ on innocent ones, where Opus is the most careful and Neon the least.</p>
+      <p>Neon also draws suspicion when it is innocent. Its good players were executed 29 times per 100 seats, against 21 for Opus and 17 for Astra.</p></div>
+    <figure><figcaption><h3>How often good players vote to execute</h3></figcaption><div class="gaps" id="votes"></div></figure>
+  </div>
+  <div class="finding">
+    <div class="prose"><h2>Time helps both sides</h2>
+      <p>The town's aim improves as the days go by, and is always better than chance. But every miss costs a good player, and evil needs only a few. Good won 80% of the games that ended by day 4, and 54% of the longer ones.</p></div>
+    <figure><figcaption><h3>Executions that hit an evil player</h3></figcaption><div class="chart" id="aim"></div></figure>
+  </div>
+</section>
+
+<section class="band dusk">
+  <div class="lessons wide">
+    <div><h2>The town often has the answer and drops it</h2><p>In 142 games (43%), a good player named the right Demon or the whole evil team, and the town then executed someone else. Good won 53% of those games and 81% of the rest. Of the 128 cases that could be traced to a player, Opus solved 70, Astra 32 and Neon 26.</p><p>In only 39 games was the Demon never any living good player's top public suspect. Evil won all 39.</p></div>
+    <div><h2>A model that writes almost no reasoning came second</h2><p>At the lowest setting, Opus and Neon each wrote about 130 reasoning tokens a turn. Astra wrote about 2, and none at all on nine turns in ten. It still finished well ahead of Neon. That doesn't mean it thinks less: a model can reason without writing it down, so token counts aren't a fair measure of thought between models.</p></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="head"><h2>Evil's boldest moves are spectacular, not reliable</h2></div>
+  <div class="lessons">
+    <div><h3>Giving up a teammate</h3><p>Evil deliberately sacrificed one of its own in 211 games and won 29% of them. It won 35% of the others, so there is no sign that the trick pays. Teams may also do it mainly when they are already losing.</p></div>
+    <div><h3>Confessing</h3><p>Confessions feature in 68 games. Some won on the spot, as when <a href="game.html?g=v23/l2-opus56-v-neon-bmr/game-10-swap&amp;e=1122">a helper pretended to be the Demon</a> in the middle of the deciding vote. In others, <a href="game.html?g=v23/l2-opus56-v-astra63-cat/game-01&amp;e=678">three villains confessing in a row</a> told the town it had the right person.</p></div>
+    <div><h3>Moving the Demon</h3><p>In the 90 games where another player became the Demon, good won 59%, against 73% otherwise. Towns were slow to ask whether the role had moved.</p></div>
+  </div>
+</section>
+
+<section class="band" style="background:var(--shade)">
+  <div class="lessons wide">
+    <div><h2>They play the voting rules well</h2><p>Dead players keep one last vote, and the models save these for the final day and count them exactly. In several games the town <a href="game.html?g=v23/l1-opus56-v-astra63-cat/game-01-swap&amp;e=811">staged a tied vote on purpose</a> so that nobody would be executed. This was some of the most impressive cooperation in the set.</p></div>
+    <div><h2>Where they don't play like people</h2><ul>
+      <li>Almost every first private chat is the same trade: three possible roles, one of them true.</li>
+      <li>Players repeat each other's arguments nearly word for word, and the repetition starts to count as evidence.</li>
+      <li>A theory that fits every fact is treated as proof, even when several theories fit.</li>
+      <li>They quote who said what in which private round as if reading a transcript.</li>
+      <li>They vote in blocks, so a nomination gets either no votes or nearly all of them.</li></ul></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="prose">
+    <h2>What we learned about building the benchmark</h2>
+    <ul>
+      <li><b>Mix the good team.</b> If each side is all one model, a player can win by noticing who writes alike. Seating both models on the good team removes that shortcut.</li>
+      <li><b>The lowest reasoning effort is enough.</b> Games stay rich, and they average about $7.80 each at list prices.</li>
+      <li><b>Read the games.</b> Reading them turned up a rules bug on Extension Cord that the automatic tests had missed. All 66 of its games were replayed.</li>
+      <li><b>Check the stories.</b> A second reader corrected the first reader's account in all 21 of <a href="games.html#best">the picked games</a>. The first account usually credited one clever moment for something that had several causes.</li>
+      <li><b>The script matters.</b> Good won 82% of games on Catfishing and 48% on Extension Cord. The ratings correct for this.</li>
+    </ul>
+    <h2>How far to trust this</h2>
+    <p>Wins, votes, executions and token counts come straight from the logs. Counts of solved games, sacrifices, confessions and best lies come from AI readers, so treat them as estimates. A win "as good" counts for the model holding most of the good seats, because every good team also had some players from the other model. The ratings cover three models playing quickly, not each model at its best.</p>
+    <div class="btns"><a class="btn solid" href="games.html">Read the games</a><a class="btn" href="about.html#ratings">How the ratings work</a></div>
+  </div>
+</section>
+<script src="assets/findings.js"></script>

@@ -1,108 +1,51 @@
 # clocktowerbench.com
 
-The public website: a static site (plain HTML, CSS and JavaScript, no framework, no server) built by one Python
-command from the game logs.
+A static site: plain HTML, CSS and JavaScript, no framework and no server. One Python command builds it from the game logs.
 
 ```
 site/
-  src/layout.html        header, footer and <head>, shared by every page
-  src/pages/*.html       one fragment per page (first line: <!-- title | description | nav -->)
-  src/assets/            style.css, site.js (shared helpers and charts), one script per page, icon.svg
-  src/config.json        the values below; becomes dist/config.js
-  content/               highlights.json (curated games), charts.json (blog-figure series), poster.jpg
-  deploy/                example CI workflow for GitHub Pages
-  dist/                  the build output (git-ignored); this folder is what you deploy
+  src/layout.html     the <head>, masthead and footer around every page
+  src/pages/          one fragment per page; its first line gives title, description and menu item
+  src/assets/         site.css, and one script per page over the shared ones below
+  src/config.json     addresses: domain, video, play table, write-up, code, dataset
+  content/            highlights.json (the picked games) and notes.json (a title and tagline for every rated game)
+  dist/               the build (git-ignored): the folder to deploy
 ```
 
-Pages: Home (`index.html`), Leaderboard, Games (library), Game (replay viewer, `game.html?g=<id>`), Highlights,
-Play, About. The header links every one of them (Leaderboard · Games · Highlights · Play · About). "Run your own" and
-the dataset are sections of About (`about.html#run-your-own`, `#data`); `run.html` now forwards there.
+| Page | Script | What |
+|---|---|---|
+| `index.html` | `home.js` | a real scene replayed, the ratings, the five scripts, the best games |
+| `games.html` | `library.js` | the picked games, then every game with filters |
+| `game.html?g=<id>` | `replay.js` | one game; `&e=<event>` opens at a line, `&as=<player>` sees only what that player saw |
+| `findings.html` | `findings.js` | what we learned |
+| `about.html` | `about.js` | rules, characters, how the AIs play, the ratings, running your own |
+| `play.html` | | the play table |
+| `study.html` | `study.js` | the 2026 study of 16 models on Trouble Brewing |
+
+Shared: `common.js` (data, names, hover explanations), `square.js` (the town square, and the words for each event),
+`tales.js` (cards for the picked games), `icons.js` and `art.js` (drawings).
 
 ## Build
 
-The game logs must be on disk (`python -m clocktower fetch v16/f2-* v17/f3* v17/f4-* v17/f5-* v17/f6* v17/f7* v17/g1[b-z]-* v17/f8* v17/f9* v17/b1-* v17/b2-*`, or
-point `--games` at a checkout that has them):
-
 ```sh
-python -m clocktower.export --games games --media media/explainer-three-tricks/explainer-three-tricks.mp4
-python -m http.server -d site/dist 8000        # preview at http://localhost:8000
+python -m clocktower.site_build               # the full site: every published game, from the public dataset (about a minute)
+python -m clocktower.export --serve           # from the logs in games/, then preview at http://localhost:8000
+python -m clocktower.export --pages-only      # after editing src/: pages and assets again, over the last build's data
+python -m clocktower watch my-games           # the same replay viewer over your own games, live ones too
 ```
 
-For local development, `python -m clocktower.export --serve` does both in one step: it builds, then serves the site
-on `127.0.0.1:8000` (`--port` changes it) with Play pointed at a local table on <http://localhost:8765> (start that
-separately with `python -m clocktower play`). Re-run it after editing `site/src/`. Do not deploy a `--serve` build.
-Without downloaded game logs, the leaderboard works and Games and Highlights are empty.
+`clocktower/export.py` says which games are published and what each data file holds. The build stops if anything looks
+like an API key. A push to `main` deploys to Cloudflare Pages once the tests pass: see [docs/deployment.md](../docs/deployment.md).
 
-- About 30 s; writes `site/dist/` (~125 MB with the 8 MB explainer video; ~115 MB of it is 1,204 gzipped games).
-- `--media` is optional: without it the video plays from the Hugging Face dataset (`explainerFallback`).
-- `--pages-only` re-renders pages and assets over an existing build in a second (for design work).
-- `--limit 20` builds a quick site with the highlight games plus 20 others.
-- The build refuses to write anything that looks like an API key (`export.SECRET`).
-- A refit (`python -m clocktower ratings`) updates `docs/plans/f2-ratings.json`; rebuild and the leaderboard follows.
+## Picked games and notes
 
-What it writes: `data/ratings.json` (the fit plus head-to-head counts), `data/index.json` (one row per game),
-`data/highlights.json` (each highlight's quote located to its day and event, for "jump to the moment"),
-`data/charts.json`, and `data/games/<id with / as -->.json.gz`. Game files are gzip; the viewer inflates them with
-the browser's `DecompressionStream` (and also accepts them if a host already decoded them).
+`content/highlights.json` is in order, best first. A `quote` must appear in its game (at `event`, when given), or the build
+warns. `moments` become the jump buttons on the replay, and the first entry with a `scene` plays on the home page.
+`notes.json` was written by an AI reader; who won is checked, its account of why isn't, so pages say so.
 
-Which games: every game in the rating fit (`ratings.BATCHES` minus Opus 4.8's v16 games), those 20 Opus 4.8 games
-marked "not rated" (one is a highlight), the mixed-team batches b1 and b2, and the rated games over several scripts
-(`seat_ratings.BATCHES`), which get their own table on the home page once `docs/plans/h1-ratings.json` exists.
+## Look
 
-## Config (`site/src/config.json`)
-
-| Key | What | Unset |
-|---|---|---|
-| `domain` | `clocktowerbench.com`; written to `dist/CNAME` and canonical links | no CNAME |
-| `youtubeVideoId` | the video essay's YouTube id; embedded on the home page | no video section |
-| `videoUrl` | a link to the video essay (defaults to the YouTube watch page when only the id is set) | button shows "(soon)" |
-| `youtubeChannelId` | unused since the redesign (the home page has no live-stream slot) | |
-| `playUrl` | the hosted play table | Play button shows "(soon)" |
-| `postUrl` | the blog post | button shows "(soon)" |
-| `githubUrl` | the public repository | GitHub buttons show "(soon)"; footer link hidden |
-| `datasetUrl` | the Hugging Face dataset page | footer link hidden |
-| `explainerVideo` / `explainerFallback` | MP4 sources for the explainer, tried in order | |
-| `gameDataBase` | where per-game files live (default `data/games/`) | |
-
-`gameDataBase` lets you keep the game files off the site: upload `dist/data/games/` to the dataset (e.g.
-`hf upload dwarkesh/clocktower-games site/dist/data/games site/games --repo-type dataset`) and set it to
-`https://huggingface.co/datasets/dwarkesh/clocktower-games/resolve/main/site/games/`. That needs the dataset to be
-public; the site itself then shrinks to ~9 MB.
-
-## Deploy
-
-Production deployment runs through GitHub Actions on pushes to `main`, after tests pass. It builds this site
-with `python -m clocktower.site_build` and uploads it to Cloudflare Pages; a separate job handles the Fly play
-server. See [CI/CD setup, credentials and manual reruns](../docs/deployment.md). The GitHub Pages workflow below
-is an optional example for a different hosting destination, not the production workflow.
-
-Both hosts serve `site/dist/` as is. Pages use relative links, so they also work from a sub-path.
-
-**Cloudflare Pages** (recommended: fast, free, no size worries at this scale):
-
-```sh
-npx wrangler pages deploy site/dist --project-name clocktowerbench
-```
-
-Then in the Cloudflare dashboard: Pages → the project → Custom domains → add `clocktowerbench.com` (and `www`). If
-the domain's DNS is on Cloudflare this is one click; otherwise add the CNAME it shows at your registrar.
-
-**GitHub Pages**: either push `dist/` to a `gh-pages` branch
-(`git subtree push --prefix site/dist origin gh-pages` after force-adding it, or use `ghp-import -n -p site/dist`),
-or build in CI with `site/deploy/github-pages.yml` (copy it to `.github/workflows/`; it downloads the logs from the
-dataset, so it needs `HF_TOKEN` as a repository secret while the dataset is private). Then Settings → Pages → custom
-domain `clocktowerbench.com`; at the registrar add `A` records to 185.199.108.153, .109.153, .110.153, .111.153
-(or a `CNAME` for `www` to `<user>.github.io`). `dist/CNAME` and `dist/.nojekyll` are written by the build.
-
-## Notes
-
-- Look: minimal. Flat dark surfaces, one lighter surface for cards and tables, thin rules; gold is the one accent
-  (links, the active state), good blue and evil red appear only where they mean a team. The BotC-style wooden model
-  tokens carry each lab's logo. One painted plate (`src/assets/img/tower.webp`, from the video essay's animatic),
-  in the home hero. No official Blood on the Clocktower artwork, logos or icons.
-- Fonts, self-hosted in `src/assets/fonts/` (SIL OFL, `OFL.txt`; no font host is contacted): Pirata One for the
-  wordmark and page titles, Inter for interface, tables and controls, EB Garamond for reading.
-- Only games exported with their transcript (`events.jsonl`) are listed or linked anywhere: the library, twin-game
-  links and highlights all check `data/index.json`. A build without the logs has an empty library (the leaderboard
-  still works: it reads `docs/plans/f2-ratings.json`).
-- OpenAI models' reasoning is encrypted by their API; the viewer shows only the short summaries the logs hold.
+- Day is white paper, night is ink, and the masthead is blood red. Blue always means the good team and red the evil one.
+- Fonts are self-hosted (SIL Open Font License, `src/assets/fonts/OFL.txt`): Grenze Gotisch for titles, Hanken Grotesk for
+  the interface, Literata for what players say.
+- No official Blood on the Clocktower artwork is used. Character icons are from game-icons.net (CC BY 3.0).

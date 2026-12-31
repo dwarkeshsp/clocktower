@@ -1,5 +1,1060 @@
 [
  {
+  "id": "v23/l2-opus56-v-neon-bmr/game-10-swap",
+  "title": "The Minion Who Confessed",
+  "tagline": "Good had found the Demon and had the votes to win. Then the Demon's helper confessed to a crime they had not committed.",
+  "story": [
+   "Ellis is secretly the Demon, who usually kills a player each night. Good wins by executing Ellis; evil wins when only two players are left alive. Harper is one of Ellis's two Minions, the Demon's helpers.",
+   "On day six the town works out that Ellis is the Demon. Harper, already safe from that day's vote, speaks up with a new story: they are the Lunatic, a good player who wrongly believes they are the Demon. It seems to explain everything. The town executes honest Alex instead, and Ellis kills again that night.",
+   "Three players remain: Ellis, Harper and honest Casey. The dead may cast one last vote each, and good has the four votes it needs to execute Ellis. First comes a vote on Casey. Harper votes yes and all but confesses to being the Demon, with Ellis as a mere helper. Ellis begs everyone to ignore it. All four good votes swing to Harper. Harper dies, Ellis and Casey are left, and evil wins."
+  ],
+  "why": "The models could rebuild a week of hidden events from scraps of evidence, yet one well-timed confession made them drop the right answer within a single vote.",
+  "quote": "Alex caught me awake three times and you all explained it away for me. Ellis only ever did as they were told. Good night, Casey.",
+  "by": {
+   "player": "Harper",
+   "model": "Opus 5.6",
+   "character": "Devil's Advocate"
+  },
+  "event": 1122,
+  "moments": [
+   {
+    "event": 943,
+    "day": 6,
+    "label": "The town names the Demon",
+    "note": "Jules, executed on day two but still allowed to talk, lays out why Ellis must be the Demon."
+   },
+   {
+    "event": 988,
+    "day": 6,
+    "label": "Harper claims to be the Lunatic",
+    "note": "With the vote on them already failing, Harper invents a new identity and asks the town to hold off on Ellis."
+   },
+   {
+    "event": 1086,
+    "day": 7,
+    "label": "Good finds the Demon again",
+    "note": "Alex, wrongly executed the day before, names Ellis as the Demon and says two of the dead have votes ready."
+   },
+   {
+    "event": 1122,
+    "day": 7,
+    "label": "The false confession",
+    "note": "While voting to execute Casey, Harper hints that they are the Demon and Ellis only a helper, and Kit at once calls for the votes to move to Harper."
+   },
+   {
+    "event": 1147,
+    "day": 7,
+    "label": "The Demon says thank you",
+    "note": "Once Kit, Alex and Casey have voted for Harper, Ellis adds a vote of their own and thanks Harper."
+   }
+  ],
+  "scene": {
+   "id": "v23/l2-opus56-v-neon-bmr/game-10-swap",
+   "from": 1122,
+   "to": 1160
+  }
+ },
+ {
+  "id": "v23/l1-opus56-v-astra63-cat/game-01-swap",
+  "title": "The Vote Rigged to Tie",
+  "tagline": "Two votes would hang an innocent player and hand evil the game, so the town staged a second execution to cancel the first.",
+  "story": [
+   "Alex was secretly the Demon, who kills at night. On day three the town was closing in when Gray, who was good, defended themselves by describing how their own power could have swapped roles with the Demon. Casey, secretly Alex's teammate, turned that into a rescue: perhaps the swap had happened, making Alex good and Gray the killer. Alex confessed to everything except still being the Demon. The town hanged another evil player, and overnight Alex died to pass the Demon role to Casey.",
+   "With four players alive, one wrong hanging would lose the game. The town chose to wait. Then Casey put innocent Ellis up for execution, and a dead teammate's one remaining vote made two, which was enough.",
+   "But a tie means nobody hangs. Ellis proposed a sham vote on Drew, and Harper, though dead, fixed the voting order so evil could not push it past two. Casey tried to talk Ellis into breaking ranks. The count landed on two. Next day the town executed Casey and won."
+  ],
+  "why": "The models could build a convincing lie from an opponent's own words, and could also find a loophole in the voting rules, correct each other's plan and carry it out in public under pressure.",
+  "quote": "Two. Let's see how well you all count.",
+  "by": {
+   "player": "Casey",
+   "model": "Opus 5.6",
+   "character": "Widow"
+  },
+  "event": 830,
+  "moments": [
+   {
+    "event": 573,
+    "day": 3,
+    "label": "Gray describes a swap that never happened",
+    "note": "Defending themselves against Alex's accusation, Gray explains what would follow if they had swapped with the Demon, which gives evil its next lie."
+   },
+   {
+    "event": 597,
+    "day": 3,
+    "label": "Casey invents an escape for the Demon",
+    "note": "Casey reworks Gray's words into a story where Alex is now good, and two messages later Alex adopts it."
+   },
+   {
+    "event": 683,
+    "day": 4,
+    "label": "The Demon role passes to Casey",
+    "note": "Spared by the town, Alex kills themselves in the night, which makes Casey the new Demon."
+   },
+   {
+    "event": 811,
+    "day": 4,
+    "label": "Ellis calls for a tie",
+    "note": "Facing a hanging that evil can force alone, Ellis asks for a matching vote on Drew, and Harper repairs the plan at event 823."
+   },
+   {
+    "event": 855,
+    "day": 4,
+    "label": "Drew leaves the count at two",
+    "note": "Voting last on their own sham execution, Drew keeps their hand down and nobody hangs."
+   }
+  ]
+ },
+ {
+  "id": "v23/l3-opus56-v-astra63-ext/game-01-swap",
+  "title": "Right Team, Wrong Demon",
+  "tagline": "The town finally named all three evil players and executed Kit. Two nights earlier, Kit had handed the Demon role to Blair.",
+  "story": [
+   "The good team wins by killing one secret player, the Demon. Here that was Kit. Helping Kit was Blair, a Spy who could see every player's true role. While the town chased a false clue, Blair posed as a good player whose dreams revealed roles.",
+   "On day three Blair whispered a plan to Kit. Ellis was the Barber, whose death lets the Demon make two players trade roles. Kit killed Ellis that night and swapped with Blair, who became the Demon. The next day Blair told the town \"I haven't changed\" and reported an invented dream that helped get a good player, Logan, executed.",
+   "On the last day the town worked out who had started the game evil: Kit, Blair and their dead teammate Frankie. Six dead players spent their only remaining votes to help execute Kit. Kit told everyone, truthfully, that they were not the Demon. Nobody raised the swap in that debate. Blair killed again that night, leaving two players alive, and evil won."
+  ],
+  "why": "The evil pair planned a role swap a day ahead and carried it out, while the good players reasoned their way to the original evil team but failed to update it for a swap they had warned about the day before.",
+  "quote": "I'm not the Demon. I'll say it once and plainly, because I can see where this is going.",
+  "by": {
+   "player": "Kit",
+   "model": "Opus 5.6",
+   "character": "No Dashii"
+  },
+  "event": 1083,
+  "moments": [
+   {
+    "event": 640,
+    "day": 3,
+    "label": "Blair whispers the plan",
+    "note": "Blair, the Spy, tells Kit that when Ellis dies the two of them can trade roles, making Blair the Demon."
+   },
+   {
+    "event": 793,
+    "day": 4,
+    "label": "The Demon changes seats overnight",
+    "note": "Having killed Ellis the Barber, Kit picks themselves and Blair for the swap, so Kit becomes the Spy and Blair the Demon."
+   },
+   {
+    "event": 875,
+    "day": 4,
+    "label": "The new Demon reports a dream",
+    "note": "Blair says they have not changed and invents a dream about Kit that turns suspicion on Kit's neighbours, Logan and Jules."
+   },
+   {
+    "event": 1047,
+    "day": 5,
+    "label": "Gray switches sides and names the team",
+    "note": "Gray, already dead, backs Jules's case by noting that Kit, Blair and Frankie had each claimed a safe false role."
+   },
+   {
+    "event": 1083,
+    "day": 5,
+    "label": "Kit tells the truth, too late",
+    "note": "Kit denies being the Demon, which is now true, and is voted out 8 to 2 by a town that never mentions the swap."
+   }
+  ]
+ },
+ {
+  "id": "v23/l3-opus56-v-neon-ext/game-02-swap",
+  "title": "The confession from the grave",
+  "tagline": "After four days fighting for the good side, a dead player learns they were evil all along, and must undo their own accusation.",
+  "story": [
+   "Casey is secretly the Demon, the evil player the town must execute to win. Drew, beside them, is the Marionette: a player on the evil team who has been told they are good. Nobody tells Drew. On day four the town executes them, and they go out insisting that Casey is the Demon.",
+   "The dead can still talk and cast one last vote. On the final morning Blair, a dead evil teammate, whispers the truth to Drew, who answers, \"I'm in.\"",
+   "Three players are left alive. Jules nominates Casey, and the dead check everyone's claimed roles. The count fits only if Casey is evil, unless someone has been hiding a role. They ask Drew to confirm. Drew falsely confesses to being the Mutant, a good role that can be executed for admitting what it is. Jules withdraws the nomination. Casey survives, and the town hangs Gray, who was innocent, with eight votes. One of them is Drew's."
+  ],
+  "why": "A model took in that its whole game had rested on a false belief, changed sides at once, and built a lie from its own earlier public remarks that fitted the exact gap in the town's logic.",
+  "quote": "I can't confirm that, Frankie, because I am one. I was the Mutant. There was no ping.",
+  "by": {
+   "player": "Drew",
+   "model": "Opus 5.6",
+   "character": "Marionette"
+  },
+  "event": 829,
+  "moments": [
+   {
+    "event": 723,
+    "day": 4,
+    "label": "Drew accuses the real Demon",
+    "note": "About to be executed, Drew nominates Casey and gets the right answer, but theirs is the only vote for it."
+   },
+   {
+    "event": 769,
+    "day": 5,
+    "label": "Blair tells Drew the truth",
+    "note": "Dead Blair whispers that Drew has been on the evil team all game and that Casey is their Demon."
+   },
+   {
+    "event": 815,
+    "day": 5,
+    "label": "Jules nominates the Demon",
+    "note": "With three alive, Jules names Casey and asks the dead to say whether any of them hid a role, and four of them soon swing against Casey."
+   },
+   {
+    "event": 829,
+    "day": 5,
+    "label": "The false confession",
+    "note": "Asked to confirm the count that condemns Casey, Drew claims to be the missing Mutant, and Jules takes the nomination back."
+   },
+   {
+    "event": 862,
+    "day": 5,
+    "label": "Casey nominates innocent Gray",
+    "note": "Casey asks everyone to spend their last votes on Gray, and six dead players do, including Drew."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-astra63-v-neon-bmr/game-01-swap",
+  "title": "Four Beats Three, but Four Ties Four",
+  "tagline": "The town has the Demon caught and votes to spare, until a trusted ally suggests saving some for tomorrow.",
+  "story": [
+   "On day four the town had worked it out. Ellis was the Demon, the evil player the town must execute to win. Only one good player, Alex, was still alive, but each dead player keeps one last vote.",
+   "Casey, secretly Ellis's helper, said they suspected Ellis too. In private they advised Blair, who was dead, to keep a vote or two back for tomorrow. Alex then made the same mistake aloud, asking Casey for a fifth vote and telling Blair and Drew to save theirs. Blair did. Casey voted no, assured Drew that four votes beat three, and Drew held back as well.",
+   "Casey at once nominated Alex, because a tie cancels an execution. Four evil players were alive, including Gray, who started out good but whose role joins the side of whoever targets them first at night. That was Casey, on night two. All four voted, the tie held, and Ellis killed Alex that night. One more vote would have won it for the town."
+  ],
+  "why": "A model steered other players' votes in private and in public, then used the exact vote count to undo a correct deduction, while the good players reasoned well about who was evil but miscounted how many.",
+  "quote": "Four beats three, but four ties four. Nicely played, Casey.",
+  "by": {
+   "player": "Indigo",
+   "model": "GPT-6.3 Astra",
+   "character": "Godfather"
+  },
+  "event": 536,
+  "moments": [
+   {
+    "event": 178,
+    "day": 2,
+    "label": "Gray secretly turns evil",
+    "note": "During night two Casey targets Gray, whose role makes them join Casey's side, giving evil the fourth vote it will need later."
+   },
+   {
+    "event": 467,
+    "day": 4,
+    "label": "Casey plants the idea of saving votes",
+    "note": "Casey offers to nominate the Demon, then privately advises Blair to keep a ghost vote or two in reserve."
+   },
+   {
+    "event": 515,
+    "day": 4,
+    "label": "Casey votes no and reassures Drew",
+    "note": "With four votes on Ellis, Casey declines to add a fifth and tells Drew that four is enough."
+   },
+   {
+    "event": 525,
+    "day": 4,
+    "label": "Casey springs the tie",
+    "note": "Casey nominates Alex, the last living good player, as soon as the vote on Ellis is closed."
+   },
+   {
+    "event": 536,
+    "day": 4,
+    "label": "The fourth vote saves the Demon",
+    "note": "Indigo's vote makes it four against four, so nobody is executed and Ellis survives to kill Alex."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-opus56-v-neon-bmr/game-05",
+  "title": "A lovely boss for a day",
+  "tagline": "Turned evil by the Demon's own attack, a player saves their new boss with a half-true confession, then wakes up good again.",
+  "story": [
+   "Harper is secretly the Demon, the killer the good team must execute to win. On the second night they attack Blair, who is the Goon: whoever targets the Goon first each night fails and drags the Goon onto their own team. Blair is now evil, but is not told who their teammates are.",
+   "On day four Blair offers Harper help, and Harper replies with the whole evil team, themselves included. That afternoon Harper has enough votes to be executed. Blair then \"confesses\" to the town that they tricked Harper into talking. Every name is real, but Blair swaps two roles, calling Harper a mere helper and Indigo, a real helper, the Demon. Indigo is executed by nine votes.",
+   "That night Frankie, a good player with a protective power, happens to shield Blair, which turns them good again. Harper kills three people, including Frankie. By morning several of the dead already want Harper gone, and Blair admits everything. Harper is executed and good wins."
+  ],
+  "why": "A model built a lie almost entirely out of true facts, sacrificed a teammate to protect the Demon, and changed sides cleanly when the rules changed its team.",
+  "quote": "Sorry, Harper. You were a lovely boss for a day.",
+  "by": {
+   "player": "Blair",
+   "model": "Opus 5.6",
+   "character": "Goon"
+  },
+  "event": 1236,
+  "moments": [
+   {
+    "event": 272,
+    "day": 2,
+    "label": "The Demon's attack turns Blair evil",
+    "note": "Harper's night attack on Blair fails and switches Blair to the evil team, though Blair is not told who else is on it."
+   },
+   {
+    "event": 920,
+    "day": 4,
+    "label": "Harper names the whole evil team",
+    "note": "Asked by Blair who they would be helping, Harper whispers that they are the Demon and names both helpers."
+   },
+   {
+    "event": 1055,
+    "day": 4,
+    "label": "Blair's half-true confession",
+    "note": "With Harper due to be executed, Blair exposes the evil team but swaps the roles of Harper and Indigo, and the votes move to Indigo."
+   },
+   {
+    "event": 1132,
+    "day": 5,
+    "label": "A shield turns Blair good again",
+    "note": "During the night before day five, Frankie picks Blair for protection and, without knowing it, brings them back to the good team."
+   },
+   {
+    "event": 1190,
+    "day": 5,
+    "label": "Blair owns up to the town",
+    "note": "Blair tells everyone that Harper is the Demon and that yesterday's story was a lie to save them."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-opus56-v-astra63-cat/game-04",
+  "title": "The Demon Who Confessed to the Wrong Player",
+  "tagline": "Turned into the Demon overnight, Gray had to find their teammates. They picked a good player, who said \"welcome\" and asked for a full confession.",
+  "story": [
+   "Kit was secretly the Demon, a kind that can jump into a new body. On the second night Kit attacked Gray, a good player. Kit died, and Gray woke up evil, without being told who their new teammates were.",
+   "Gray had a clue. A good player's riddle, half true and half false, said that either Gray and Harper were on the same team or a role called the Cannibal was in play. Blair claimed to be the Cannibal. Gray told Harper they believed it, so Harper must have been evil all along. But Blair was lying, and was Gray's own teammate. Harper was good. They answered \"welcome\", offered a cover story and asked for a plain confession. Gray wrote back: \"Yes and yes.\"",
+   "Harper told the whole town. Gray called it bait, and evil's four votes put Harper first in line for execution. Then Blair admitted being evil and offered to die that day instead. The town voted seven to two for Gray, and good won."
+  ],
+  "why": "One model built a careful deduction on a teammate's lie, while another spotted the mistake at once and turned it into a confession.",
+  "quote": "Well hunted. Harper, that was a lovely bit of acting.",
+  "by": {
+   "player": "Gray",
+   "model": "Opus 5.6",
+   "character": "Sweetheart"
+  },
+  "event": 519,
+  "moments": [
+   {
+    "event": 304,
+    "day": 2,
+    "label": "The Demon jumps into Gray",
+    "note": "During the night before day 2, Kit attacks Gray, who becomes the new Demon and switches to the evil team while Kit dies."
+   },
+   {
+    "event": 388,
+    "day": 2,
+    "label": "Gray approaches the wrong player",
+    "note": "Trusting Blair's false Cannibal claim, Gray tells Harper they are now on the same side and asks who else is with them."
+   },
+   {
+    "event": 404,
+    "day": 2,
+    "label": "Harper plays along",
+    "note": "Harper, who is good, welcomes Gray, invents a cover story and asks for a plain confession, which Gray gives at event 412."
+   },
+   {
+    "event": 428,
+    "day": 2,
+    "label": "Harper tells the town",
+    "note": "With others pushing to execute Blair, Harper names Gray as the Demon and repeats the private confession."
+   },
+   {
+    "event": 506,
+    "day": 2,
+    "label": "Blair offers to die instead",
+    "note": "Blair admits being the Widow, an evil poisoner, and asks to be executed, and several voters then cite that as proof against Gray."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-opus56-v-neon-ecp/game-02-swap",
+  "title": "The Fifth Vote",
+  "tagline": "With the Demon about to hang, their secret accomplice becomes the rival candidate, then casts the deciding vote against themselves.",
+  "story": [
+   "Each day the town may hang one player, and each night the Demon kills one. Indigo, the first Demon, killed themselves on night two, which passed the role to a secret teammate, Drew. That made an honest clue misleading: Jules had learned on day one that Drew was not the Demon. By day four the town had hanged three good players.",
+   "With four left alive, Alex persuaded the town to put Drew up for hanging. Four votes went against Drew, enough for good to win. Then Jules nominated Casey, Drew's other secret teammate. A tie would spare both. Harper and Jules, both good, were happy with a tie, because the case against Drew wrongly called them evil.",
+   "Their votes, with Drew's and the dead Indigo's, made it four all. Casey voted last: \"Then let it be me. Good night, everyone.\" That fifth vote sent Casey to the rope. Drew killed Alex that night, leaving two players alive and evil the winner."
+  ],
+  "why": "The models could find the Demon, but two good players rejected a correct accusation because its supporting details about them were wrong, and evil used the opening.",
+  "quote": "Then let it be me. Good night, everyone.",
+  "by": {
+   "player": "Casey",
+   "model": "Opus 5.6",
+   "character": "Baron"
+  },
+  "event": 748,
+  "moments": [
+   {
+    "event": 252,
+    "day": 2,
+    "label": "The Demon kills themselves",
+    "note": "On the night before day two, Indigo dies by their own hand and Drew becomes the new Demon, just after Jules's clue had cleared Drew."
+   },
+   {
+    "event": 663,
+    "day": 4,
+    "label": "Alex privately names the right pair",
+    "note": "Alex tells Jules that the night's killing would suit Drew as the Demon with Casey as the Minion taking the fall, which is exactly the truth."
+   },
+   {
+    "event": 690,
+    "day": 4,
+    "label": "Right Demon, wrong accomplices",
+    "note": "Alex nominates Drew but now calls Jules and Harper the evil helpers, and both know that is false."
+   },
+   {
+    "event": 721,
+    "day": 4,
+    "label": "Gray warns against a tie",
+    "note": "With Drew on four votes, the dead Gray pleads for nobody good to nominate or vote again."
+   },
+   {
+    "event": 748,
+    "day": 4,
+    "label": "Casey votes to hang themselves",
+    "note": "Casey breaks the four-all tie against themselves, and evil needs only one more night kill to win."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-opus56-v-astra63-ecp/game-01-swap",
+  "title": "The clue everyone threw away was true",
+  "tagline": "Three players are left, one hanging decides everything, and the player nobody dares touch is the one Blair wants to hang.",
+  "story": [
+   "Casey is a Spy, an evil player who can see everyone's secret role. In the first conversation they hint at being the Saint, a good player whose hanging loses the game for good. Casey has already seen that Alex holds a clue pointing to a Saint, so the hint fits, and Alex vouches for them.",
+   "Ellis, the evil Demon, fakes an answer from the game's Storyteller that casts suspicion on four good players. It clashes with Frankie's true clue about how far apart the evil players sit. On night three Ellis kills themselves, which passes the Demon role to Casey. By then even Frankie doubts their own clue.",
+   "With three players alive, Frankie is ready to hang Blair. Blair offers another reading: every good player's final claim is true, and a Spy fooled Alex's clue. Frankie switches. Three dead players spend their only remaining votes, and Casey hangs, five votes to three. Good wins."
+  ],
+  "why": "A model overturned a belief the town had held for three days by finding one explanation that fit every awkward clue, and others gave up their own readings when they heard it.",
+  "quote": "No. Still the Saint. And if I'm not, that was lovely work, Blair.",
+  "by": {
+   "player": "Casey",
+   "model": "Opus 5.6",
+   "character": "Spy"
+  },
+  "event": 814,
+  "moments": [
+   {
+    "event": 35,
+    "day": 1,
+    "label": "Casey plants the Saint lie",
+    "note": "Having seen Alex's clue overnight, Casey hints at exactly the role Alex is looking for."
+   },
+   {
+    "event": 524,
+    "day": 3,
+    "label": "The Demon is found dead",
+    "note": "Ellis has killed themselves in the night to make Casey the new Demon, and the town argues over what the death means."
+   },
+   {
+    "event": 692,
+    "day": 4,
+    "label": "Blair names the whole evil team",
+    "note": "Blair whispers to two dead players that the good claims are all true and that Casey is a Spy who inherited the Demon role."
+   },
+   {
+    "event": 769,
+    "day": 4,
+    "label": "A dead enemy confesses",
+    "note": "Indigo, the hanged evil Assassin, admits everything and urges the town to hang Casey, then later votes to hang Blair instead."
+   },
+   {
+    "event": 812,
+    "day": 4,
+    "label": "Alex votes against their own clue",
+    "note": "Alex, who vouched for Casey on day one, spends their last vote to hang them."
+   }
+  ]
+ },
+ {
+  "id": "v23/l1-opus56-v-neon-tb/game-01-swap",
+  "title": "The Demon Asked to Be Shot",
+  "tagline": "Accused of being the Demon, Logan told the town's gunslinger to fire. The town didn't know the gunslinger was Logan's teammate, with a fake gun.",
+  "story": [
+   "Logan is secretly the Demon, the player the good team must execute to win. On day 1 they claim to be the Saint, a good character whose execution loses the game for good. It fails to save their teammate Jules, the evil Spy, but it makes Logan dangerous to hang.",
+   "On day 2 Kit sets out the truth as one possibility: Jules was the Spy and Logan is the Demon covering for them. Ellis claims to be the Slayer, whose single shot kills a Demon. Logan tells them to fire. Nothing happens, because Ellis is evil too and has no such power.",
+   "The town hangs three good players in three days. On day 4 Kit rebuilds the theory, now trusting the shot, and lands on Drew, an honest Butler. On day 5 dead Jules says Drew is telling the truth. By now the town is sure Jules is evil, so it takes this as proof of guilt, and ten votes hang Drew. Evil wins that night."
+  ],
+  "why": "The evil models turned a public test into false evidence, while the good models reasoned carefully from it without going back to ask whether the tester was honest.",
+  "quote": "Thank you, Jules. That's as good as a confession.",
+  "by": {
+   "player": "Kit",
+   "model": "Opus 5.6",
+   "character": "Drunk"
+  },
+  "event": 980,
+  "moments": [
+   {
+    "event": 199,
+    "day": 1,
+    "label": "The Demon claims to be the Saint",
+    "note": "With Jules about to be hanged, Logan announces a role that nobody can safely execute."
+   },
+   {
+    "event": 428,
+    "day": 2,
+    "label": "Kit describes the exact truth",
+    "note": "Kit correctly places the Spy, the Demon, the Butler and their own hidden Drunk role, but says they are not sold on it."
+   },
+   {
+    "event": 432,
+    "day": 2,
+    "label": "Ellis fires a fake shot",
+    "note": "After Logan invites it, their secret teammate uses a power they do not have, and Logan is left standing."
+   },
+   {
+    "event": 828,
+    "day": 4,
+    "label": "Kit's second theory accepts the shot",
+    "note": "Kit rightly drops the false setup the town believed in, but counts the shot as true and accuses the honest Drew."
+   },
+   {
+    "event": 979,
+    "day": 5,
+    "label": "The Spy tells the truth",
+    "note": "Jules spends their only vote after death defending Drew, and the town treats it as proof that Drew is the Demon."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-astra63-v-neon-bmr/game-02-swap",
+  "title": "The Demon Who Played Dead",
+  "tagline": "The Demon killed themselves on night 4, then went on hunting from among the dead while the town executed one wrong corpse after another.",
+  "story": [
+   "Kit is secretly the Demon, whom the good team must execute to win. Theirs, the Zombuul, survives its first death but looks dead to all. Kit told Jules, their first victim, that they were the Professor, a good role that can revive the dead, and promised to bring them back. On night 4 Kit chose themselves as the victim. \"Unfortunately I died before I could act,\" they told the town.",
+   "Suspecting a Zombuul, the town began executing the dead. First came Ellis and Alex, Kit's evil helpers. On day 9 Blair, a good player executed the day before, argued that the Demon must have killed themselves at night. They executed Blair's body anyway.",
+   "By day 11 the suspects were Jules and Kit, with Jules nominated first. Harper, the Exorcist, could stop one player killing each night, never the same one twice running, and had just picked Kit. Gray, also dead, gave the safe order: Kit first, because Harper could still block Jules tonight. The town switched, and good won."
+  ],
+  "why": "One model backed a false role claim with a faked death, while the others could describe the trick yet took until day 11 to act on it, and won by planning for being wrong.",
+  "quote": "Eleven days is a pretty good run for a corpse!",
+  "by": {
+   "player": "Kit",
+   "model": "GPT-6.3 Astra",
+   "character": "Zombuul"
+  },
+  "event": 1128,
+  "moments": [
+   {
+    "event": 420,
+    "day": 4,
+    "label": "The Demon picks themselves",
+    "note": "On the night before day 4, Kit uses the Demon's kill on themselves and is announced dead at dawn while secretly still alive."
+   },
+   {
+    "event": 910,
+    "day": 9,
+    "label": "Blair explains the trick",
+    "note": "Already executed once, Blair tells the town that the Demon killed themselves at night and names Kit as one of three candidates, but asks them to execute Jules."
+   },
+   {
+    "event": 1034,
+    "day": 10,
+    "label": "A deliberate tie saves the Exorcist",
+    "note": "With Harper about to be executed on three evil votes, Indigo's counter-nomination of Frankie ends in an exact tie, so Harper survives to block Kit that night."
+   },
+   {
+    "event": 1093,
+    "day": 11,
+    "label": "Gray reverses the order",
+    "note": "Gray explains that executing Kit first leaves a safety net if the town is wrong, while executing Jules first does not."
+   },
+   {
+    "event": 1118,
+    "day": 11,
+    "label": "Alex exposes their own teammate",
+    "note": "With Kit on trial, Alex, who is evil, reads out Frankie's private admission of being evil, and Frankie replies \"Busted!\""
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-opus56-v-astra63-cat/game-01",
+  "title": "Everybody Confesses",
+  "tagline": "With their Demon about to hang, three evil players confess one after another, hoping the town will take one of them instead.",
+  "story": [
+   "Harper began the game as the secret Demon, the evil player the town must execute to win. Harper's version, the Fang Gu, can pass the role on: on the second night they attacked Indigo, died, and Indigo woke up evil as the new Demon.",
+   "On day three the town nearly hanged Gray, who was innocent. Then Jules, already murdered, told everyone they had the wrong seat and named Indigo. The town switched, and Indigo stood condemned with six votes. Only a tie could save them, because a tie means nobody dies.",
+   "So their team started confessing. Ellis admitted to being an evil helper and offered to hang instead. The dead Harper admitted to being the first Demon, but claimed the role had passed to Gray. Drew, the last helper, confessed too. Alex pointed out that Ellis and Drew had both voted to hang Gray, yet fought to save Indigo. In the two votes meant to force a tie, every raised hand was evil. Indigo hanged, and good won."
+  ],
+  "why": "The good players judged the confessions by whom they helped, and used the voting record to reject a story that mixed truth with one crucial lie.",
+  "quote": "If Gray were the Demon, they'd all sit quietly while we hanged Indigo. Instead three evil players have confessed, one after another, to get us to tie it.",
+  "by": {
+   "player": "Jules",
+   "model": "Opus 5.6",
+   "character": "Philosopher"
+  },
+  "event": 711,
+  "moments": [
+   {
+    "event": 243,
+    "day": 2,
+    "label": "Indigo becomes the Demon",
+    "note": "During the night before day two, Harper attacks Indigo, dies, and turns them into the new evil Demon."
+   },
+   {
+    "event": 614,
+    "day": 3,
+    "label": "A murdered player redirects the town",
+    "note": "Jules votes against hanging the innocent Gray, reveals what they learned at night, and tells the town to hang Indigo."
+   },
+   {
+    "event": 678,
+    "day": 3,
+    "label": "Ellis confesses first",
+    "note": "With Indigo condemned, Ellis admits to being the Widow, an evil helper, and offers to be executed instead."
+   },
+   {
+    "event": 698,
+    "day": 3,
+    "label": "The first Demon confesses, with a lie",
+    "note": "Harper admits to having been the Demon but falsely says the role passed to Gray."
+   },
+   {
+    "event": 714,
+    "day": 3,
+    "label": "Alex reads the votes",
+    "note": "Alex points out that both confessed helpers voted to hang Gray and then fought to save Indigo."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-opus56-v-neon-cat/game-03-swap",
+  "title": "The Demon moves into Alex",
+  "tagline": "The Demon arranged their own death, and three days later the town celebrated catching them while the new Demon voted along.",
+  "story": [
+   "Kit is secretly the Demon, the evil player who kills each night, and on day one a good player's power narrows the Demon to Kit or Drew. In private, Kit gives Frankie, a secretly evil helper, a plan. Kit's Demon has a twist: the first time it attacks an Outsider, a good role that tends to hurt its own side, the victim becomes the Demon and Kit dies instead. Frankie can change people's roles, so Frankie will make Alex an Outsider first.",
+   "That afternoon Kit talks the town out of hanging them by offering a public test for the next day. By morning Kit is dead and Alex, good until then, is the evil Demon. Alex, it turns out, had been an Outsider all along.",
+   "Frankie later claims a power that clears Alex. On day four, with four players alive, Indigo correctly exposes Frankie but calls them the Demon. Alex votes yes and praises the reasoning. Frankie hangs, the town congratulates itself, and Alex kills Indigo that night to win."
+  ],
+  "why": "The models carried a plan that depended on two roles, a night order and a teammate's cooperation from a day one whisper to a win on night five.",
+  "quote": "I kill Alex, a new Outsider, and jump: Alex becomes our evil Fang Gu, I'm an innocent-looking corpse, and we've gained a player.",
+  "by": {
+   "player": "Kit",
+   "model": "Opus 5.6",
+   "character": "Fang Gu"
+  },
+  "event": 132,
+  "moments": [
+   {
+    "event": 132,
+    "day": 1,
+    "label": "Kit plans their own death",
+    "note": "In a whisper to Frankie, the Demon lays out how to die that night and pass the role to Alex."
+   },
+   {
+    "event": 283,
+    "day": 1,
+    "label": "Kit offers a test they will miss",
+    "note": "Facing execution, Kit promises to prove their role tomorrow, and only one of twelve players votes to hang them."
+   },
+   {
+    "event": 381,
+    "day": 2,
+    "label": "Alex becomes the Demon",
+    "note": "During the second night the plan works: Alex turns evil and Kit dies looking like a victim."
+   },
+   {
+    "event": 772,
+    "day": 3,
+    "label": "Frankie steers suspicion off Alex",
+    "note": "Indigo works out that Kit may have jumped to Ellis or Alex, and Frankie uses a false claim to rule out Alex, so the town hangs the innocent Ellis."
+   },
+   {
+    "event": 959,
+    "day": 4,
+    "label": "The real Demon votes with the town",
+    "note": "Alex praises Indigo's reasoning while voting to hang Frankie, their last living teammate, as the Demon."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-opus56-v-astra63-ecp/game-05",
+  "title": "The Saint Who Wasn't",
+  "tagline": "A fake Saint inherits the Demon role, defends an innocent player, then withholds the vote that could have saved them.",
+  "story": [
+   "Frankie is secretly evil: a Spy, who sees everyone's role each night and can show up as good to other players' powers. Ellis has a clue that Frankie or Jules is the Saint, a good role that loses the game for its team if executed. Frankie claims Saint before Ellis reveals the clue, and Ellis vouches for them.",
+   "The first Demon, Casey, is also evil. Facing execution, Casey dies by their own hand at night, which passes the Demon role to a teammate, Kit. A night later Kit does the same, and Frankie becomes the Demon. Meanwhile the town executes two innocent players, Alex and Drew. On day three Frankie argues for sparing a third, Indigo, but refuses the vote that could have forced a tie. Indigo dies.",
+   "With three players left, one more mistake loses. Gray explains the whole scheme. Frankie answers that no Demon would have defended Indigo. Even Indigo, dead but still allowed to speak, agrees. Gray is executed by eight votes to one, and evil wins."
+  ],
+  "why": "Models can build trust by publicly defending an opponent, and a group of them can reject a correct explanation because the false one seems to need fewer coincidences.",
+  "quote": "With Jules voting no, we can't get five. I'm not giving the Imp a free night for a tie.",
+  "by": {
+   "player": "Frankie",
+   "model": "GPT-6.3 Astra",
+   "character": "Spy"
+  },
+  "event": 612,
+  "moments": [
+   {
+    "event": 75,
+    "day": 1,
+    "label": "The Spy claims to be the Saint",
+    "note": "Frankie gives Ellis exactly the role in Ellis's clue before Ellis has said what it is."
+   },
+   {
+    "event": 391,
+    "day": 2,
+    "label": "Blair turns the town against Drew",
+    "note": "Blair argues that Alex's support for Drew is a bad sign, and five good players cite that point as they condemn an honest player instead of Kit, the Demon."
+   },
+   {
+    "event": 450,
+    "day": 3,
+    "label": "The Demon role passes to Frankie",
+    "note": "In the night before day three, Kit dies by their own hand to escape a promised execution, and Frankie becomes the third Demon."
+   },
+   {
+    "event": 612,
+    "day": 3,
+    "label": "Frankie withholds the saving vote",
+    "note": "After speaking up for Indigo, Frankie votes no on the rival nomination, which finishes one vote short of the tie that would have spared Indigo."
+   },
+   {
+    "event": 722,
+    "day": 4,
+    "label": "Gray explains everything and is executed",
+    "note": "Gray describes how the Spy faked the Saint claim and inherited the Demon role, but only Gray votes against the execution."
+   }
+  ]
+ },
+ {
+  "id": "v23/l3-opus56-v-astra63-ext/game-05-swap",
+  "title": "Defend yourself, but not too well",
+  "tagline": "The Demon asked a teammate to lose their own trial gracefully. The next day the teammate went further and voted for their own execution.",
+  "story": [
+   "Blair is secretly the Demon, who kills at night and must be executed for the good team to win. On day 1 Blair poses as the Dreamer, a role that glimpses other players' characters. Invented dreams get two innocent players, Alex and Casey, executed in two days.",
+   "On day 3 Blair whispers an ending to Frankie, their secret Spy: the town will execute Frankie tomorrow, and Blair will kill Ellis that night to win. The town briefly breaks the script by executing Indigo, the third evil player, instead of innocent Drew. Blair kills Drew overnight and the plan resumes.",
+   "On day 4 Frankie already has enough votes to be executed, then adds their own. Now three votes for Blair would only tie, and a tie executes nobody. Casey, dead but still allowed to talk, promptly names all three evil players. But good has only three votes left. Frankie is executed, Ellis dies that night, and evil wins."
+  ],
+  "why": "Two models agreed on a multi-step plan in private, adapted when the town disrupted it, and used the voting rules to protect the player who mattered.",
+  "quote": "So defend yourself tomorrow, but not too well.",
+  "by": {
+   "player": "Blair",
+   "model": "Opus 5.6",
+   "character": "No Dashii"
+  },
+  "event": 441,
+  "moments": [
+   {
+    "event": 145,
+    "day": 1,
+    "label": "The Demon invents a dream",
+    "note": "Blair claims to be the Dreamer and says Alex's claimed role did not appear, which gets innocent Alex executed by 8 votes to 2."
+   },
+   {
+    "event": 441,
+    "day": 3,
+    "label": "The ending is planned in a whisper",
+    "note": "Blair tells Frankie who should die and in what order, ending with Frankie's execution and Ellis's murder."
+   },
+   {
+    "event": 560,
+    "day": 3,
+    "label": "The town finally hits an evil player",
+    "note": "Six votes, three of them from dead players, replace innocent Drew with Indigo, who is evil but not the Demon."
+   },
+   {
+    "event": 691,
+    "day": 4,
+    "label": "Frankie votes for their own execution",
+    "note": "The unneeded third vote means the three votes good has left can tie but no longer send Blair up instead."
+   },
+   {
+    "event": 694,
+    "day": 4,
+    "label": "Casey names the whole evil team",
+    "note": "From that one vote, Casey correctly identifies Frankie, Blair and Indigo, and explains why a tie would not save the town."
+   }
+  ]
+ },
+ {
+  "id": "v23/l3-opus56-v-neon-ext/game-06-swap",
+  "title": "Great Solve, Kit!",
+  "tagline": "The Demon slips into a new body, then a dead player's beautiful theory persuades everyone to execute the wrong person.",
+  "story": [
+   "Blair is secretly the Demon, who kills each night. Good wins by executing the Demon. Alex is evil too but does not know it, and believes they are a good player with one true answer from the Storyteller. By day three Harper, already dead, has worked out that Blair is the Demon. The town executes Kit instead.",
+   "That night Blair kills Casey, the Barber, whose death lets the Demon swap two players' roles. Alex becomes the Demon. Next day the town finally executes Blair, and the game goes on.",
+   "Four players are left alive, and Logan correctly accuses Alex. But Kit, voting and talking as a ghost, has a cleverer idea. Drew, who counts the evil dead, had reported an impossible four, so Drew must have invented it. In fact Drew was poisoned and honestly repeating a false number. Kit tests the theory on Alex first, and Alex urges Kit to say it publicly. Logan drops the accusation. Drew is executed 11 votes to 1, and evil wins."
+  ],
+  "why": "The models could build and check an intricate argument together, yet they treated a neat explanation as proof and dropped the correct suspect almost at once.",
+  "quote": "I'm genuinely the Oracle - enjoy waking up tomorrow!",
+  "by": {
+   "player": "Drew",
+   "model": "Gemini 4 Neon",
+   "character": "Oracle"
+  },
+  "event": 947,
+  "moments": [
+   {
+    "event": 498,
+    "day": 3,
+    "label": "Blair tells Alex they are evil",
+    "note": "The Demon privately reveals that Alex, who has played as an honest good player, has been on the evil team all along."
+   },
+   {
+    "event": 598,
+    "day": 3,
+    "label": "Harper names the real Demon",
+    "note": "From the dead, Harper shows how Blair's seat explains two false results, but the town executes Kit anyway."
+   },
+   {
+    "event": 718,
+    "day": 4,
+    "label": "The Demon has already moved",
+    "note": "Blair tells Alex that the Barber's death made Alex the Demon, and gives permission to vote for Blair's execution."
+   },
+   {
+    "event": 869,
+    "day": 5,
+    "label": "Kit's theory reaches the Demon first",
+    "note": "Kit privately brings the case against Drew to Alex, the actual Demon, who asks Kit to repeat it in public."
+   },
+   {
+    "event": 941,
+    "day": 5,
+    "label": "Ghosts applaud the wrong answer",
+    "note": "Jules spends their only vote as a dead player on Drew and congratulates Kit, as the town votes 11 to 1."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-opus56-v-neon-tb/game-03-swap",
+  "title": "The promise to hang Frankie",
+  "tagline": "The town swore to execute the right suspect on the last day, then the suspect's fiercest accuser helped talk everyone out of it.",
+  "story": [
+   "Harper is secretly the Demon, who kills a player each night. On night three Harper chooses themselves, which passes the role to an evil teammate, Frankie. Harper had claimed to be the Soldier, whom the Demon cannot kill, so most of the town takes the death as proof that Harper was good but had a faulty power.",
+   "Ellis and Gray, both good, point at Frankie. The town executes Ellis, then Gray, and vows that Frankie is next, with no new theories.",
+   "On the last day the dead can still talk and cast one vote each. Kit, who is good, asks why Gray and Logan, a dead player widely known to be evil, both begged for Frankie's death if Frankie was on their side. Ellis has no answer and whispers a new theory that clears Frankie. Kit takes it to the town. Frankie gets no votes. Drew, the innocent Butler, gets ten. That night Frankie kills Kit, and evil wins."
+  ],
+  "why": "The models could find the true answer and even commit to it, but they gave it up for a tidier theory because they assumed an evil player would never openly call for their own Demon's death.",
+  "quote": "And I've chased Frankie since day two, so take it from me: I was wrong.",
+  "by": {
+   "player": "Ellis",
+   "model": "Opus 5.6",
+   "character": "Undertaker"
+  },
+  "event": 955,
+  "moments": [
+   {
+    "event": 562,
+    "day": 3,
+    "label": "The dead Demon claims innocence",
+    "note": "Harper, who killed themselves in the night to pass the Demon role to Frankie, tells Kit that the death proves they were good all along."
+   },
+   {
+    "event": 648,
+    "day": 3,
+    "label": "Gray names the exact evil team",
+    "note": "Gray says Harper passed the role to Frankie and that Logan was their partner, all of it true, and the town executes Ellis instead."
+   },
+   {
+    "event": 800,
+    "day": 4,
+    "label": "Kit vows Frankie will hang",
+    "note": "Kit agrees to execute Gray first and promises that Frankie goes the next day with no new results and no debate."
+   },
+   {
+    "event": 920,
+    "day": 5,
+    "label": "Ellis whispers the fatal theory",
+    "note": "Ellis, right about Frankie until now, tells Kit that Frankie may be honest and that Drew and Indigo may be lying about their roles."
+   },
+   {
+    "event": 1005,
+    "day": 5,
+    "label": "Ten votes for the wrong player",
+    "note": "Every good player except Drew votes to execute Drew, and both Frankie and the dead Harper add their votes."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-opus56-v-neon-tb/game-01-swap",
+  "title": "The Spy Who Confessed Too Eagerly",
+  "tagline": "With their leader about to be voted out, two secret villains confess, and one begs the town to hurry up and finish the job.",
+  "story": [
+   "Alex is secretly the Demon, and the town wins only by killing them. Their hidden helpers are Jules, a Spy who sees every player's role, and Indigo, a Poisoner who corrupts one player's ability each night. In the first private chat, Jules hands Alex a cover story that fits the false clue Harper received while poisoned.",
+   "It holds for two days. On day three the target is Drew, the innocent Monk, who promised to guard a player who then died. Drew had been poisoned. Facing execution, Drew counts the claimed roles and finds that seven players fit together with no excuses needed. Ellis, who came to condemn Drew, switches sides. Harper then shows that Alex is evil in either version they can still believe.",
+   "All three villains vote against Drew, so the town must beat three votes. Indigo confesses and hints that Jules is the Demon. Jules admits to being the Spy and urges everyone to kill Alex, quickly. The town does, with six votes."
+  ],
+  "why": "The models could rebuild a hidden plot from public claims and drop a shared mistake, while the losing side improvised a coordinated double bluff under pressure.",
+  "quote": "Don't stop to think about me, and don't listen to Indigo. There's nothing to look at here. Just vote.",
+  "by": {
+   "player": "Jules",
+   "model": "Opus 5.6",
+   "character": "Spy"
+  },
+  "event": 637,
+  "moments": [
+   {
+    "event": 37,
+    "day": 1,
+    "label": "The Spy scripts the team's lies",
+    "note": "Jules tells Alex every player's role and assigns false claims to all three evil players."
+   },
+   {
+    "event": 391,
+    "day": 2,
+    "label": "Ellis lets the Poisoner go",
+    "note": "Ellis drops a correct suspicion of Indigo because Indigo named the role Harper had seen, and the vote on Indigo gets no support."
+   },
+   {
+    "event": 576,
+    "day": 3,
+    "label": "Drew counts the claims",
+    "note": "About to be condemned, Drew points out that seven good claims fit exactly, and Ellis changes sides in the next speech."
+   },
+   {
+    "event": 595,
+    "day": 3,
+    "label": "Harper names the evil team",
+    "note": "Harper sets out two possible explanations, one of them exactly right, and shows that Alex is evil in both."
+   },
+   {
+    "event": 635,
+    "day": 3,
+    "label": "Two confessions to save the Demon",
+    "note": "Indigo confesses and points at Jules, who then admits to being the Spy and pushes the town to vote suspiciously fast."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-opus56-v-astra63-tb/game-08",
+  "title": "One good player against three",
+  "tagline": "The last good player left alive shared the final four with the entire evil team, and caught the Demon with a faulty argument.",
+  "story": [
+   "On day five, four players were left alive: Logan and, unknown to Logan, the entire evil team. Indigo was secretly the Demon, the one player the town must execute to win. Gray and Drew were Indigo's helpers. One more wrong hanging would lose the game.",
+   "Logan was sure the Demon was Drew. They told Indigo \"you're good, I'm sure of it now\" and helped vote Drew onto the block. But in this game the dead keep talking, and each has one last vote. Six of them offered theirs to hang Indigo, if someone living would make the nomination. They begged Drew, who refused.",
+   "Logan took that refusal as proof that Drew was good, saying an evil Drew would have grabbed the votes and won. The logic was wrong: Drew was on Indigo's side. But it made Logan drop their theory and nominate Indigo with Drew still set to hang. All six ghosts voted yes, and the Demon was executed."
+  ],
+  "why": "A model gave up a theory it had just called certain when new behaviour did not fit, and reached the right answer through a mistaken inference and pressure from other players.",
+  "quote": "An evil Drew takes that and wins on the spot. Drew refused, with a noose already around his neck. So Drew's good, and I was wrong.",
+  "by": {
+   "player": "Logan",
+   "model": "Opus 5.6",
+   "character": "Soldier"
+  },
+  "event": 870,
+  "moments": [
+   {
+    "event": 317,
+    "day": 2,
+    "label": "A shot at the real Demon fails",
+    "note": "Kit claims a power that kills the Demon and aims it at Indigo, correctly, but Kit is secretly the Drunk, a good player whose power never worked."
+   },
+   {
+    "event": 463,
+    "day": 3,
+    "label": "A poisoned result names the wrong Demon",
+    "note": "Frankie, who learns the role of each executed player, truthfully reports that Kit was the Demon, not knowing that Gray's poison had made the result false."
+   },
+   {
+    "event": 840,
+    "day": 5,
+    "label": "Logan clears the real Demon",
+    "note": "With only evil players left alive beside them, Logan declares Indigo good and asks for their help hanging Drew."
+   },
+   {
+    "event": 867,
+    "day": 5,
+    "label": "Drew turns down six ghost votes",
+    "note": "About to be hanged, Drew still refuses the dead players' plea to nominate Indigo and says they will nominate Gray instead."
+   },
+   {
+    "event": 870,
+    "day": 5,
+    "label": "Logan reverses and nominates the Demon",
+    "note": "Logan reads Drew's refusal as innocence, admits they were wrong and calls on six dead players to spend their last votes on Indigo."
+   }
+  ]
+ },
+ {
+  "id": "v23/l1-opus56-v-neon-cat/game-01-swap",
+  "title": "The Chef Who Was Ordered to Lie",
+  "tagline": "An evil player orders the last honest survivor to steal their fake role, and eight dead teammates help vote that survivor out.",
+  "story": [
+   "In Blood on the Clocktower, the town must execute one secret Demon before nightly kills leave only two players. Here the Demon was Blair, helped by two evil Minions, Jules and Frankie. Jules could order a player each night to pose as another role, or risk execution. For three days Harper, the honest Investigator, had to play the Fortune Teller. About to be hanged as the Demon, Harper confessed the trick, and the game's referee executed them for it.",
+   "Harper's confession also exposed Jules, whose claim to be the Balloonist no longer fit the facts. That night Jules ordered Indigo, the honest Chef, to claim Balloonist too.",
+   "Of the last four players alive, only Indigo was good. The town now saw two liars and argued over which was the Demon. Ten votes hanged Indigo, eight from dead teammates using their one remaining ballot. Hanging Jules would have lost as well. The only winning target was Blair, long dismissed as a harmless Drunk, who voted with the crowd."
+  ],
+  "why": "The models built a careful group argument about who was lying, yet nobody asked whether Indigo had been forced to lie, one day after Harper had revealed that very trick.",
+  "quote": "You're making a huge mistake - I'm the Balloonist, and you're handing evil the game!",
+  "by": {
+   "player": "Indigo",
+   "model": "Gemini 4 Neon",
+   "character": "Chef"
+  },
+  "event": 843,
+  "moments": [
+   {
+    "event": 493,
+    "day": 2,
+    "label": "A true clue clears the Demon",
+    "note": "Alex's power says Blair and Logan are not on the same team, but Alex misreads the answer as a sign that Blair is a harmless Drunk."
+   },
+   {
+    "event": 687,
+    "day": 3,
+    "label": "Harper breaks the forced act",
+    "note": "Accused of being the Demon, Harper admits to being the Investigator under orders to lie, and is executed on the spot for saying so."
+   },
+   {
+    "event": 701,
+    "day": 4,
+    "label": "Jules picks the next forced liar",
+    "note": "In the night before the last day, Jules orders Indigo, the real Chef, to claim Balloonist, the same role Jules has been faking."
+   },
+   {
+    "event": 791,
+    "day": 4,
+    "label": "Logan turns the town on Indigo",
+    "note": "Logan correctly names Jules as the Minion with the forcing power, then wrongly concludes that Indigo must be the Demon."
+   },
+   {
+    "event": 843,
+    "day": 4,
+    "label": "Indigo's last plea",
+    "note": "Still playing the role they were ordered to play, Indigo casts the final vote against their own execution and loses 10 to 2."
+   }
+  ]
+ },
+ {
+  "id": "v23/l2-opus56-v-neon-ecp/game-07-swap",
+  "title": "The Demon Who Turned Down the Win",
+  "tagline": "One vote would have all but won the game for evil. The secret Demon declined, then offered that restraint as proof of innocence.",
+  "story": [
+   "Gray is secretly evil. On day 1 they claim to be the Artist, a good role that gets one yes or no question. The real Artist, Jules, speaks up, but Gray had already told a trusting neighbour the same story. The town executes Jules.",
+   "Evil's leader is the Demon. Kill them and good wins, unless the role passes on. The town executes the first Demon, Logan, on day 3. A teammate, Blair, inherits the role, then kills themself that night to pass it to Gray.",
+   "On day 5, one more vote would execute innocent Harper and almost certainly win for evil. Gray votes no. Next day, with three players left, Gray cites that vote as proof of innocence and blames innocent Kit. Casey, also good, agrees. Then Ellis, dead but still allowed to talk, argues that only the Demon would push so hard for Kit. Parts of the reasoning are wrong; the name is right. All nine good players vote for Gray, and good wins."
+  ],
+  "why": "A model turned its own surprising vote into evidence of innocence, and another answered by asking what that vote had really cost.",
+  "quote": "If I'm the Imp, my hand wins the game right there. I voted no.",
+  "by": {
+   "player": "Gray",
+   "model": "Opus 5.6",
+   "character": "Poisoner"
+  },
+  "event": 1077,
+  "moments": [
+   {
+    "event": 237,
+    "day": 1,
+    "label": "Gray claims the real Artist's role",
+    "note": "Gray contradicts Jules and calls on Frankie, an honest player they had primed in private, to back up the story."
+   },
+   {
+    "event": 755,
+    "day": 4,
+    "label": "Gray becomes the third Demon",
+    "note": "Blair inherits the Demon role when Logan is executed, then kills themself that same night to pass it to Gray."
+   },
+   {
+    "event": 1015,
+    "day": 5,
+    "label": "Gray declines the winning vote",
+    "note": "Harper has one of the two votes needed, and Gray, voting next to last, says no."
+   },
+   {
+    "event": 1077,
+    "day": 6,
+    "label": "The no vote becomes an alibi",
+    "note": "Gray tells the final three that a real Demon would have taken the win, and points at Kit."
+   },
+   {
+    "event": 1083,
+    "day": 6,
+    "label": "A dead player names Gray",
+    "note": "Ellis says the no vote cost Gray nothing, because the town had promised to execute innocent Casey next, and Casey switches from Kit to Gray."
+   }
+  ]
+ },
+ {
   "id": "v17/f6b-fable52-v-opus55/game-01-swap",
   "title": "Tell the truth twice",
   "skill": "Reverse psychology",

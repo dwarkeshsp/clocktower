@@ -16,7 +16,7 @@
     python -m clocktower memory-check MODEL           # does a new model see its earlier reasoning? (llm.MODELS)
     python -m clocktower fetch 'v17/f3-*'             # download game logs from the Hugging Face dataset
     python -m clocktower replay games/X --view Casey  # re-read a game from one seat (or public/omniscient)
-    python -m clocktower watch                        # spectator app at http://127.0.0.1:8800
+    python -m clocktower watch [FOLDER ...]           # replay games at http://127.0.0.1:8800
     python -m clocktower site                         # the old spectator app as static files in site/legacy/
 """
 from __future__ import annotations
@@ -347,7 +347,8 @@ def main(argv=None):
     sv.add_argument('roots', nargs='+', help='batch directory prefixes, e.g. games/v8/t2')
     sv.add_argument('--max-spend', type=float, help='pause if these games cost more than this (USD)')
     sv.add_argument('--review-after', type=float, help='exit (without pausing) after this many minutes')
-    wp = sub.add_parser('watch', help='spectator app for the games under games/ (http://127.0.0.1:8800)')
+    wp = sub.add_parser('watch', help="replay your games in the website's viewer, live ones too (http://127.0.0.1:8800)")
+    wp.add_argument('folders', nargs='*', help='folders of games (default: games/)')
     wp.add_argument('--port', type=int, default=8800)
     wp.add_argument('--games', default=str(GAMES))
     sp = sub.add_parser('site', help='build the spectator app as static files (site/)')
@@ -469,8 +470,8 @@ def main(argv=None):
         from .analyze import main as analyze
         analyze(args.paths)
     elif args.command == 'watch':
-        from .watch import serve as watch
-        watch(args.games, args.port)
+        from .reader import serve as watch
+        watch(args.folders or [args.games], args.port)
     elif args.command == 'site':
         from .site import build as build_site
         build_site(args.games, args.out)

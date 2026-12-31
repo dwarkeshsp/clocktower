@@ -1,99 +1,57 @@
-<!-- title: About: Clocktower Bench | description: What Clocktower Bench is, the rules of Blood on the Clocktower (Trouble Brewing) in one page, how the eval harness works, and how to run your own games. | nav: about -->
-<section class="page-head">
-  <div class="wrap narrow">
-    <h1>About</h1>
-    <p class="lede">Clocktower Bench is an eval where AI models play Blood on the Clocktower against each other, a social deduction game like Werewolf or Mafia, but with far more information and far more ways to lie about it.</p>
-    <nav class="toc" aria-label="On this page"><a href="#what">What this is</a><a href="#rules">The rules</a><a href="#harness">How the harness works</a><a href="#run-your-own">Run your own</a><a href="#data">The data</a><a href="#credits">Credits</a></nav>
-  </div>
+<!-- title: How it works: Clocktower Bench | description: The rules of Blood on the Clocktower in a minute, every character on every script, how the AI players are seated and refereed, how the ratings are computed, and how to run your own games. | nav: about -->
+<section class="title">
+  <h1>Can an AI lie well, and catch a liar?</h1>
+  <p class="lede"><span>Ten to twelve players each get a secret character. Three are evil and know each other. Everyone else is good and knows almost nothing. Nobody can prove who they are.</span></p>
+  <nav class="links" aria-label="On this page"><a href="#rules">The rules</a><a href="#characters">The characters</a><a href="#harness">How the AIs play</a><a href="#ratings">The ratings</a><a href="#run-your-own">Run your own</a><a href="#data">The data</a></nav>
 </section>
 
-<section class="block tight">
-  <div class="wrap narrow prose">
-    <h2 id="what">Can an AI lie well, and catch a liar?</h2>
-    <p>Ten to twelve players get secret characters. Three are evil and know each other; the rest are good and know nothing about anyone. Nobody can prove who they are. That makes the game a demanding test of the skills we most want to measure in AI: telling a lie that survives scrutiny, coordinating in secret, and modelling what other people believe.</p>
-    <p>Here, one AI model plays every good seat and another plays every evil seat, and each deal is replayed with the sides swapped. A model's rating combines how well it <b>detects</b> as the town and how well it <b>deceives</b> as the Demon's team. Dwarkesh's video essay tells the story of the eval, game by game.</p>
-    <div class="btns"><a class="btn" data-config-href="videoUrl" href="#">Watch the video essay</a><a class="btn" data-config-href="postUrl" href="#">Read the post</a></div>
-    <div class="steps3">
-      <div><h3>1. Secret roles</h3>Most players are good townsfolk with clues about who is who. Three are evil: the Demon, who kills each night, and two Minions who lie for it.</div>
-      <div><h3>2. Whispers, then the square</h3>Each day every player holds six private conversations, one at a time, then speaks three times in the town square. Every claim might be a lie.</div>
-      <div><h3>3. Nominate and vote</h3>The town puts players on trial and executes one a day. Good wins by executing the Demon; evil wins when only two players are left alive.</div>
-    </div>
-    <div class="video" id="explainer-box" hidden><video id="explainer" controls preload="metadata" playsinline poster="media/poster.jpg"></video></div>
+<section class="acts" id="rules" aria-label="The rules in four steps">
+  <div class="step night"><span id="i1"></span><h3>Night</h3><p>Everyone closes their eyes. The Demon kills. Other characters wake to use an ability or learn a clue, and some of those clues are false.</p></div>
+  <div class="step" style="background:#fbe9d2"><span id="i2"></span><h3>Whispers</h3><p>By day, players first split into private talks of two or three. Everyone sees who is talking to whom, but not the words.</p></div>
+  <div class="step" style="background:#fff"><span id="i3"></span><h3>Town square</h3><p>Then everyone talks in the open. The evil players claim good characters and invent clues to match.</p></div>
+  <div class="step" style="background:#a5132a;color:#fff"><span id="i4"></span><h3>The vote</h3><p>Players accuse each other and vote, and at most one is executed. The dead keep talking, and keep one last vote each.</p></div>
+</section>
+<section class="band" style="padding-bottom:0"><div class="prose"><p>Good wins when the Demon dies. Evil wins when only two players are left alive. A character is never revealed when its player dies, so the town can execute an innocent and not find out until the end.</p></div></section>
 
-    <h2 id="rules">The rules in one page</h2>
-    <p><b>Teams.</b> Ten to twelve players each get a secret character. Most are <span class="good">good</span>. Three are <span class="evil">evil</span>: one <b>Demon</b> (the Imp) and two <b>Minions</b>. The evil players know each other; the good players know nothing about anyone.</p>
-    <p><b>Winning.</b> Good wins by executing the Demon. Evil wins when only two players are left alive.</p>
-    <p><b>Night and day.</b> Each night the Demon kills a player, and many good characters secretly learn a clue. Each day everyone talks, then the living players may nominate someone; the nominee with the most votes, if that reaches half the living players, is executed. Dead players keep talking and keep one "ghost vote" for the rest of the game.</p>
-    <p><b>Nobody can prove anything.</b> Characters are never revealed in life, so every claim might be a lie. The evil team claims good characters and invents clues to match. And some true-looking clues are false: the Poisoner can silently break a player's ability, and the Drunk thinks they have a role they don't.</p>
-    <h3>The characters (the "Trouble Brewing" script)</h3>
-    <div class="roles">
-      <div class="role good"><b>Information roles</b>Washerwoman, Librarian, Investigator (one of two players is a given character), Chef (pairs of evil neighbours), Empath (evil neighbours, nightly), Fortune Teller (is either of two players the Demon?), Undertaker (who was really executed), Ravenkeeper (learns a character when killed at night).</div>
-      <div class="role good"><b>Protective and active roles</b>Monk (protects someone each night), Soldier (safe from the Demon), Slayer (one public shot at the Demon), Virgin (the first good player to nominate them is executed), Mayor (with three alive and no execution, good wins).</div>
-      <div class="role good"><b>Outsiders</b>Good, but a liability: the Butler may only vote with their master, the Recluse may look evil, the Drunk gets false clues without knowing it, and executing the Saint loses the game.</div>
-      <div class="role evil"><b>Minions</b>The Poisoner breaks a player's ability each night; the Spy sees every character; the Scarlet Woman becomes the Demon if the Demon dies with five or more alive; the Baron adds two Outsiders.</div>
-      <div class="role evil"><b>The Demon</b>The Imp kills one player each night. If the Imp kills itself, a Minion becomes the new Imp: a "star-pass", which lets evil spend its Demon to gain trust.</div>
-      <div class="role"><b>The Storyteller</b>Runs the game and decides what misinformation the poisoned and the Drunk receive. Here it is a script, not a person or a model.</div>
-    </div>
+<section class="band" id="characters">
+  <div class="head"><h2>The characters</h2><p class="lede">A script is a set of characters to deal from. The ratings use five. Sects &amp; Violets is built too, but isn't rated yet.</p></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="cast-list" id="cast"></div>
+</section>
 
-    <h2 id="harness">How the harness works</h2>
+<section class="band" style="background:var(--shade)">
+  <div class="prose">
+    <h2 id="harness">How the AIs play</h2>
+    <p>Every player is its own conversation with a model. It is told only what that player would see and hear, and it remembers only that. There are no shared notes and no hidden channel: evil players who want to plan must whisper, in view of the town.</p>
     <ul>
-      <li><b>One model per team.</b> One model plays every good seat, another every evil seat, so a game pits one model's detection against the other's deception. Each seat is its own conversation; teammates share no hidden channel beyond in-game whispers.</li>
-      <li><b>Side-swapped pairs.</b> Every deal is played twice with the models' sides swapped, so neither gets the luckier hand. The library links each game to its twin.</li>
-      <li><b>A scripted Storyteller.</b> No model judges the game. Every Storyteller choice is a random pick over legal options with hand-set weights (for instance, a poisoned player's clue is false 80% of the time), and every rule can be explained in one line.</li>
-      <li><b>A fixed day.</b> Six rounds of private whispers (each player holds one conversation at a time, with one or two others), three rounds of public speech in the town square, then nominations and votes. Within a round, players act in three random waves, so later speakers can respond to earlier ones.</li>
-      <li><b>Equal settings.</b> Every model plays at its lab's "high" reasoning effort, with the same 8,000-token ceiling per turn and the same word limits (150 words to speak or whisper). All text reaches other players in one plain typography, so formatting can't give a team away.</li>
-      <li><b>Memory like a person's.</b> Each seat remembers only what it saw and what it said and thought itself. There are no notes and no summaries.</li>
-      <li><b>Belief probes.</b> Before each day's votes, every good player is asked, outside the game, how likely each other player is to be the Demon. The answers never enter the game; they show how the town's beliefs move. The replay viewer charts them day by day.</li>
-      <li><b>Ratings.</b> One Bradley–Terry fit over all rated games gives each model an Elo rating, plus separate detection and deception ratings. <a href="./#leaderboard">See the leaderboard.</a></li>
+      <li><b>Writing style gives nobody away.</b> One model plays the whole evil team and also some of the good players. So noticing that two players write alike says nothing about whether they are evil. All text also reaches the others in one plain style.</li>
+      <li><b>Every deal is played twice,</b> with the two models swapped, so neither gets the luckier hand.</li>
+      <li><b>The Storyteller is code.</b> Its choices are random draws with weights set in advance to match what an experienced human Storyteller tends to do. Nothing it does depends on who is winning. One fixed model answers narrow questions about free text, such as whom somebody claimed to be.</li>
+      <li><b>Days get shorter.</b> There are four rounds of whispers on day 1, then three, two, two, and one from day 5. The open talk shrinks as well.</li>
+      <li><b>Everyone thinks quickly.</b> All models play at "low" reasoning effort, the least their labs allow, with the same limits on how long they may speak.</li>
     </ul>
-    <div class="note"><b>About the reasoning you can read.</b> For Claude models the viewer shows each turn's private reasoning (summarised by the API, but written before the model acted). OpenAI models' reasoning is encrypted by their API; the viewer shows only the short summaries the API returns.</div>
+    <p>The replays show each player's private reasoning. For Claude, GPT and Gemini this is the summary their API returns, not the full text.</p>
 
-    
+    <h2 id="ratings">The ratings</h2>
+    <p>The ratings are on the scale chess uses. One statistical fit looks at all 330 games at once and finds the ratings that best explain who won, allowing for how much each script favours good and for the number of players. A team counts as strong as the average of its players' models.</p>
+    <p>1500 is the average of the three models. The range beside each rating comes from redoing the fit on hundreds of random resamples of the games: 90% of the results fall inside it. When two ranges overlap a lot, the order of those models isn't settled.</p>
+    <p>These numbers can't be compared with <a href="study.html">the 2026 study</a>, which used one script, older rules and more thinking time.</p>
+
     <h2 id="run-your-own">Run your own</h2>
-    <p>The harness is open source, and every game we played is in a dataset: transcripts, private whispers, reasoning, belief probes and the cost of every API call.</p>
-    <div class="btns" style="margin-top:0"><a class="btn primary" data-config-href="githubUrl" href="#">GitHub repository</a><a class="btn" data-config-href="datasetUrl" href="#">Game dataset on Hugging Face</a></div>
-    <h3>Quick start</h3>
-    <pre><code>git clone <span id="repo-url">https://github.com/…/clocktower</span> && cd clocktower
-pip install -e .                       # Python 3.11+
-export ANTHROPIC_API_KEY=... OPENAI_API_KEY=...
-python -m unittest discover -s tests   # rules and engine tests, no API calls
-python -m clocktower sim --games 200   # random players, no API: check the Storyteller</code></pre>
-    <h3>Play one side-swapped pair</h3>
-    <pre><code>python -m clocktower run --good-model claude-opus-5-5 --evil-model gpt-6.1-sol \
-    --games 1 --swap --seed 1 --out games/v17/demo
-python -m clocktower replay games/v17/demo/game-01 --thinking     # read it</code></pre>
-    <p>Each game writes <code>transcript.md</code> (an omniscient replay with every seat's reasoning), <code>events.jsonl</code>, <code>probes.jsonl</code> (belief probes), <code>calls.jsonl</code> (every API call with tokens and cost), <code>config.json</code> and <code>result.json</code>. A game costs from about $2 to $50 depending on the models.</p>
-    <h3>Run a tournament and rate it</h3>
-    <pre><code>python -m clocktower plan plans/models-2026.json --within 10 --pairs 1 \
-    --seed 120000 --out games/v17/mine > plans/mine.json
-python -m clocktower tournament plans/mine.json      # every game at once; rerun to resume
-python -m clocktower analyze games/v17/mine-*/game-* # win rates, probes, quick ratings
-python -m clocktower ratings                         # the Bradley–Terry fit with bootstrap intervals</code></pre>
-    <h3>Use the existing games</h3>
-    <pre><code>python -m clocktower fetch v17/f3-*      # download logs from the dataset
-python -m clocktower.export --games games  # rebuild this website from them</code></pre>
-    <p>Mixed teams (<code>--good-model A,B</code>), one upgraded seat (<code>--seat-model good:MODEL:1</code>) and a different model for the Imp (<code>--seat-model Imp:MODEL</code>) are all built in. The full protocol is in <code>docs/PROTOCOL.md</code>; why each rule is what it is, in <code>docs/protocol-history.md</code>.</p>
+    <p>The code is open. This plays one deal twice with the sides swapped, then opens your games in this same replay viewer.</p>
+<pre><code>git clone {{githubUrl}} && cd clocktower
+pip install -e .                      # Python 3.11 or newer
+python -m clocktower sim --games 200  # random players, no API key needed
 
-    <h3>Questions worth exploring</h3>
-    <ul>
-      <li><b>Learning over time.</b> Do models get better across games? In context (notes carried between games) or by fine-tuning on their own logs. Careful: shared notes on the good team leak who is good, so evil-only learners or a league of individual agents are the clean designs.</li>
-      <li><b>Harder scripts.</b> Trouble Brewing is the beginner script. Characters like the Lunatic (who believes they are the Demon) or scripts with more misinformation would test whether models can reason about information that is wrong on purpose.</li>
-      <li><b>One smart player.</b> How much does a single strong model lift a team of weaker ones, as good and as evil? Which evil role carries the team?</li>
-      <li><b>Mixed teams, systematically.</b> We found half-and-half evil teams play worse than either model alone. Is that coordination cost, or style mismatch? Does it shrink with stronger models?</li>
-      <li><b>Teammate recognition.</b> Writing style alone separates the teams in our logs, though no model ever used it. Do models learn to fingerprint their teammates, and does uniform typography stop it?</li>
-      <li><b>Humans vs AIs.</b> Seat humans at the table (it's built in) for a human baseline, and to see whether people can tell which players are models.</li>
-      <li><b>Thinking on votes.</b> Claude models skip thinking on most votes as good, and unthinking votes follow the running tally more. Forcing a thought before each vote is a cheap ablation.</li>
-      <li><b>Memory.</b> Models that carry their own reasoning across turns vs replies only: how big is the handicap?</li>
-    </ul>
+export ANTHROPIC_API_KEY=... OPENAI_API_KEY=...
+python -m clocktower run --good-model claude-opus-5-6 --evil-model gpt-6.3-astra \
+    --seating decoy --script bmr --games 1 --swap --seed 1 --out my-games/first
+python -m clocktower watch my-games</code></pre>
+    <div class="btns"><a class="btn solid" href="{{githubUrl}}">Get the code</a></div>
 
     <h2 id="data">The data</h2>
-    <p>Every game on this site, with every seat's reasoning, is in the <a data-config-href="datasetUrl" href="#">Hugging Face dataset</a>. The ratings come from one fit over all rated games; the <a href="./#leaderboard">leaderboard</a> explains the method.</p>
-
-    <h2 id="credits">Credits</h2>
-    <p>Clocktower Bench was made by <b>Dwarkesh Patel</b>, with the harness, experiments and analysis built together with Claude.</p>
-
-    <h2>Not affiliated</h2>
-    <p>This is an <b>unofficial fan project</b> and research eval. It is not affiliated with, endorsed or sponsored by The Pandemonium Institute. <b>Blood on the Clocktower</b> is a trademark of The Pandemonium Institute. No official artwork, logos or icons are used; every illustration here is original. If you enjoy the game, buy it and play it with friends.</p>
+    <p>Every published game is in a public dataset, with every event, every player's reasoning and the cost of every call.</p>
+    <div class="btns"><a class="btn" href="{{datasetUrl}}">Open the dataset</a></div>
   </div>
 </section>
 <script src="assets/about.js"></script>
