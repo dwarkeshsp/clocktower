@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Clocktower table transcripts</title>
+<meta name="claude:search" content="A reader for games of Blood on the Clocktower played by AI models with an AI Storyteller. Pick a game, see who sat where and what they were, and read each day: private conversations in one piece, talk in the circle, nominations and votes, and the Storyteller's private reason for every ruling. A crimson header with a circle of character tokens, white days and black nights. Also called a transcript viewer or replay.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=IM+Fell+English&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--red:#8c1428;--ink:#1b1719;--good:#1c55a8;--evil:#b0172f;--soft:#6a6064;--line:#ddd5d3;--card:#f6f2f0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 "Alegreya Sans",Verdana,sans-serif;overflow-x:clip}
+h1,h2{font-family:"IM Fell English",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+.in{max-width:1080px;margin:auto;padding:0 max(16px,3vw)}
+header{background:var(--red);color:#fff;padding:32px 0 28px}
+header .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:28px;align-items:center}
+h1{font-size:clamp(34px,5vw,50px)}
+header p{max-width:46ch;margin:14px 0}
+label{display:block;font-weight:700;margin-top:16px}
+select{display:block;width:100%;max-width:420px;min-height:44px;margin-top:6px;padding:8px 12px;font:inherit;font-size:17px;color:var(--ink);background:#fff;border:0;border-radius:6px}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500}
+input[type=checkbox]{width:22px;height:22px;accent-color:#fff}
+:focus-visible{outline:3px solid #f3b7c0;outline-offset:2px}
+#circle{position:relative;width:100%;max-width:440px;aspect-ratio:1;margin:auto}
+.token{position:absolute;width:19%;transform:translate(-50%,-50%);text-align:center;line-height:1.1}
+.token b{display:block;position:relative;z-index:1;font-size:16px}
+.token span{display:grid;place-items:center;aspect-ratio:1;border-radius:50%;background:#fff;color:var(--good);font-size:13px;font-weight:700;padding:3px;margin-bottom:4px;box-shadow:0 5px 0 #0004}
+.token.evil span{background:var(--ink);color:#ff9aa8}
+.token small{font-size:13px;opacity:.85}
+#result{position:absolute;inset:36%;display:grid;place-items:center;text-align:center;font:22px/1.1 "IM Fell English",Georgia,serif}
+nav{position:sticky;top:0;z-index:2;background:var(--ink);color:#fff;overflow-x:auto}
+nav .in{display:flex;gap:4px}
+nav a{flex:none;color:#fff;text-decoration:none;padding:11px 12px;min-height:44px}
+nav a:hover{text-decoration:underline}
+section{padding:36px 0 44px}
+section h2{font-size:36px;margin-bottom:20px}
+section.night{background:#17141b;color:#eee8ec;--good:#8dbcff;--evil:#ff93a2;--soft:#b3a9b1;--line:#40394a;--card:#241f2b}
+.item{margin:10px 0;max-width:72ch}
+.who{font-weight:700;color:var(--good)}.who.evil{color:var(--evil)}
+.st{font-family:"IM Fell English",Georgia,serif;font-size:20px;line-height:1.35;margin:24px 0 8px}
+.event{font-weight:700;margin:18px 0}
+.why{color:var(--soft)}
+.ruling{background:var(--card);padding:12px 16px;border-radius:6px}
+.huddles{columns:2 400px;column-gap:18px;margin:14px 0}
+details{background:var(--card);border-radius:8px;margin:0 0 14px;break-inside:avoid-column}
+summary{cursor:pointer;padding:12px 16px;min-height:44px;font-weight:700}
+details div{padding:0 16px 14px}
+details p{margin:0 0 8px}
+.move{color:var(--soft);font-style:italic}
+.speech{border-top:1px solid var(--line);padding-top:12px;margin-top:20px}
+.votes{display:flex;flex-wrap:wrap;gap:6px 18px}
+.no{opacity:.62}
+body.hide .token span{background:#fff;color:transparent}body.hide .who.evil{color:var(--good)}body.hide .spoil,body.hide .token small{display:none}
+@media(max-width:760px){header .in{grid-template-columns:minmax(0,1fr)}.token b{font-size:15px}.token span{font-size:13px;padding:3px}}
+</style></head><body>
+<header><div class="in"><div>
+<h1>Read the table</h1>
+<p>AI players talk freely, in private or in the circle. An AI Storyteller, given the official advice, runs the day and makes every ruling. Its reasons were private.</p>
+<label for="pick">Game</label><select id="pick"></select>
+<label class="check" for="hide"><input type="checkbox" id="hide"> Hide characters, nights and private reasons</label>
+</div><div id="circle"></div></div></header>
+<nav><div class="in" id="days"></div></nav>
+<main id="main"><div class="in"><p>Loading the game…</p></div></main>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+let evil=new Set;
+const name=x=>`<span class="who${evil.has(x)?' evil':''}">${esc(x)}</span>`;
+const why=i=>i.why?` <span class="why spoil">Why: ${esc(i.why)}</span>`:'';
+const line=l=>l.move?`<p class="move">${esc(l.move)}</p>`:`<p>${name(l.who)}: ${esc(l.text)}</p>`;
+const draw={
+ ruling:i=>`<div class="item ruling spoil"><b>${esc(i.what)}${i.who?' ('+esc(i.who)+')':''}: ${esc(i.value)}.</b>${why(i)}</div>`,
+ note:i=>`<div class="item why spoil">${esc(i.text)}</div>`,
+ night:i=>`<div class="item spoil">${name(i.who)}, the ${esc(i.role)}, chooses ${esc(i.text)}.</div>`,
+ info:i=>`<div class="item spoil">${name(i.who)}: ${esc(i.text)}</div>`,
+ event:i=>`<div class="item event">${esc(i.text.replace(/\.$/,''))}.</div>`,
+ st:i=>`<div class="item st">${esc(i.text)}</div>${i.why?`<div class="item">${why(i)}</div>`:''}`,
+ say:i=>`<div class="item">${name(i.who)}: ${esc(i.text)}</div>`,
+ nomination:i=>`<div class="item speech">${name(i.who)} nominates ${name(i.target)}: ${esc(i.text)}</div>`,
+ defense:i=>`<div class="item">${name(i.who)}, in defense: ${esc(i.text)}</div>`,
+ votes:i=>`<div class="item votes">${i.votes.map(([x,y,t])=>`<span class="${y?'':'no'}">${name(x)} ${y?'yes':'no'}${t?': '+esc(t):''}</span>`).join('')}</div>`,
+ huddle:i=>`<details open><summary>${i.who.map(name).join(', ')}</summary><div>${i.lines.map(line).join('')}</div></details>`};
+const scene=s=>{let h='',open=false;for(const i of s.items){const is=i.t=='huddle';if(is!=open){h+=is?'<div class="huddles">':'</div>';open=is}h+=draw[i.t](i)}return h+(open?'</div>':'')};
+const gather=s=>{const h=s.items.filter(i=>i.t=='huddle'),at=s.items.findIndex(i=>i.t=='huddle');if(at<0)return s;const rest=i=>i.t!='huddle';return{...s,items:[...s.items.slice(0,at),...h,...s.items.slice(at).filter(rest)]}};
+async function show(k){
+ const g=await(await fetch(list[k].file)).json(),n=g.seats.length;
+ evil=new Set(g.seats.filter(s=>s.evil).map(s=>s.name));
+ $('circle').innerHTML=g.seats.map((s,i)=>{const a=i/n*2*Math.PI;return`<div class="token${s.evil?' evil':''}" style="left:${50+41*Math.sin(a)}%;top:${48-40*Math.cos(a)}%"><span>${esc(s.character)}</span><b>${esc(s.name)}</b>${s.shown!=s.character?`<small>thinks ${esc(s.shown)}</small>`:''}</div>`}).join('')+`<div id="result">${g.winner?esc(g.winner[0].toUpperCase()+g.winner.slice(1))+' won':'Not finished'}</div>`;
+ $('days').innerHTML=g.scenes.map(s=>`<a class="${s.night?'spoil':''}" href="#${slug(s.name)}">${esc(s.name)}</a>`).join('');
+ $('main').innerHTML=g.scenes.map(s=>`<section id="${slug(s.name)}" class="${s.night?'night spoil':''}"><div class="in"><h2>${esc(s.name)}</h2>${scene(gather(s))}</div></section>`).join('');
+}
+let list=[];
+(async()=>{try{list=await(await fetch('games.json')).json();
+ $('pick').innerHTML=list.map((g,i)=>`<option value="${i}">${esc(g.title)}</option>`).join('');
+ $('pick').onchange=e=>show(e.target.value);$('hide').onchange=e=>document.body.classList.toggle('hide',e.target.checked);await show(0)}
+ catch(e){$('main').innerHTML='<div class="in"><p>The game could not be loaded. Reload the page to try again.</p></div>'}})();
+}</script></body></html>

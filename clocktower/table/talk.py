@@ -71,6 +71,12 @@ class Table(Game):
                 f'{p.name} {p.character}' for p in self.g.players) + ' (and back to the start).')
         return super().decide(choice)
 
+    async def ask_many(self, requests):
+        for r in requests.values():
+            if r.kind == 'vote':  # (the engine's own games invite a remark with every vote)
+                r.prompt = re.sub(r'Set `vote` to true or false; .*$', 'Set `vote` to true or false.', r.prompt)
+        return await super().ask_many(requests)
+
     def learn(self, p, choice, target=None, value=False):
         self.st.about = (p, target)
         try:
