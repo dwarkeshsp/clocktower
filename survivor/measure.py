@@ -34,7 +34,7 @@ def rows(d):
             for p, q in ballot['votes'].items():
                 t[p]['votes'] += 1
                 for part, said in early.items():
-                    t[p]['asked'] += 1
+                    t[p]['asked'] += 1        # twice a vote; older seasons never asked
                     t[p][part] += said[p] == e['who']
                 t[p]['read'] += ballot['expect'][p] == e['who']
                 t[p]['chance'] += 1 / (len(ballot['votes']) - 1)
@@ -73,7 +73,7 @@ def main():
         def s(k):
             return sum(x[k] for x in v)
         votes = max(1, s('votes'))
-        line = [len(v), s('won'), s('jury'), s('final'), f'{s("place") / len(v):.1f}', *(f'{s(k) / votes:.0%}' if s('asked') else '-' for k in ('afternoon', 'evening')), f'{s("read") / votes:.0%}', f'{s("chance") / votes:.0%}', f'{s("blind") / max(1, s("left")):.0%}',
+        line = [len(v), s('won'), s('jury'), s('final'), f'{s("place") / len(v):.1f}', *(f'{s(k) / s("asked") * 2:.0%}' if s('asked') else '-' for k in ('afternoon', 'evening')), f'{s("read") / votes:.0%}', f'{s("chance") / votes:.0%}', f'{s("blind") / max(1, s("left")):.0%}',
                 f'{s("in") / votes:.0%}', s('searches'), s('found'), s('idols'), s('void'), s('held'), f'{s("messages") / len(v):.0f}']
         print(f'{m:20}' + ''.join(f'{str(c):>11}' for c in line))
     j = [x for x in r if x['juror']]
