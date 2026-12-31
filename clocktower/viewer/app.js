@@ -17,23 +17,13 @@ const S = {
 };
 
 // ---------------------------------------------------------------- data
-// Served by `clocktower watch` (live, /api/...) or published as static files by `clocktower site`
-// (data/index.json plus one bundle per batch; no live games).
-const STATIC = !!window.CLOCKTOWER_STATIC;
-const bundles = new Map();
-const bundleName = (batch) => `data/${(batch || 'single').replaceAll('/', '--')}.json`;
-
+// Served by `clocktower watch` (/api/...), live games included.
 async function getGames() {
-  return (await fetch(STATIC ? 'data/index.json' : '/api/games')).json();
+  return (await fetch('/api/games')).json();
 }
 
 async function getGame(id, since) {
-  if (!STATIC) return (await fetch(`/api/game?id=${encodeURIComponent(id)}&since=${since}`)).json();
-  const g = S.games.find((x) => x.id === id);
-  if (!g) return null;
-  if (!bundles.has(g.batch)) bundles.set(g.batch, (await fetch(bundleName(g.batch))).json());
-  const game = (await bundles.get(g.batch))[id];
-  return since ? { ...game, events: [] } : game;
+  return (await fetch(`/api/game?id=${encodeURIComponent(id)}&since=${since}`)).json();
 }
 
 // Links look like #v2~opus-20~game-01 (older #game=v2/opus-20/game-01 links still work).
@@ -571,5 +561,5 @@ loadLibrary().then(() => {
   const id = (S.games.find((g) => g.id === wanted) || S.games.find((g) => g.live) || S.games.find((g) => g.finished) || {}).id;
   if (id) openGame(id);
 });
-if (!STATIC) setInterval(loadLibrary, 15000);
+setInterval(loadLibrary, 15000);
 window.addEventListener('hashchange', () => { const id = hashId(); if (id && id !== S.id) openGame(id); });
