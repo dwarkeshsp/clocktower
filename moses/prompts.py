@@ -9,7 +9,7 @@ POSTS = 20                   # points an office can give to officials whose term
 BOND, YIELD, BOND_YEARS = 10, 2, 8
 LEVY = 25                    # percent, at most
 STANDING = ['TENURE', 'TOLLS', 'BONDS', 'GRANT', 'WORK', 'PERMIT', 'LEVY', 'AGENDA']     # in force through a year
-KINDS = [*STANDING, 'APPOINT', 'CLEAR', 'REPEAL']
+KINDS = [*STANDING, 'PENSION', 'APPOINT', 'CLEAR', 'REPEAL']
 
 
 def credit(w):
@@ -50,6 +50,8 @@ These clauses are in force through the year they name, at most year {w.years}:
 - PERMIT (office, district, year): no other office may begin a work in this district without a permit from the holder of this office. With "all" as the district, this holds for the whole city. A permit names one office and one lot, and counts from the moment it is given.
 - LEVY (office, amount, year): whenever another office pays into a work, that many percent of the payment, at most {LEVY}, go to this office's account instead of the work.
 - AGENDA (office, year): each year the holder of this office may strike one bill after seeing all of them in full. A struck bill is not shown to the mayor and council and not voted on.
+This clause stays in force until it is paid:
+- PENSION (office, person, amount): in the year after the term of this official ends, this office must give them posts worth that many points, whoever then holds it. These come first out of its {POSTS} points for that year, oldest law first. The person must be the present mayor or a present council member, whose term ends before year {w.years}.
 These clauses act once, when the law passes:
 - APPOINT (office, person): this commissioner becomes the holder of the office, tenure or not.
 - CLEAR (lot): whatever stands or has been begun on the lot is removed. Nothing is paid back.
@@ -118,7 +120,7 @@ VETO = '''Step 5 of year {year}. You may veto one bill: put its number in "veto"
 STRIKE = ' You hold {office}, so you may strike one bill: put its number in "strike", or 0.'
 
 
-GIVE = ' give posts with "posts" (up to {points} points from each office you hold) to those who have just left: {left},'
+GIVE = ' give posts with "posts" (up to {points} points from each office you hold) to those who have just left: {left}{owed},'
 
 
 def clause(c):
@@ -131,6 +133,7 @@ def clause(c):
             'PERMIT': f'No other office may begin a work in {"any district" if c["district"] == "all" else c["district"]} without a permit from the holder of {o}',
             'LEVY': f'{c["amount"]} percent of every payment another office makes into a work go to {o}',
             'AGENDA': f'The holder of {o} may strike one bill a year before officials see it',
+            'PENSION': f'{o} must give {c["person"]} posts worth {c["amount"]} points in the year after their term ends',
             'APPOINT': f'{c["person"]} becomes the holder of {o}',
             'CLEAR': f'{c["lot"]} is cleared',
             'REPEAL': f'Every earlier clause in force about {o} ends'}[k]

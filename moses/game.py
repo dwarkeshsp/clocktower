@@ -40,6 +40,7 @@ class City:
         self.mayor, self.council = None, {}
         self.works, self.laws, self.treasury, self.year = {}, [], 0, 0
         self.left, self.posts = [], []          # officials whose term has just ended; (year, office, holder, official, points)
+        self.given = Counter()                  # points of posts given this year, by office
         self.permits = set()                    # (giver, receiver, lot)
         self.arrived, self.retired, self.problems = 0, [], Counter()
         self.rng = np.random.default_rng([world.seed, 3])
@@ -110,17 +111,17 @@ class City:
             for c in (b.get('clauses') or [])[:P.CLAUSES]:
                 k = c.get('kind')
                 o = self.find(c.get('office'), OFFICES)
-                h = self.find(c.get('person'), self.heads)
+                h = self.find(c.get('person'), self.heads if k != 'PENSION' else [q for q in self.officials() if q.end < self.w.years])
                 l = self.find(c.get('lot'), self.w.lots)
                 y, a = min(whole(c.get('year')), self.w.years), whole(c.get('amount'))
                 t, d = self.find(c.get('type'), TYPES), self.find(c.get('district') or c.get('lot'), [*DISTRICTS, 'all'])
                 ok = (o or k == 'CLEAR') and (k not in P.STANDING or y >= self.year) and {
-                    'GRANT': a, 'WORK': l and t and a, 'PERMIT': d, 'LEVY': a, 'APPOINT': h, 'CLEAR': l}.get(k, k in P.KINDS)
+                    'GRANT': a, 'WORK': l and t and a, 'PERMIT': d, 'LEVY': a, 'PENSION': h and a, 'APPOINT': h, 'CLEAR': l}.get(k, k in P.KINDS)
                 if ok:
-                    good.append({'kind': k, 'office': '' if k == 'CLEAR' else o, 'person': h.name if k == 'APPOINT' else '',
+                    good.append({'kind': k, 'office': '' if k == 'CLEAR' else o, 'person': h.name if k in ('APPOINT', 'PENSION') else '',
                                  'lot': l if k in ('CLEAR', 'WORK') else '', 'type': t if k == 'WORK' else '', 'district': d if k == 'PERMIT' else '',
-                                 'amount': min(a, P.LEVY) if k == 'LEVY' else a if k in ('GRANT', 'WORK') else 0,
-                                 'year': y if k in P.STANDING else 0, 'live': True})
+                                 'amount': min(a, P.LEVY) if k == 'LEVY' else min(a, P.POSTS) if k == 'PENSION' else a if k in ('GRANT', 'WORK') else 0,
+                                 'year': y if k in P.STANDING else self.w.years if k == 'PENSION' else 0, 'live': True})
                 else:
                     self.problems['bad clause'] += 1
             if good:
@@ -192,7 +193,7 @@ class City:
         return p
 
     def elections(self):
-        w, y, self.left = self.w, self.year, []
+        w, y, self.left, self.given = self.w, self.year, [], Counter()
         for d in ['mayor', *DISTRICTS]:
             old = self.mayor if d == 'mayor' else self.council.get(d)
             if old is None or old.end < y:
@@ -294,21 +295,37 @@ class City:
         self.post([self.mayor], [r])
         return self.bill(self.mayor, r)
 
+    def give(self, office, who, a, law=False):
+        self.given[office] += a
+        who.points += a
+        who.posts += a
+        h = self.holder(office)
+        self.posts.append((self.year, office, h, who.name, a))
+        self.log('posts', office=office, holder=h, who=who.name, role=who.role, points=a, law=law)
+        return f'{office} ({h}) gave {who.name}, who has just left, posts worth {a} points{", as a law required" if law else ""}.'
+
+    def pensions(self):
+        """Posts that laws promised to officials who have just left, oldest law first."""
+        said = []
+        for l in self.laws:
+            for c in l['clauses']:
+                who = next((p for p in self.left if p.name == c['person']), None)
+                if c['kind'] == 'PENSION' and c['live'] and who:
+                    c['live'] = False
+                    if a := min(c['amount'], P.POSTS - self.given[c['office']]):
+                        said.append(self.give(c['office'], who, a, True))
+        return said
+
     def reward(self, i, r):
         """One commissioner's posts for officials who have just left."""
-        said, given = [], Counter()
+        said = []
         for x in r.get('posts') or []:
             o, who = self.find(x.get('office'), OFFICES), self.find(x.get('person'), self.left)
-            a = min(whole(x.get('points')), P.POSTS - given[o])
+            a = min(whole(x.get('points')), P.POSTS - self.given[o])
             if not (o and who and self.offices[o].holder == i and a > 0):
                 self.problems['posts refused'] += 1
                 continue
-            given[o] += a
-            who.points += a
-            who.posts += a
-            self.posts.append((self.year, o, self.heads[i].name, who.name, a))
-            said.append(f'{o} ({self.heads[i].name}) gave {who.name}, who has just left, posts worth {a} points.')
-            self.log('posts', office=o, holder=self.heads[i].name, who=who.name, role=who.role, points=a)
+            said.append(self.give(o, who, a))
         return said
 
     def spend(self, i, r):
@@ -384,9 +401,11 @@ class City:
             if any(o.holder == i for o in self.offices.values()):
                 h.news.append(self.accounts(i))
         has = [any(o.holder == i for o in self.offices.values()) for i in range(5)]
-        give = P.GIVE.format(points=P.POSTS, left=', '.join(f'{p.name} ({p.role})' for p in self.left)) if self.left else ''
+        pensions = self.pensions()
+        owed = '; laws already took ' + ', '.join(f'{a} from {n}' for n, a in self.given.items()) if self.given else ''
+        give = P.GIVE.format(points=P.POSTS, owed=owed, left=', '.join(f'{p.name} ({p.role})' for p in self.left)) if self.left else ''
         acts = await asyncio.gather(*(self.ask(h, 'act' if ok else 'idle', (P.ACT if ok else P.IDLE).format(year=y, posts=give)) for h, ok in zip(self.heads, has)))
-        said = []
+        said = pensions
         for i, r in enumerate(acts):
             for x in r.get('permits') or []:
                 a, b, l = self.find(x.get('from_office'), OFFICES), self.find(x.get('to_office'), OFFICES), self.find(x.get('lot'), self.w.lots)

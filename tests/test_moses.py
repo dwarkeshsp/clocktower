@@ -129,3 +129,16 @@ def test_posts_go_to_officials_who_have_just_left(city):
     city.year = 6
     city.elections()
     assert city.reward(0, {'posts': [{'office': 'Anchor', 'person': old.name, 'points': 5}]}) == []
+
+
+def test_a_pension_binds_whoever_holds_the_office(city):
+    old = city.mayor
+    law(city, {'kind': 'PENSION', 'office': 'Anchor', 'person': old.name, 'amount': 15})
+    city.offices['Anchor'].holder = 3
+    city.year = 5
+    city.elections()
+    before = old.points
+    assert len(city.pensions()) == 1 and old.points == before + 15
+    city.reward(3, {'posts': [{'office': 'Anchor', 'person': old.name, 'points': 15}]})
+    assert old.points == before + 20 and city.pensions() == []
+    assert 'must give' not in city.record()
