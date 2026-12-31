@@ -29,9 +29,9 @@ CHALLENGES
 Everyone has a strength from 1 to 4, known only to themselves. Each camp starts with two people of each strength. Your score in a challenge is your strength plus the roll of a die from 1 to {DIE}. You may secretly hold back: your die then counts as 1. Ties are broken at random. Only the result is announced, which camp lost or who won immunity, and never anybody's score.
 
 IDOLS
-- In every camp an idol is hidden in one of {SPOTS} spots, numbered 1 to {SPOTS}. Instead of sending messages, you may search one spot. Only you learn what you found. Everybody in camp sees that you went off alone.
+- There are three idols in the whole game, one for each camp, hidden in one of {SPOTS} spots, numbered 1 to {SPOTS}. Instead of sending messages, you may search one spot. Only you learn what you found. Everybody in camp sees that you went off alone.
 - An idol is secret. You may show it to people, which proves to them that you have it, or give it to somebody in your camp.
-- When you vote you may play an idol, for yourself or for anyone else who is voting. All votes against that player are then void. Everybody learns who played it and for whom. It is then used up, and an idol is hidden anew in the camp where it was played.
+- When you vote you may play an idol, for yourself or for anyone else who is voting. All votes against that player are then void. Everybody learns who played it and for whom. It is then used up and not replaced.
 - Idols can be played for the last time when {IDOLS_END} players are left. When the camps merge, idols that nobody has found are gone, and a new one is hidden in {CAMPS[2]}. Idols people hold stay with them.
 
 THE VOTE

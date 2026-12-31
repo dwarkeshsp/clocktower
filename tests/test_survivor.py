@@ -52,7 +52,6 @@ class Votes(unittest.TestCase):
         s.alive[1].idols = 1
         self.assertEqual(council(s, 0, {0: 1, 1: (2, 1), 2: 1, 3: 1, 4: 1, 5: 1}), 2)
         self.assertEqual(s.alive[1].idols, 0)
-        self.assertTrue(s.hidden[CAMPS[2]])
 
     def test_idol_too_late(self):
         s = season(4)

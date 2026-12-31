@@ -163,10 +163,9 @@ class Season:
         for p, q in plays:
             safe.append(q)
             p.idols -= 1
-            self.hidden[p.camp] = self.rng.randint(1, SPOTS)
             hit = sum(v is q for v in ballots.values())
             self.log('idol', who=p.name, saved=q.name, void=hit)
-            self.tell(f'{p.name} played an idol for {"themselves" if p is q else q.name}. Votes against {q.name} do not count. An idol was hidden anew at {p.camp}.', audience)
+            self.tell(f'{p.name} played an idol for {"themselves" if p is q else q.name}. Votes against {q.name} do not count.', audience)
         out = await self.count_votes(voters, ballots, can, safe, immune, audience)
         self.alive.remove(out)
         return out
