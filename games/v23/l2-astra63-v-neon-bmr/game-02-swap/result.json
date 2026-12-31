@@ -1,0 +1,90 @@
+{
+  "script": "bmr",
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 11,
+  "seed": 431101,
+  "starting": {
+    "Alex": "Mastermind",
+    "Blair": "Chambermaid",
+    "Casey": "Tea Lady",
+    "Drew": "Fool",
+    "Ellis": "Devil's Advocate",
+    "Frankie": "Goon",
+    "Gray": "Gossip",
+    "Harper": "Exorcist",
+    "Indigo": "Grandmother",
+    "Jules": "Gambler",
+    "Kit": "Zombuul"
+  },
+  "final": {
+    "Alex": "Mastermind",
+    "Blair": "Chambermaid",
+    "Casey": "Tea Lady",
+    "Drew": "Fool",
+    "Ellis": "Devil's Advocate",
+    "Frankie": "Goon",
+    "Gray": "Gossip",
+    "Harper": "Exorcist",
+    "Indigo": "Grandmother",
+    "Jules": "Gambler",
+    "Kit": "Zombuul"
+  },
+  "bluffs": [
+    "Courtier",
+    "Professor",
+    "Innkeeper"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 15.8437,
+  "calls": 987,
+  "changes": [
+    {
+      "day": 7,
+      "phase": "night",
+      "player": "Frankie",
+      "character": "Goon",
+      "team": "evil",
+      "cause": "goon"
+    },
+    {
+      "day": 8,
+      "phase": "night",
+      "player": "Frankie",
+      "character": "Goon",
+      "team": "good",
+      "cause": "goon"
+    },
+    {
+      "day": 10,
+      "phase": "night",
+      "player": "Frankie",
+      "character": "Goon",
+      "team": "evil",
+      "cause": "goon"
+    }
+  ],
+  "tokens": {
+    "input": 1508139,
+    "cache_read": 19021115,
+    "cache_write": 199614,
+    "output": 169269
+  },
+  "seconds": 3166.9,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.3-astra",
+    "Blair": "gemini-4-neon",
+    "Casey": "gemini-4-neon",
+    "Drew": "gemini-4-neon",
+    "Ellis": "gpt-6.3-astra",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "gemini-4-neon",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "gemini-4-neon",
+    "Kit": "gpt-6.3-astra"
+  }
+}

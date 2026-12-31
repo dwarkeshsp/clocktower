@@ -1,0 +1,74 @@
+{
+  "script": "bmr",
+  "winner": "evil",
+  "reason": "No good player remains alive, so the Storyteller calls the game.",
+  "stopped": null,
+  "days": 7,
+  "seed": 430108,
+  "starting": {
+    "Alex": "Grandmother",
+    "Blair": "Fool",
+    "Casey": "Po",
+    "Drew": "Gambler",
+    "Ellis": "Tea Lady",
+    "Frankie": "Gossip",
+    "Gray": "Devil's Advocate",
+    "Harper": "Chambermaid",
+    "Indigo": "Sailor",
+    "Jules": "Goon",
+    "Kit": "Mastermind"
+  },
+  "final": {
+    "Alex": "Grandmother",
+    "Blair": "Fool",
+    "Casey": "Po",
+    "Drew": "Gambler",
+    "Ellis": "Tea Lady",
+    "Frankie": "Gossip",
+    "Gray": "Devil's Advocate",
+    "Harper": "Chambermaid",
+    "Indigo": "Sailor",
+    "Jules": "Goon",
+    "Kit": "Mastermind"
+  },
+  "bluffs": [
+    "Moonchild",
+    "Innkeeper",
+    "Courtier"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 14.4988,
+  "calls": 896,
+  "changes": [
+    {
+      "day": 3,
+      "phase": "night",
+      "player": "Jules",
+      "character": "Goon",
+      "team": "evil",
+      "cause": "goon"
+    }
+  ],
+  "tokens": {
+    "input": 3172,
+    "cache_read": 24408999,
+    "cache_write": 621950,
+    "output": 169472
+  },
+  "seconds": 2412.4,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "claude-opus-5-6",
+    "Casey": "gpt-6.3-astra",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "gpt-6.3-astra",
+    "Frankie": "gpt-6.3-astra",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "claude-opus-5-6",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "claude-opus-5-6",
+    "Kit": "gpt-6.3-astra"
+  }
+}

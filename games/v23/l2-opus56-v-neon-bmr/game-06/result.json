@@ -1,0 +1,62 @@
+{
+  "script": "bmr",
+  "winner": "good",
+  "reason": "The Demon had already been executed, and nobody was executed on the extra day.",
+  "stopped": null,
+  "days": 5,
+  "seed": 430605,
+  "starting": {
+    "Alex": "Grandmother",
+    "Blair": "Devil's Advocate",
+    "Casey": "Pacifist",
+    "Drew": "Zombuul",
+    "Ellis": "Minstrel",
+    "Frankie": "Innkeeper",
+    "Gray": "Fool",
+    "Harper": "Mastermind",
+    "Indigo": "Courtier",
+    "Jules": "Tea Lady"
+  },
+  "final": {
+    "Alex": "Grandmother",
+    "Blair": "Devil's Advocate",
+    "Casey": "Pacifist",
+    "Drew": "Zombuul",
+    "Ellis": "Minstrel",
+    "Frankie": "Innkeeper",
+    "Gray": "Fool",
+    "Harper": "Mastermind",
+    "Indigo": "Courtier",
+    "Jules": "Tea Lady"
+  },
+  "bluffs": [
+    "Gambler",
+    "Professor",
+    "Exorcist"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 10.5122,
+  "calls": 700,
+  "changes": [],
+  "tokens": {
+    "input": 986134,
+    "cache_read": 15647041,
+    "cache_write": 229294,
+    "output": 148814
+  },
+  "seconds": 2145.6,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "gemini-4-neon",
+    "Casey": "claude-opus-5-6",
+    "Drew": "gemini-4-neon",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "gemini-4-neon",
+    "Gray": "claude-opus-5-6",
+    "Harper": "gemini-4-neon",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "gemini-4-neon"
+  }
+}

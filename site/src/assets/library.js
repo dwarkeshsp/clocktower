@@ -14,9 +14,13 @@
   $('#f-model').insertAdjacentHTML('beforeend', opts);
   $('#f-vs').insertAdjacentHTML('beforeend', opts);
 
+  const values = (key) => [...new Set(games.flatMap((g) => g[key]))].sort().map((x) => `<option>${esc(x)}</option>`).join('');
+  $('#f-script').insertAdjacentHTML('beforeend', values('script'));
+  $('#f-minion').insertAdjacentHTML('beforeend', values('minions'));
+
   // Filters live in the URL so a view can be shared (old links with ?good= or ?evil= still work).
-  const F = { model: '#f-model', side: '#f-side', winner: '#f-winner', sort: '#f-sort', vs: '#f-vs', minion: '#f-minion', players: '#f-players', days: '#f-days', group: '#f-group' };
-  const MORE = ['vs', 'minion', 'players', 'days', 'group'];
+  const F = { model: '#f-model', side: '#f-side', winner: '#f-winner', sort: '#f-sort', script: '#f-script', vs: '#f-vs', minion: '#f-minion', players: '#f-players', days: '#f-days', group: '#f-group' };
+  const MORE = ['script', 'vs', 'minion', 'players', 'days', 'group'];
   const params = new URLSearchParams(location.search);
   if (params.get('good')) { params.set('model', params.get('good')); params.set('side', 'good'); }
   if (params.get('evil') && !params.get('good')) { params.set('model', params.get('evil')); params.set('side', 'evil'); }
@@ -37,7 +41,7 @@
       ${side(g.good, 'good', g)}${side(g.evil, 'evil', g)}
       <span class="res ${g.winner}">${g.winner === 'good' ? 'Good' : 'Evil'} wins</span>
       <span class="day num">Day ${g.days}</span><span class="players num">${g.players}</span>
-      <span class="minions">${g.minions.map(esc).join(', ')}${tag(g)}</span>
+      <span class="minions">${g.group === 'scripts' ? `${esc(g.script)} · ` : ''}${g.minions.map(esc).join(', ')}${tag(g)}</span>
       <span class="meta">Day ${g.days} · ${g.players} players</span>${twin}</div>`;
   };
   const SORTS = {
@@ -63,6 +67,7 @@
       if (v.model && !(v.side === 'good' ? g.good === v.model : v.side === 'evil' ? g.evil === v.model : g.good === v.model || g.evil === v.model)) return false;
       if (v.vs && !(v.model ? (g.good === v.model ? g.evil === v.vs : g.good === v.vs) : g.good === v.vs || g.evil === v.vs)) return false;
       if (v.winner && g.winner !== v.winner) return false;
+      if (v.script && g.script !== v.script) return false;
       if (v.minion && !g.minions.includes(v.minion)) return false;
       if (v.players && g.players !== +v.players) return false;
       if (v.group && g.group !== v.group) return false;

@@ -80,6 +80,20 @@ release day, 11 Dec; Claude Opus 5.6, 176 games on its release day, 21 Dec) are 
 - **Mixed teams** (half Opus 5.5, half GPT-5.6 Sol, 132 games) rate a little below their members' average; the gap
   is within chance overall and largest as evil.
 
+### Across five scripts (Dec 30, 2026)
+330 newer games rate the three newest leading models over Trouble Brewing, Bad Moon Rising, Everyone Can Play, Catfishing and Extension Cord. They
+use the current rules (v23), every model at "low" reasoning effort (the least its lab allows), and mixed seating: evil's model also plays some of the
+good seats, so noticing who writes alike gives nobody away. The scale is its own (1500 is these three models' average), not the one above.
+
+| Model | Rating | 90% interval | Games won |
+|---|---|---|---|
+| Claude Opus 5.6 | **1597** | 1553–1651 | 129 of 210 |
+| GPT-6.3 Astra | **1529** | 1483–1576 | 119 of 220 |
+| Gemini 4 Neon | **1374** | 1323–1411 | 82 of 230 |
+
+Opus 5.6 is probably ahead of GPT-6.3 Astra, but not surely: they split their own 100 games 53–47. Good won 228 of the 330.
+Data: [`docs/plans/h1-ratings.json`](docs/plans/h1-ratings.json); how the games were chosen: [`experiments/README.md`](experiments/README.md).
+
 Data: [`docs/plans/f2-ratings.json`](docs/plans/f2-ratings.json). Reports: [`docs/findings/`](docs/findings/README.md).
 Every experiment and its cost: [`experiments/`](experiments/README.md). How the rules got here, version by version:
 [`docs/protocol-history.md`](docs/protocol-history.md).

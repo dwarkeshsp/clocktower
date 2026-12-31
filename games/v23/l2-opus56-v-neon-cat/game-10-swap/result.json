@@ -1,0 +1,71 @@
+{
+  "script": "cat",
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 4,
+  "seed": 430809,
+  "starting": {
+    "Alex": "Investigator",
+    "Blair": "Philosopher",
+    "Casey": "Fang Gu",
+    "Drew": "Cerenovus",
+    "Ellis": "Lunatic",
+    "Frankie": "Savant",
+    "Gray": "Widow",
+    "Harper": "Fortune Teller",
+    "Indigo": "Cannibal",
+    "Jules": "Snake Charmer"
+  },
+  "final": {
+    "Alex": "Investigator",
+    "Blair": "Philosopher",
+    "Casey": "Fang Gu",
+    "Drew": "Cerenovus",
+    "Ellis": "Fang Gu",
+    "Frankie": "Savant",
+    "Gray": "Widow",
+    "Harper": "Fortune Teller",
+    "Indigo": "Cannibal",
+    "Jules": "Snake Charmer"
+  },
+  "bluffs": [
+    "Ravenkeeper",
+    "Mutant",
+    "Grandmother"
+  ],
+  "red_herring": "Blair",
+  "drunk_as": null,
+  "cost": 9.802,
+  "calls": 546,
+  "changes": [
+    {
+      "day": 2,
+      "phase": "night",
+      "player": "Ellis",
+      "character": "Fang Gu",
+      "team": "evil",
+      "cause": "fang gu"
+    }
+  ],
+  "tokens": {
+    "input": 788036,
+    "cache_read": 11906665,
+    "cache_write": 305883,
+    "output": 173013
+  },
+  "seconds": 1874.1,
+  "errors": [],
+  "models": {
+    "Alex": "gemini-4-neon",
+    "Blair": "gemini-4-neon",
+    "Casey": "claude-opus-5-6",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "gemini-4-neon",
+    "Gray": "claude-opus-5-6",
+    "Harper": "gemini-4-neon",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "gemini-4-neon"
+  }
+}

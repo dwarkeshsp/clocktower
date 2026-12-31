@@ -1,0 +1,68 @@
+{
+  "script": "tb",
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 6,
+  "seed": 420500,
+  "starting": {
+    "Alex": "Librarian",
+    "Blair": "Undertaker",
+    "Casey": "Chef",
+    "Drew": "Butler",
+    "Ellis": "Scarlet Woman",
+    "Frankie": "Investigator",
+    "Gray": "Empath",
+    "Harper": "Mayor",
+    "Indigo": "Soldier",
+    "Jules": "Spy",
+    "Kit": "Drunk",
+    "Logan": "Imp"
+  },
+  "final": {
+    "Alex": "Librarian",
+    "Blair": "Undertaker",
+    "Casey": "Chef",
+    "Drew": "Butler",
+    "Ellis": "Scarlet Woman",
+    "Frankie": "Investigator",
+    "Gray": "Empath",
+    "Harper": "Mayor",
+    "Indigo": "Soldier",
+    "Jules": "Spy",
+    "Kit": "Drunk",
+    "Logan": "Imp"
+  },
+  "bluffs": [
+    "Fortune Teller",
+    "Virgin",
+    "Ravenkeeper"
+  ],
+  "red_herring": null,
+  "drunk_as": "Monk",
+  "cost": 13.4387,
+  "calls": 829,
+  "changes": [],
+  "tokens": {
+    "input": 1307291,
+    "cache_read": 19623373,
+    "cache_write": 308070,
+    "output": 182754
+  },
+  "seconds": 2551.1,
+  "errors": [],
+  "models": {
+    "Alex": "gemini-4-neon",
+    "Blair": "gemini-4-neon",
+    "Casey": "gemini-4-neon",
+    "Drew": "gemini-4-neon",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gemini-4-neon",
+    "Harper": "gemini-4-neon",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "claude-opus-5-6",
+    "Kit": "claude-opus-5-6",
+    "Logan": "claude-opus-5-6"
+  }
+}

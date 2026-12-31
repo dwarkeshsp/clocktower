@@ -1,0 +1,65 @@
+{
+  "script": "bmr",
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 5,
+  "seed": 430603,
+  "starting": {
+    "Alex": "Fool",
+    "Blair": "Gossip",
+    "Casey": "Grandmother",
+    "Drew": "Tinker",
+    "Ellis": "Pukka",
+    "Frankie": "Minstrel",
+    "Gray": "Assassin",
+    "Harper": "Exorcist",
+    "Indigo": "Tea Lady",
+    "Jules": "Devil's Advocate",
+    "Kit": "Innkeeper"
+  },
+  "final": {
+    "Alex": "Fool",
+    "Blair": "Gossip",
+    "Casey": "Grandmother",
+    "Drew": "Tinker",
+    "Ellis": "Pukka",
+    "Frankie": "Minstrel",
+    "Gray": "Assassin",
+    "Harper": "Exorcist",
+    "Indigo": "Tea Lady",
+    "Jules": "Devil's Advocate",
+    "Kit": "Innkeeper"
+  },
+  "bluffs": [
+    "Courtier",
+    "Sailor",
+    "Chambermaid"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 10.9405,
+  "calls": 627,
+  "changes": [],
+  "tokens": {
+    "input": 1070935,
+    "cache_read": 13448513,
+    "cache_write": 259184,
+    "output": 183569
+  },
+  "seconds": 2169.0,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "gemini-4-neon",
+    "Casey": "gemini-4-neon",
+    "Drew": "gemini-4-neon",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "gemini-4-neon",
+    "Gray": "claude-opus-5-6",
+    "Harper": "gemini-4-neon",
+    "Indigo": "gemini-4-neon",
+    "Jules": "claude-opus-5-6",
+    "Kit": "claude-opus-5-6"
+  }
+}

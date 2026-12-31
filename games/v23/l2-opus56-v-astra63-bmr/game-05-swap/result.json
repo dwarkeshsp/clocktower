@@ -1,0 +1,62 @@
+{
+  "script": "bmr",
+  "winner": "evil",
+  "reason": "No good player remains alive, so the Storyteller calls the game.",
+  "stopped": null,
+  "days": 3,
+  "seed": 430104,
+  "starting": {
+    "Alex": "Sailor",
+    "Blair": "Courtier",
+    "Casey": "Pacifist",
+    "Drew": "Devil's Advocate",
+    "Ellis": "Shabaloth",
+    "Frankie": "Gambler",
+    "Gray": "Innkeeper",
+    "Harper": "Gossip",
+    "Indigo": "Fool",
+    "Jules": "Assassin"
+  },
+  "final": {
+    "Alex": "Sailor",
+    "Blair": "Courtier",
+    "Casey": "Pacifist",
+    "Drew": "Devil's Advocate",
+    "Ellis": "Shabaloth",
+    "Frankie": "Gambler",
+    "Gray": "Innkeeper",
+    "Harper": "Gossip",
+    "Indigo": "Fool",
+    "Jules": "Assassin"
+  },
+  "bluffs": [
+    "Grandmother",
+    "Tea Lady",
+    "Professor"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 5.6343,
+  "calls": 436,
+  "changes": [],
+  "tokens": {
+    "input": 1542,
+    "cache_read": 6771247,
+    "cache_write": 292568,
+    "output": 78468
+  },
+  "seconds": 1087.9,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.3-astra",
+    "Blair": "claude-opus-5-6",
+    "Casey": "gpt-6.3-astra",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "gpt-6.3-astra",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "gpt-6.3-astra",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "claude-opus-5-6"
+  }
+}

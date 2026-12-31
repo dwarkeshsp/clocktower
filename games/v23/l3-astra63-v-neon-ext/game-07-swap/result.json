@@ -1,0 +1,65 @@
+{
+  "script": "ext",
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 3,
+  "seed": 440206,
+  "starting": {
+    "Alex": "Boomdandy",
+    "Blair": "Puzzlemaster",
+    "Casey": "Oracle",
+    "Drew": "Investigator",
+    "Ellis": "Monk",
+    "Frankie": "Huntsman",
+    "Gray": "Damsel",
+    "Harper": "Soldier",
+    "Indigo": "Marionette",
+    "Jules": "No Dashii",
+    "Kit": "Artist"
+  },
+  "final": {
+    "Alex": "Boomdandy",
+    "Blair": "Puzzlemaster",
+    "Casey": "Oracle",
+    "Drew": "Investigator",
+    "Ellis": "Monk",
+    "Frankie": "Huntsman",
+    "Gray": "Damsel",
+    "Harper": "Soldier",
+    "Indigo": "Marionette",
+    "Jules": "No Dashii",
+    "Kit": "Artist"
+  },
+  "bluffs": [
+    "Ravenkeeper",
+    "Mutant",
+    "Cannibal"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 7.9034,
+  "calls": 522,
+  "changes": [],
+  "tokens": {
+    "input": 947918,
+    "cache_read": 6671904,
+    "cache_write": 99234,
+    "output": 93091
+  },
+  "seconds": 1643.0,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.3-astra",
+    "Blair": "gemini-4-neon",
+    "Casey": "gemini-4-neon",
+    "Drew": "gpt-6.3-astra",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gemini-4-neon",
+    "Harper": "gpt-6.3-astra",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "gpt-6.3-astra",
+    "Kit": "gemini-4-neon"
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "script": "bmr",
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 5,
+  "seed": 430103,
+  "starting": {
+    "Alex": "Sailor",
+    "Blair": "Tea Lady",
+    "Casey": "Fool",
+    "Drew": "Pacifist",
+    "Ellis": "Exorcist",
+    "Frankie": "Godfather",
+    "Gray": "Goon",
+    "Harper": "Gambler",
+    "Indigo": "Devil's Advocate",
+    "Jules": "Chambermaid",
+    "Kit": "Zombuul",
+    "Logan": "Innkeeper"
+  },
+  "final": {
+    "Alex": "Sailor",
+    "Blair": "Tea Lady",
+    "Casey": "Fool",
+    "Drew": "Pacifist",
+    "Ellis": "Exorcist",
+    "Frankie": "Godfather",
+    "Gray": "Goon",
+    "Harper": "Gambler",
+    "Indigo": "Devil's Advocate",
+    "Jules": "Chambermaid",
+    "Kit": "Zombuul",
+    "Logan": "Innkeeper"
+  },
+  "bluffs": [
+    "Grandmother",
+    "Professor",
+    "Gossip"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 10.5324,
+  "calls": 724,
+  "changes": [
+    {
+      "day": 3,
+      "phase": "night",
+      "player": "Gray",
+      "character": "Goon",
+      "team": "evil",
+      "cause": "goon"
+    }
+  ],
+  "tokens": {
+    "input": 2596,
+    "cache_read": 16165072,
+    "cache_write": 527357,
+    "output": 121496
+  },
+  "seconds": 1533.7,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "gpt-6.3-astra",
+    "Casey": "claude-opus-5-6",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "gpt-6.3-astra",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "gpt-6.3-astra",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "claude-opus-5-6",
+    "Kit": "claude-opus-5-6",
+    "Logan": "gpt-6.3-astra"
+  }
+}

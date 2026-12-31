@@ -3,14 +3,16 @@
 Copies the hand-written pages in site/src/ into site/dist/ (wrapping each in site/src/layout.html), and writes
 the data the pages read:
 
-    data/ratings.json      the 2026 fit (docs/plans/f2-ratings.json), plus head-to-head game counts
+    data/ratings.json      the 2026 fit (docs/plans/f2-ratings.json), plus head-to-head game counts, and under `scripts`
+                           the fit over several scripts (docs/plans/h1-ratings.json), once there is one
     data/charts.json       small blog-figure series (village belief by day, evil tilt, mixed team)
     data/index.json        one row per game in the library (filters, cards)
     data/highlights.json   site/content/highlights.json with each quote located in its game (day + event)
     data/games/<id>.json.gz  one compact game per file for the replay viewer (gzip; the page inflates it)
 
 Which games: every game in the 2026 rating fit (`ratings.BATCHES` minus `ratings.DROPPED`), the 20 Opus 4.8
-v16 games the fit drops (shown, marked unrated), and the mixed-team games (v17/b1-*, v17/b2-*).
+v16 games the fit drops (shown, marked unrated), the mixed-team games (v17/b1-*, v17/b2-*), and the rated games over
+several scripts (`seat_ratings.BATCHES`).
 
     python -m clocktower.export --games /home/user/clocktower/games          # full build into site/dist
     python -m clocktower.export --games ... --limit 20                       # a quick build with 20 games
@@ -30,15 +32,18 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import characters, probe
+from . import characters, probe, seat_ratings
 from .benchmark import why_not
 from .ratings import BATCHES, DROPPED
+from .render import render
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / 'site'
 MIXED_BATCHES = ['v17/b1-*', 'v17/b2-*']
-EVIL = {'Imp', 'Poisoner', 'Spy', 'Scarlet Woman', 'Baron'}
-MINIONS = ['Poisoner', 'Spy', 'Scarlet Woman', 'Baron']
+GROUPS = [*((b, 'rated') for b in BATCHES), *((b, 'mixed') for b in MIXED_BATCHES), *((b, 'scripts') for b in seat_ratings.BATCHES)]
+EVIL = characters.EVERY_EVIL
+MINIONS = list(dict.fromkeys(m for s in characters.SCRIPTS.values() for m in s.minions))
+SCRIPT_NAMES = {k: s.name for k, s in characters.SCRIPTS.items()}
 
 # Display names and labs for every model in the exported games.
 MODELS = {
@@ -114,9 +119,9 @@ def twin_of(gid):
 
 
 def select(games_root):
-    """[(game id, group)] with group 'rated', 'unrated' (Opus 4.8's v16 games) or 'mixed'."""
+    """[(game id, group)] with group 'rated', 'unrated' (Opus 4.8's v16 games), 'mixed' or 'scripts'."""
     out = []
-    for pattern, group in [(b, 'rated') for b in BATCHES] + [(b, 'mixed') for b in MIXED_BATCHES]:
+    for pattern, group in GROUPS:
         for d in sorted(glob.glob(f'{games_root}/{pattern}/game-*')):
             if not os.path.exists(d + '/result.json') or not os.path.exists(d + '/events.jsonl'):
                 continue
@@ -135,6 +140,7 @@ def select(games_root):
 
 ACTOR = {'say': 'speaker', 'whisper': 'from', 'vote': 'voter', 'nomination': 'nominator', 'defense': 'nominee',
          'night_choice': 'player', 'slayer': 'shooter'}
+PLAIN = ('gossip', 'juggle', 'damsel_guess', 'boom', 'pointing', 'struck', 'last_words')
 SECTION = re.compile(r'Day (\d+) · (private time|town square|beat)(?: (\d+))?')  # v1-v2 had one kind of round: 'beat'
 
 
@@ -183,7 +189,11 @@ def item(ev):
         if ev['to'] != 'public':
             it['to'], it['a'] = ev['to'], 1
         return it
-    return None  # header, intro, setup, st_choice, nominations_open, thinking: handled by the caller or dropped
+    if k in PLAIN:  # what one character does, in the words the players saw
+        return {'k': 'note', 's': s, 'x': render(ev, 'omniscient')}
+    if k in ('st_note', 'turns', 'revived'):
+        return {'k': 'st', 's': s, 'x': re.sub(r'^\[(storyteller\] )?|\]$', '', render(ev, 'omniscient')), 'a': 1}
+    return None  # header, intro, setup, st_choice, nominations_open, thinking, meeting: handled by the caller or dropped
 
 
 def beliefs(path, seats, events=()):
@@ -305,7 +315,8 @@ def export_game(d, gid, group=None):
         'good': team_id(good), 'evil': team_id(evil), 'models': mids,
         'winner': result['winner'], 'reason': result.get('reason', ''), 'days': result.get('days'),
         'players': len(seats), 'minions': [m for m in MINIONS if m in inplay], 'seed': result.get('seed'),
-        'twin': twin_of(gid), 'protocol': config.get('protocol'),
+        'twin': twin_of(gid), 'protocol': config.get('protocol'), 'script': SCRIPT_NAMES[config.get('script') or 'tb'],
+        'seating': config.get('seating') or 'teams',
         'seats': seats, 'bluffs': setup.get('bluffs', []), 'rh': setup.get('red_herring'),
         'intros': intros,
         'days_': [days[k] for k in sorted(days)],
@@ -321,7 +332,7 @@ def summary(g, available):
     return {'id': g['id'], 'batch': g['batch'], 'group': g['group'], 'good': g['good'], 'evil': g['evil'],
             'winner': g['winner'], 'reason': g['reason'], 'days': g['days'], 'players': g['players'],
             'minions': g['minions'], 'twin': g['twin'] if g['twin'] in available else None, 'protocol': g['protocol'],
-            'whispers': whispers, 'demonBelief': b_last}
+            'script': g['script'], 'whispers': whispers, 'demonBelief': b_last}
 
 
 def find_quote(g, quote):
@@ -350,6 +361,15 @@ def head_to_head(games_root):
         h[key][0] += r['winner'] == 'good'
         h[key][1] += 1
     return dict(h)
+
+
+def script_ratings(path=ROOT / 'docs/plans/h1-ratings.json'):
+    """The fit over several scripts in the shape the leaderboard reads, or None before there is one."""
+    if not path.exists():
+        return None
+    fit, dates = _json(path), {m['id']: m['released'] for m in _json(ROOT / 'experiments/models-2026.json')}
+    return {'games': fit['games'], 'edge': {SCRIPT_NAMES[s]: x for s, x in fit['edge'].items()},
+            'models': [{'id': m['id'], 'date': dates[m['id']], 'combined': m['rating'], 'c90': m['r90']} for m in fit['models']]}
 
 
 def check_secrets(text, where):
@@ -423,6 +443,8 @@ def build(games_root=ROOT / 'games', out=SITE / 'dist', src=SITE / 'src', conten
     ratings['names'][MIXED_ID] = 'Opus 5.5 + GPT-5.6 Sol'
     ratings['labs'] = {k: v[1] for k, v in MODELS.items()}
     ratings['h2h'] = head_to_head(games_root)
+    if scripts := script_ratings():
+        ratings['scripts'] = {**scripts, 'names': ratings['names'], 'labs': ratings['labs']}
     (out / 'data' / 'ratings.json').write_text(json.dumps(ratings, separators=(',', ':')))
     charts = json.loads((content / 'charts.json').read_text())
     tilt = ROOT / 'docs/charts/evil-tilt.json'

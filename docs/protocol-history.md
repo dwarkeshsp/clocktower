@@ -525,6 +525,25 @@ Three things from the first 7 games of v22, all read; nothing else changed.
   Spy may register as good, so the lie had to be an evil character, the one that hurts evil most.
 - A rescued Damsel also doesn't become a character an evil player is claiming to be, as well as the Demon's bluffs.
 
-Checked on four one-day games: none of 102 public speeches was cut (79 of 526 on v22), and the usual length fell from 119 words to 95. No full game has been
-played on v23 yet. Over v21 and v22, 50 games finished: good won 38 and evil 12. Six more were stopped on day 5 or 6 for cost or time, and among the finished games
+Checked on four one-day games: none of 102 public speeches was cut (79 of 526 on v22), and the usual length fell from 119 words to 95. Over v21 and v22, 50 games finished: good won 38 and evil 12. Six more were stopped on day 5 or 6 for cost or time, and among the finished games
 that got to day 5 evil won 9 of 15, so good's real share is probably a little over 70%. Good won all 6 finished Sects & Violets games.
+
+**v23 is final** (Dec 29, 2026; engine `6aaf8d7ede54`). The first 30 rated games on it (`experiments/h1-scripts.json`) all finished, and all were read in full with bugs as the
+first question. None needed a fix: every ability readers doubted had followed the rules players are given, and no speech was cut. Good won 20 and evil 10. Left as they are, since changing
+them would start the ratings again: a Damsel notice that says a guess wins at once even when a Spy is in play (the rules sheet says it does nothing then), and an Artist's answer coming
+just before the speech sent with the question.
+
+**The ratings are played at low effort** (Dec 30, 2026; the engine is unchanged). The labs' "high" is not one amount of
+thinking. On day 1 of the same three Trouble Brewing deals, average thinking tokens a turn at high, medium and low were 878, 327 and
+138 for Gemini 4 Neon, 70, 51 and 30 for Opus 5.6, and 18, 4 and 0 for GPT-6.3 Astra. None of the three can have its thinking turned
+off, so the rule is now the same for everyone and easy to state: each model plays at the least thinking its lab allows. That is also
+faster, cheaper, and closer to the pace of people at a table. The catch: the ratings measure quick play rather than each model's best.
+The 78 finished v23 games at high (h1, h2) are left out, since the two can't be mixed.
+
+**Extension Cord was played again** (Dec 30, 2026; engine `dbea0bc96269`). Reading a sample of the 330 low-effort games turned up a rule the engine had wrong: the
+Monk and the Soldier keep someone safe from everything the Demon does, its poison included (both wiki pages say so), but the No Dashii still
+poisoned them. Among the rated scripts only Extension Cord has a Demon that poisons its neighbours together with a Monk or a Soldier. The engine and
+that script's rules sheet were corrected, and all 66 of its games were replaced by 66 new ones, whoever had won (`experiments/l3-ext.json`), since a
+Demon can change seats in mid-game and picking out the games the mistake touched would have meant choosing by what happened in them. The other
+scripts are untouched: 500 games between random players on them (100 a script, with Sects & Violets) replay event for event on both engines, with the
+same words shown to every seat, so their games stand.

@@ -70,7 +70,8 @@ class Player:
 class Effect:
     """Something an ability does to a player for a while. It lapses when its source dies, changes character
     or is itself drunk or poisoned (though a player who impairs themself does not undo it that way)."""
-    kind: str               # 'drunk', 'poisoned', 'safe', 'mad' (that they are `detail`) or 'keeps' (their ability, dead)
+    kind: str               # 'drunk', 'poisoned', 'safe', 'mad' (that they are `detail`) or 'keeps' (their ability, dead);
+                            # 'safe' with detail 'demon': from all the Demon does, not only death (the Monk)
     target: str
     source: str | None      # the player whose ability it is (None: nothing can end it early)
     role: str | None        # the character they were when they did it
@@ -236,12 +237,17 @@ class Grimoire:
                 for c in dict.fromkeys((p.character, p.ability)) for kind_, target in ROLES[c].passive(self, p)]
 
     def impaired_names(self):
-        """Everyone drunk or poisoned now. An effect lapses while its source is itself impaired."""
+        """Everyone drunk or poisoned now. An effect lapses while its source is itself impaired, and a Demon's while its target
+        is safe from the Demon: guarded by a Monk, or a Soldier whom nothing else impairs."""
         live = [e for e in self.effects if e.kind in ('drunk', 'poisoned') and self._sourced(e)] + self.passives()
+        demons = lambda e: e.role is not None and kind(e.role) == 'Demon'
+        guards = [e for e in self.effects if e.kind == 'safe' and e.detail == 'demon' and self._sourced(e)]
         active = live
         for _ in range(len(live) + 1):
             down = {e.target for e in active}
-            nxt = [e for e in live if e.source == e.target or e.source not in down]
+            safe = {e.target for e in guards if e.source not in down} | {
+                p.name for p in self.players if p.alive and p.ability == 'Soldier'} - {e.target for e in active if not demons(e)}
+            nxt = [e for e in live if (e.source == e.target or e.source not in down) and not (demons(e) and e.target in safe)]
             if nxt == active:
                 return down
             active = nxt

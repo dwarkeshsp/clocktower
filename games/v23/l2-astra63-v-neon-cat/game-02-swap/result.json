@@ -1,0 +1,71 @@
+{
+  "script": "cat",
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 4,
+  "seed": 431301,
+  "starting": {
+    "Alex": "Widow",
+    "Blair": "Philosopher",
+    "Casey": "Cerenovus",
+    "Drew": "Gambler",
+    "Ellis": "Fortune Teller",
+    "Frankie": "Savant",
+    "Gray": "Drunk",
+    "Harper": "Fang Gu",
+    "Indigo": "Mutant",
+    "Jules": "Balloonist"
+  },
+  "final": {
+    "Alex": "Widow",
+    "Blair": "Philosopher",
+    "Casey": "Cerenovus",
+    "Drew": "Gambler",
+    "Ellis": "Fortune Teller",
+    "Frankie": "Savant",
+    "Gray": "Fang Gu",
+    "Harper": "Fang Gu",
+    "Indigo": "Mutant",
+    "Jules": "Balloonist"
+  },
+  "bluffs": [
+    "Dreamer",
+    "Recluse",
+    "Amnesiac"
+  ],
+  "red_herring": "Frankie",
+  "drunk_as": null,
+  "cost": 7.1056,
+  "calls": 509,
+  "changes": [
+    {
+      "day": 2,
+      "phase": "night",
+      "player": "Gray",
+      "character": "Fang Gu",
+      "team": "evil",
+      "cause": "fang gu"
+    }
+  ],
+  "tokens": {
+    "input": 777905,
+    "cache_read": 5751008,
+    "cache_write": 113333,
+    "output": 85645
+  },
+  "seconds": 1625.9,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.3-astra",
+    "Blair": "gemini-4-neon",
+    "Casey": "gpt-6.3-astra",
+    "Drew": "gemini-4-neon",
+    "Ellis": "gpt-6.3-astra",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gemini-4-neon",
+    "Harper": "gpt-6.3-astra",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "gemini-4-neon"
+  }
+}

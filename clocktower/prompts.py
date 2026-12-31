@@ -51,6 +51,7 @@ RULINGS = [
     (('Butler',), 'Hands go up together: the Butler can see whether their master is voting yes even when the master sits later in the '
                   'order, though the votes are called one at a time.'),
     (('No Dashii',), 'The No Dashii poisons the nearest Townsfolk on each side, dead or alive.'),
+    (('No Dashii', 'Monk', 'Soldier'), 'Someone who is safe from the Demon is safe from its poison too.'),
     (('Sweetheart', 'Puzzlemaster'), 'But whoever the {who} makes drunk stays drunk.'),
     (('Witch',), "A Witch's curse ends with the Witch."),
     (('Chambermaid',), 'A player who is woken to use an ability counts as having woken (for the Chambermaid) even if they choose nobody.'),
@@ -84,7 +85,7 @@ RULINGS = [
     (('Boomdandy',), 'If the Boomdandy goes off, the town talks for a moment and then all players, dead ones too, point at one of the last '
                      'three at the same moment.'),
 ]
-ALL_OF = [('Damsel', 'Spy'), ('Mathematician', 'Recluse', 'Spy')]  # (these lines need every one of their characters)
+ALL_OF = [('No Dashii', 'Monk', 'Soldier'), ('Damsel', 'Spy'), ('Mathematician', 'Recluse', 'Spy')]  # (these lines need every one of their characters)
 ASKS = {'Artist': "the Artist's yes/no question", 'Fisherman': "the Fisherman's request for advice",
         'Amnesiac': "the Amnesiac's guess at what their ability is (once a day)"}
 ANY_PUBLIC_TURN = 'on any public turn: the town square, the call for nominations, your defense, a vote, or the discussion around it'

@@ -118,7 +118,7 @@ def _matchup_commands(plan):
                '--seed', str(m.get('seed', plan['seed'] + SEEDS_PER_MATCHUP * i)), '--players', str(plan.get('players', '10-12')),
                '--good-model', m['good'], '--evil-model', m['evil'], '--out', f"{plan['out']}-{m['name']}",
                '--budget', str(plan.get('budget', 100000))]
-        for flag in ('script', 'seating'):
+        for flag in ('script', 'seating', 'effort'):
             if m.get(flag, plan.get(flag)):
                 cmd += [f'--{flag}', m.get(flag, plan.get(flag))]
         for flag in ('good_effort', 'evil_effort'):

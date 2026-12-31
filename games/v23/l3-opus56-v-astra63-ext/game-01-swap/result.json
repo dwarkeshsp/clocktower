@@ -1,0 +1,85 @@
+{
+  "script": "ext",
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 6,
+  "seed": 440000,
+  "starting": {
+    "Alex": "Artist",
+    "Blair": "Spy",
+    "Casey": "Dreamer",
+    "Drew": "Cannibal",
+    "Ellis": "Barber",
+    "Frankie": "Poisoner",
+    "Gray": "Ravenkeeper",
+    "Harper": "Damsel",
+    "Indigo": "Puzzlemaster",
+    "Jules": "Mathematician",
+    "Kit": "No Dashii",
+    "Logan": "Huntsman"
+  },
+  "final": {
+    "Alex": "Artist",
+    "Blair": "No Dashii",
+    "Casey": "Dreamer",
+    "Drew": "Cannibal",
+    "Ellis": "Barber",
+    "Frankie": "Poisoner",
+    "Gray": "Ravenkeeper",
+    "Harper": "Damsel",
+    "Indigo": "Puzzlemaster",
+    "Jules": "Mathematician",
+    "Kit": "Spy",
+    "Logan": "Huntsman"
+  },
+  "bluffs": [
+    "Oracle",
+    "Soldier",
+    "Pixie"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 14.3745,
+  "calls": 823,
+  "changes": [
+    {
+      "day": 4,
+      "phase": "night",
+      "player": "Kit",
+      "character": "Spy",
+      "team": "evil",
+      "cause": "barber"
+    },
+    {
+      "day": 4,
+      "phase": "night",
+      "player": "Blair",
+      "character": "No Dashii",
+      "team": "evil",
+      "cause": "barber"
+    }
+  ],
+  "tokens": {
+    "input": 2979,
+    "cache_read": 23368174,
+    "cache_write": 699836,
+    "output": 176186
+  },
+  "seconds": 2267.0,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.3-astra",
+    "Blair": "claude-opus-5-6",
+    "Casey": "gpt-6.3-astra",
+    "Drew": "gpt-6.3-astra",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "claude-opus-5-6",
+    "Harper": "gpt-6.3-astra",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "claude-opus-5-6",
+    "Kit": "claude-opus-5-6",
+    "Logan": "claude-opus-5-6"
+  }
+}

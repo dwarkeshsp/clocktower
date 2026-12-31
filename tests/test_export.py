@@ -4,8 +4,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from clocktower import export
+from clocktower import benchmark, export
 
 SEATS = [('Alex', 'Imp'), ('Blair', 'Empath'), ('Casey', 'Poisoner'), ('Drew', 'Chef'), ('Ellis', 'Saint')]
 
@@ -14,9 +15,9 @@ def ev(seq, day, phase, kind, data, to='public'):
     return {'seq': seq, 'time': 0, 'day': day, 'phase': phase, 'kind': kind, 'data': data, 'to': to, 'dead': []}
 
 
-def write_game(d, good='claude-opus-5-5', evil='gpt-6.1-sol', winner='good'):
+def write_game(d, good='claude-opus-5-5', evil='gpt-6.1-sol', winner='good', **config):
     d.mkdir(parents=True)
-    (d / 'config.json').write_text(json.dumps({'good_model': good, 'evil_model': evil, 'protocol': 'v17'}))
+    (d / 'config.json').write_text(json.dumps({'good_model': good, 'evil_model': evil, 'protocol': 'v17', **config}))
     models = {n: (evil if c in export.EVIL else good) for n, c in SEATS}
     (d / 'result.json').write_text(json.dumps({'winner': winner, 'reason': 'The Demon is dead.', 'days': 1, 'seed': 7,
                                                'models': models, 'final': dict(SEATS)}))
@@ -120,6 +121,36 @@ class Selection(unittest.TestCase):
                                    'v17/b2-mixA-v-astra/game-01': 'mixed'})
             g = export.export_game(root / 'v17/b2-mixA-v-astra/game-01', 'v17/b2-mixA-v-astra/game-01')
             self.assertEqual(g['good'], export.MIXED_ID)
+
+
+class SeveralScripts(unittest.TestCase):
+    def test_only_final_games_are_shown_and_say_their_script(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(benchmark.FINAL, v23=('abc',)):
+            root = Path(t)
+            write_game(root / 'v23/l1-a-v-b-bmr/game-01', protocol='v23', engines=['abc'], script='bmr', seating='decoy')
+            write_game(root / 'v23/l1-a-v-b-bmr/game-02', protocol='v23', engines=['other'], script='bmr')
+            self.assertEqual(export.select(root), [('v23/l1-a-v-b-bmr/game-01', 'scripts')])
+            g = export.export_game(root / 'v23/l1-a-v-b-bmr/game-01', 'v23/l1-a-v-b-bmr/game-01')
+            self.assertEqual((g['script'], g['seating']), ('Bad Moon Rising', 'decoy'))
+
+    def test_what_characters_do(self):
+        public = export.item(ev(3, 1, 'day', 'gossip', {'speaker': 'Blair', 'text': 'Alex is the Demon.'}))
+        self.assertEqual((public['k'], public['x']), ('note', 'Blair makes a Gossip statement: "Alex is the Demon."'))
+        self.assertNotIn('a', public)
+        secret = export.item(ev(4, 1, 'night', 'turns', {'player': 'Casey', 'team': 'evil', 'cause': 'goon'}, 'audit'))
+        self.assertEqual((secret['x'], secret['a']), ('Casey is now evil (goon)', 1))
+        note = export.item(ev(5, 1, 'night', 'st_note', {'text': 'Casey is drunk.'}, 'audit'))
+        self.assertEqual((note['x'], note['a']), ('Casey is drunk.', 1))
+
+    def test_ratings_in_the_shape_of_the_leaderboard(self):
+        with tempfile.TemporaryDirectory() as t:
+            path = Path(t) / 'r.json'
+            self.assertIsNone(export.script_ratings(path))
+            path.write_text(json.dumps({'games': 2, 'edge': {'tb': [100, [0, 200]]},
+                                        'models': [{'id': 'claude-opus-5-6', 'rating': 1510, 'r90': [1450, 1570]}]}))
+            r = export.script_ratings(path)
+            self.assertEqual(r['models'], [{'id': 'claude-opus-5-6', 'date': '2026-12-21', 'combined': 1510, 'c90': [1450, 1570]}])
+            self.assertEqual(list(r['edge']), ['Trouble Brewing'])
 
 
 class Secrets(unittest.TestCase):

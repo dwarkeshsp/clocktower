@@ -1,0 +1,77 @@
+{
+  "script": "ecp",
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 2,
+  "seed": 430706,
+  "starting": {
+    "Alex": "Monk",
+    "Blair": "Scarlet Woman",
+    "Casey": "Drunk",
+    "Drew": "Grandmother",
+    "Ellis": "Gambler",
+    "Frankie": "Fortune Teller",
+    "Gray": "Poisoner",
+    "Harper": "Recluse",
+    "Indigo": "Clockmaker",
+    "Jules": "Artist",
+    "Kit": "Empath",
+    "Logan": "Imp"
+  },
+  "final": {
+    "Alex": "Monk",
+    "Blair": "Imp",
+    "Casey": "Drunk",
+    "Drew": "Grandmother",
+    "Ellis": "Gambler",
+    "Frankie": "Fortune Teller",
+    "Gray": "Poisoner",
+    "Harper": "Recluse",
+    "Indigo": "Clockmaker",
+    "Jules": "Artist",
+    "Kit": "Empath",
+    "Logan": "Imp"
+  },
+  "bluffs": [
+    "Librarian",
+    "Ravenkeeper",
+    "Slayer"
+  ],
+  "red_herring": "Ellis",
+  "drunk_as": "Undertaker",
+  "cost": 4.9265,
+  "calls": 346,
+  "changes": [
+    {
+      "day": 1,
+      "phase": "nominations",
+      "player": "Blair",
+      "character": "Imp",
+      "team": "evil",
+      "cause": "Scarlet Woman"
+    }
+  ],
+  "tokens": {
+    "input": 656251,
+    "cache_read": 3966382,
+    "cache_write": 111185,
+    "output": 83642
+  },
+  "seconds": 995.6,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "gemini-4-neon",
+    "Casey": "claude-opus-5-6",
+    "Drew": "gemini-4-neon",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gemini-4-neon",
+    "Harper": "gemini-4-neon",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "claude-opus-5-6",
+    "Kit": "claude-opus-5-6",
+    "Logan": "gemini-4-neon"
+  }
+}

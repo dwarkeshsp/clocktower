@@ -1,0 +1,68 @@
+{
+  "script": "tb",
+  "winner": "evil",
+  "reason": "Frankie was the Saint, and the Saint was executed.",
+  "stopped": null,
+  "days": 3,
+  "seed": 431009,
+  "starting": {
+    "Alex": "Monk",
+    "Blair": "Mayor",
+    "Casey": "Imp",
+    "Drew": "Poisoner",
+    "Ellis": "Empath",
+    "Frankie": "Saint",
+    "Gray": "Spy",
+    "Harper": "Chef",
+    "Indigo": "Ravenkeeper",
+    "Jules": "Drunk",
+    "Kit": "Undertaker",
+    "Logan": "Virgin"
+  },
+  "final": {
+    "Alex": "Monk",
+    "Blair": "Mayor",
+    "Casey": "Imp",
+    "Drew": "Poisoner",
+    "Ellis": "Empath",
+    "Frankie": "Saint",
+    "Gray": "Spy",
+    "Harper": "Chef",
+    "Indigo": "Ravenkeeper",
+    "Jules": "Drunk",
+    "Kit": "Undertaker",
+    "Logan": "Virgin"
+  },
+  "bluffs": [
+    "Librarian",
+    "Recluse",
+    "Soldier"
+  ],
+  "red_herring": null,
+  "drunk_as": "Investigator",
+  "cost": 6.8885,
+  "calls": 499,
+  "changes": [],
+  "tokens": {
+    "input": 606402,
+    "cache_read": 5893814,
+    "cache_write": 138846,
+    "output": 73460
+  },
+  "seconds": 1267.8,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.3-astra",
+    "Blair": "gpt-6.3-astra",
+    "Casey": "gemini-4-neon",
+    "Drew": "gemini-4-neon",
+    "Ellis": "gpt-6.3-astra",
+    "Frankie": "gpt-6.3-astra",
+    "Gray": "gemini-4-neon",
+    "Harper": "gemini-4-neon",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "gpt-6.3-astra",
+    "Kit": "gpt-6.3-astra",
+    "Logan": "gemini-4-neon"
+  }
+}

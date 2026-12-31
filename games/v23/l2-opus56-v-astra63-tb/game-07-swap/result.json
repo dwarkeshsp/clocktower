@@ -1,0 +1,74 @@
+{
+  "script": "tb",
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 5,
+  "seed": 430006,
+  "starting": {
+    "Alex": "Investigator",
+    "Blair": "Ravenkeeper",
+    "Casey": "Empath",
+    "Drew": "Slayer",
+    "Ellis": "Monk",
+    "Frankie": "Scarlet Woman",
+    "Gray": "Imp",
+    "Harper": "Mayor",
+    "Indigo": "Spy",
+    "Jules": "Soldier",
+    "Kit": "Butler"
+  },
+  "final": {
+    "Alex": "Investigator",
+    "Blair": "Ravenkeeper",
+    "Casey": "Empath",
+    "Drew": "Slayer",
+    "Ellis": "Monk",
+    "Frankie": "Scarlet Woman",
+    "Gray": "Imp",
+    "Harper": "Mayor",
+    "Indigo": "Imp",
+    "Jules": "Soldier",
+    "Kit": "Butler"
+  },
+  "bluffs": [
+    "Librarian",
+    "Fortune Teller",
+    "Washerwoman"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 9.0009,
+  "calls": 610,
+  "changes": [
+    {
+      "day": 4,
+      "phase": "night",
+      "player": "Indigo",
+      "character": "Imp",
+      "team": "evil",
+      "cause": "starpass"
+    }
+  ],
+  "tokens": {
+    "input": 2160,
+    "cache_read": 12476898,
+    "cache_write": 468131,
+    "output": 107573
+  },
+  "seconds": 1462.5,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.3-astra",
+    "Blair": "gpt-6.3-astra",
+    "Casey": "gpt-6.3-astra",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "claude-opus-5-6",
+    "Harper": "claude-opus-5-6",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "gpt-6.3-astra",
+    "Kit": "gpt-6.3-astra"
+  }
+}

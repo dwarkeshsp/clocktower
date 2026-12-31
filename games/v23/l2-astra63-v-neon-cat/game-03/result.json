@@ -1,0 +1,82 @@
+{
+  "script": "cat",
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 4,
+  "seed": 431302,
+  "starting": {
+    "Alex": "Snake Charmer",
+    "Blair": "Imp",
+    "Casey": "Dreamer",
+    "Drew": "Investigator",
+    "Ellis": "Recluse",
+    "Frankie": "Amnesiac",
+    "Gray": "Sweetheart",
+    "Harper": "Fortune Teller",
+    "Indigo": "Ravenkeeper",
+    "Jules": "Godfather",
+    "Kit": "Pit-Hag"
+  },
+  "final": {
+    "Alex": "Snake Charmer",
+    "Blair": "Imp",
+    "Casey": "Drunk",
+    "Drew": "Investigator",
+    "Ellis": "Recluse",
+    "Frankie": "Amnesiac",
+    "Gray": "Sweetheart",
+    "Harper": "Mutant",
+    "Indigo": "Ravenkeeper",
+    "Jules": "Godfather",
+    "Kit": "Pit-Hag"
+  },
+  "bluffs": [
+    "Balloonist",
+    "Philosopher",
+    "Gambler"
+  ],
+  "red_herring": "Alex",
+  "drunk_as": "Savant",
+  "cost": 7.573,
+  "calls": 547,
+  "changes": [
+    {
+      "day": 2,
+      "phase": "night",
+      "player": "Casey",
+      "character": "Drunk",
+      "team": "good",
+      "cause": "pit-hag"
+    },
+    {
+      "day": 3,
+      "phase": "night",
+      "player": "Harper",
+      "character": "Mutant",
+      "team": "good",
+      "cause": "pit-hag"
+    }
+  ],
+  "tokens": {
+    "input": 905789,
+    "cache_read": 6174263,
+    "cache_write": 103262,
+    "output": 85558
+  },
+  "seconds": 1616.2,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.3-astra",
+    "Blair": "gemini-4-neon",
+    "Casey": "gpt-6.3-astra",
+    "Drew": "gpt-6.3-astra",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gpt-6.3-astra",
+    "Gray": "gemini-4-neon",
+    "Harper": "gemini-4-neon",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "gemini-4-neon",
+    "Kit": "gemini-4-neon"
+  }
+}
