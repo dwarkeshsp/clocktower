@@ -18,7 +18,7 @@ from ..engine.game import Game
 from ..engine.pace import clip
 from ..engine.render import render
 from ..engine.state import ROLES
-from .prompts import SPEECH
+from .prompts import CASE, SPEECH
 
 BEATS = 4        # beats in a minute
 LISTEN = 3       # someone who chose to listen in the circle is asked again after this many remarks, or when they are named
@@ -226,7 +226,7 @@ class Table(Game):
 
     async def announce(self, text):
         if text:
-            self.emit('storyteller', {'text': clip(text, SPEECH)})
+            self.emit('storyteller', {'text': clip(text, CASE)})
 
     async def daytime(self, n):
         g = self.g
@@ -314,13 +314,13 @@ class Table(Game):
         self.nominators.add(x)
         self.nominees.add(nominee)
         self.today['minion_nominated'] = self.today.get('minion_nominated') or g[x].character in self.script.minions
-        self.emit('nomination', {'nominator': x, 'nominee': nominee, 'text': clip(act.get('say'), SPEECH)})
+        self.emit('nomination', {'nominator': x, 'nominee': nominee, 'text': clip(act.get('say'), CASE)})
         if self.nominated(x, nominee) or g.winner:
             self.over = True
             return True
 
         def heard(y, a):
-            self.emit('defense', {'nominee': y, 'text': clip(a.get('say'), SPEECH)})
+            self.emit('defense', {'nominee': y, 'text': clip(a.get('say'), CASE)})
         d = await self.turns({nominee: Request('defense', f'Day {n}: {x if x != nominee else "you"} nominated you. What do you say?', n)}, heard)
         self.circle = Group(list(self.names), last=nominee)
         to = d[nominee].get('turn_to')

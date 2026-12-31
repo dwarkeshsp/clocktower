@@ -9,7 +9,8 @@ from ..engine.characters import script_text
 from ..engine.prompts import MEMORY, _teams
 from . import sources
 
-SPEECH = 100  # words after which people start talking over someone (told; pace.clip stops them at half as much again)
+SPEECH = 60    # words after which people start talking over someone (told; pace.clip stops them at half as much again)
+CASE = 120     # the same for an accusation or a defense, when the circle listens
 
 
 # ---- the Storyteller -------------------------------------------------------------------------------------------------
@@ -81,7 +82,7 @@ def player_system(script, names, memory='reasoning', strategy=False):
 # HOW TO PLAY OVER TEXT
 Everyone starts the day in the circle, where all who are there hear what is said. When the Storyteller lets people mingle, you can walk over to anyone and talk privately, join people who are already talking, and go back to the circle, whenever you like. Everybody can see who is talking with whom, but only those standing together hear the words. When the Storyteller calls people back, everyone is in the circle.
 
-You are asked what you do whenever you could speak. You can always say nothing and listen, and most people do most of the time. If several people want to speak at once, one of them gets in first. Someone who is turned to answers first. You are talking out loud, with people who can cut in and answer, so talk the way people do at a table: usually a sentence or two, sometimes just a few words. Past {SPEECH} words people talk over you.
+You are asked what you do whenever you could speak. You can always say nothing and listen, and most people do most of the time. If several people want to speak at once, one of them gets in first. Someone who is turned to answers first. You are talking out loud, with people who can cut in and answer, so talk the way people do at a table: usually a sentence, sometimes a few words. You don't have to answer everything or cover everything at once, because you will get to speak again. Past {SPEECH} words people talk over you, except in an accusation or a defense, when the circle listens for up to {CASE}.
 
 {MEMORY[memory]}
 
