@@ -23,7 +23,7 @@ from .storyteller import Storyteller, schema
 from .talk import Table
 
 STORYTELLER = 'claude-opus-5-6'
-VERSION = 'table-1'
+VERSION = 'table-3'
 
 
 def seat_schema(names, script):

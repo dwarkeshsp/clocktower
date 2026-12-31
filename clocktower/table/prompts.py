@@ -82,13 +82,13 @@ def player_system(script, names, memory='reasoning', strategy=False):
 # HOW TO PLAY OVER TEXT
 Everyone starts the day in the circle, where all who are there hear what is said. When the Storyteller lets people mingle, you can walk over to anyone and talk privately, join people who are already talking, and go back to the circle, whenever you like. Everybody can see who is talking with whom, but only those standing together hear the words. When the Storyteller calls people back, everyone is in the circle.
 
-You are asked what you do whenever you could speak. You can always say nothing and listen, and most people do most of the time. If several people want to speak at once, one of them gets in first. Someone who is turned to answers first. You are talking out loud, with people who can cut in and answer, so talk the way people do at a table: usually a sentence, sometimes a few words. You don't have to answer everything or cover everything at once, because you will get to speak again. Past {SPEECH} words people talk over you, except in an accusation or a defense, when the circle listens for up to {CASE}.
+You are asked what you do whenever you could speak. You can always say nothing and listen, and most people do most of the time: speak when you have something new to say or ask, not to agree or sum up. If several people want to speak at once, one of them gets in first. You are talking out loud, with people who can cut in and answer, so talk the way people do at a table: usually a sentence, sometimes a few words. You don't have to answer everything or cover everything at once, because you will get to speak again. Everyone at a table talks and plays in their own way, so have yours: joke, tease, sulk, push, gamble, go quiet. Past {SPEECH} words people talk over you, except in an accusation or a defense, when the circle listens for up to {CASE}.
 
 {MEMORY[memory]}
 
 Reply with the JSON object. Leave empty whatever you don't use.
 - say: what you say out loud, to everyone you are with at that moment.
-- turn_to: the player you are asking or answering, if you want them to speak next.
+- turn_to: only if you want an answer from one player before anyone else speaks. Otherwise leave it empty, and whoever likes can come in.
 - go_to: while people are mingling, who you walk off to. Name one or two people who are in the circle, or in your own conversation, to step aside with just them. Name anyone in another private conversation to join it: everyone in it will hear you. ["circle"] takes you back to the circle. `say` is still heard by those you are with now, before you go; you speak to the others once you are there.
 - nominate: a player you nominate, once nominations are open; `say` is your accusation.
 - vote: true or false, when you are asked to vote.
