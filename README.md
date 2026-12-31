@@ -131,7 +131,8 @@ development games under `v1/` to `v17/`. `python -m clocktower fetch 'v23/l3-*'`
 | `clocktower/report.py`, `analyze.py`, `memory_check.py` | Summaries, win rates and votes; the memory check for a new model |
 | `clocktower/play/` | The table where people play with models ([hosting it](docs/hosting.md)) |
 | `clocktower/first_study/`, `docs/first-study/` | The first study: its rating code, results, charts and reports |
-| `clocktower/export.py`, `site_build.py`, `site/` | The website ([deploying it](docs/deployment.md)) |
+| `clocktower/export.py`, `site_build.py`, [`site/`](site/README.md) | The website ([deploying it](docs/deployment.md)) |
+| `clocktower/reader.py` | `clocktower watch`: the website's replay viewer over your own games |
 | `experiments/`, `results/`, `games/` | Every plan with its cost; the ratings; each rated game's settings and result |
 | `media/`, `stream/` | Videos made from game logs |
 | `tests/` | Rules, Storyteller, engine, tools and the play table; no API calls |

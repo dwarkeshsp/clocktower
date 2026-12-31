@@ -1,13 +1,8 @@
 {
   "domain": "clocktowerbench.com",
-  "youtubeVideoId": "1NQwfImTseU",
-  "youtubeChannelId": "",
+  "videoId": "1NQwfImTseU",
   "playUrl": "https://play.clocktowerbench.com",
   "postUrl": "https://www.dwarkesh.com/p/clocktower",
   "githubUrl": "https://github.com/dwarkeshsp/clocktower",
-  "datasetUrl": "https://huggingface.co/datasets/dwarkesh/clocktower-games",
-  "explainerVideo": "media/explainer-three-tricks.mp4",
-  "explainerFallback": "https://huggingface.co/datasets/dwarkesh/clocktower-games/resolve/main/media/explainer-three-tricks.mp4",
-  "gameDataBase": "data/games/",
-  "videoUrl": "https://youtu.be/1NQwfImTseU"
+  "datasetUrl": "https://huggingface.co/datasets/dwarkesh/clocktower-games"
 }

@@ -193,7 +193,7 @@ def main(argv=None):
             from .store import fetch
             print(fetch(args.patterns))
         case 'watch':
-            from .grimoire import serve
+            from .reader import serve
             serve(args.roots, args.port)
         case 'replay':
             from .report import replay

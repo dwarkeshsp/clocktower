@@ -32,4 +32,4 @@ build-backend = "setuptools.build_meta"
 include = ["clocktower*"]
 
 [tool.setuptools.package-data]
-clocktower = ["grimoire_ui/*", "play/page/*", "play/page/fonts/*"]
+clocktower = ["play/page/*", "play/page/fonts/*"]
