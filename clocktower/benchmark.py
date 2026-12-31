@@ -14,7 +14,7 @@ later edit to clocktower/engine/ makes a new fingerprint, whose games don't coun
 it with `clocktower verify`, CONTRIBUTING.md), add the new fingerprint beside the old one.
 
 Games from before fingerprints were recorded count only under the protocols in UNMARKED, whose batches
-first_study/ratings.py lists by hand.
+ratings.py lists by hand.
 """
 import hashlib
 from pathlib import Path
@@ -23,12 +23,9 @@ from .llm import CLI_PREFIXES
 
 ENGINE = Path(__file__).resolve().with_name('engine')  # not llm/ or runner.py, which change with every new model and flag: config.json has the settings
 UNMARKED = ('v16', 'v17')
-SETTINGS = {'player_effort': 'low', 'good_effort': 'low', 'evil_effort': 'low', 'max_output_tokens': 16000,  # low: the least the newest models allow
-            'private_beats': 4, 'public_beats': 1, 'max_days': 15, 'characters': None}
-V17 = {'player_effort': 'high', 'good_effort': 'high', 'evil_effort': 'high', 'max_output_tokens': 8000,  # (what differed then)
-       'private_beats': 6, 'public_beats': 3, 'waves': 3, 'conversations': False}
-FINAL = {'v17': ('ce0551612dd2',), 'v23': ('6aaf8d7ede54', 'dbea0bc96269', '09f0f0b92bc0')}  # the last: the same play from clocktower/engine/, all 330 rated games verified
-REPLAYED = {('6aaf8d7ede54', 'ext')}  # (engine, script) with a rule wrong on that script alone: its games were all played again
+SETTINGS = {'player_effort': 'high', 'good_effort': 'high', 'evil_effort': 'high', 'max_output_tokens': 8000,
+            'private_beats': 6, 'public_beats': 3, 'waves': 3, 'max_days': 15, 'characters': None}
+FINAL = {'v17': ('ce0551612dd2', '949842fa3e7c')}  # the second: the same play from clocktower/engine/, all 1,206 published games verified
 
 
 def engine(root=ENGINE):
@@ -55,13 +52,10 @@ def why_not(config):
     protocol, engines = config.get('protocol'), config.get('engines')
     if not engines:
         return '' if protocol in UNMARKED else 'no engine recorded'
-    standard = {**SETTINGS, **(V17 if protocol == 'v17' else {})}
-    if changed := [k for k, v in standard.items() if config.get(k, v) != v]:
+    if changed := [k for k, v in SETTINGS.items() if config.get(k, v) != v]:
         return 'non-standard ' + ', '.join(changed)
     if protocol not in FINAL:
         return f'protocol {protocol} is not final'
-    if any((e, config.get('script')) in REPLAYED for e in engines):
-        return 'played before a rule was put right on this script'
     return '' if set(engines) <= set(FINAL[protocol]) else f'not played on the final engine of {protocol}'
 
 

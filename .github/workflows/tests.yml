@@ -81,7 +81,7 @@ jobs:
               case "$path" in
                 .github/workflows/tests.yml|pyproject.toml)
                   site=true; play=true ;;
-                site/*|games/*|results/*|docs/first-study/*|experiments/models-2026.json|clocktower/export.py|clocktower/site_build.py)
+                site/*|games/*|results/*|docs/charts/*|docs/findings/mixed-teams/*|experiments/models-2026.json|clocktower/export.py|clocktower/site_build.py)
                   site=true ;;
                 clocktower/*)
                   site=true; play=true ;;

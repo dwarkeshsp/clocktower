@@ -4,18 +4,20 @@
     python -m clocktower run                          # one game, Claude Opus 5.5 in every seat, scripted Storyteller
     python -m clocktower run --games 6 --parallel 3   # a batch, three games at a time
     python -m clocktower run --days 1                 # stop after the first day (smoke test)
-    python -m clocktower sim --games 20 --script bmr  # random players, no API calls
+    python -m clocktower sim --games 20               # random players, no API calls
 
-    python -m clocktower fetch 'v23/l3-*'             # download game logs from the Hugging Face dataset
+    python -m clocktower fetch 'v17/f9*'              # download game logs from the Hugging Face dataset
     python -m clocktower watch                        # read games in the browser, finished or still running
     python -m clocktower replay games/X --view Casey  # re-read a game from one seat (or public/omniscient)
     python -m clocktower report games/X games/Y       # outcome, cost and speech of finished games
-    python -m clocktower analyze games/v23/*/game-*   # win rates and votes by model pairing
+    python -m clocktower analyze games/v17/f9*/game-*  # win rates, votes and belief probes by model pairing
 
-    python -m clocktower ratings                      # fit the published ratings from games/v23
+    python -m clocktower ratings                      # fit the published ratings from the logs of the rated games
     python -m clocktower verify                       # do the recorded games still play out the same on this code?
     python -m clocktower plan MODELS.json ... > P.json  # a tournament plan; `tournament P.json` runs it
-    python -m clocktower supervise games/v23/l2       # watch running batches; pause them if something goes wrong
+    python -m clocktower supervise games/v17/mine     # watch running batches; pause them if something goes wrong
+    python -m clocktower allocate ...                 # where extra games go, by a fixed rule (allocate.py)
+    python -m clocktower mixed games/v17/b2- --rate   # mixed teams (mixed.py)
     python -m clocktower memory-check MODEL           # does a new model see its earlier reasoning? (llm/models.py)
 """
 from __future__ import annotations
@@ -27,13 +29,13 @@ import sys
 from importlib import import_module
 from pathlib import Path
 
-from .engine import seating
-from .engine.characters import SCRIPTS
 from .llm import MODEL
 from .runner import PROTOCOL, run_batch, simulate
 from .store import GAMES
 
-OWN_PARSER = {'ratings': 'fit the ratings from the rated games (clocktower/ratings.py)',
+OWN_PARSER = {'allocate': 'where extra games go, by a fixed rule (clocktower/allocate.py)',
+              'mixed': 'mixed-team analysis (clocktower/mixed.py)',
+              'ratings': 'fit the ratings from the rated games (clocktower/ratings.py)',
               'verify': 'play recorded games again from their recorded replies and compare (clocktower/verify.py)',
               'memory-check': 'does a model see its own earlier reasoning next turn? (llm/models.py `memory`)'}
 
@@ -46,13 +48,11 @@ def game_options(sub):
     for name in ('run', 'play', 'sim'):
         p = sub.add_parser(name, help=helps[name])
         p.add_argument('--seed', type=int)
-        p.add_argument('--private-beats', type=int, default=4, help='rounds of private conversations on day 1 (fewer on later days)')
-        p.add_argument('--script', choices=tuple(SCRIPTS), default='tb',
-                       help=', '.join(f'{k}: {s.name}' for k, s in SCRIPTS.items()))
-        p.add_argument('--demons', help='comma-separated Demon for game 1, 2, ... (scripts with several; default: in rotation)')
+        p.add_argument('--private-beats', type=int, default=6, help='whisper-only beats each day')
         p.add_argument('--minions', help='comma-separated guaranteed Minion for game 1, 2, ... (tournament passes a balanced choice; '
                                             'default for a bare run: by seed)')
-        p.add_argument('--public-beats', type=int, default=1, help='town-square remarks per player (half as many again on day 1)')
+        p.add_argument('--public-beats', type=int, default=3, help='town-square beats before nominations')
+        p.add_argument('--waves', type=int, default=3, help='groups per beat; later groups see earlier ones')
         p.add_argument('--days', type=int, default=15, help='stop after this many days')
         p.add_argument('--players', default='10-12', metavar='N or A-B',
                        help='table size, 5-15 (official Trouble Brewing setup for that count); a range such as '
@@ -65,15 +65,13 @@ def game_options(sub):
             p.add_argument('--model', default=MODEL, help='player model')
             p.add_argument('--good-model', help='model for the good team (default --model)')
             p.add_argument('--evil-model', help='model for the evil team (default --model)')
-            p.add_argument('--effort', default='low', help='player reasoning effort (same for every model; the ratings are at low)')
+            p.add_argument('--effort', default='high', help='player reasoning effort (same for every model)')
             p.add_argument('--good-effort', help='reasoning effort for the good team (default --effort)')
             p.add_argument('--evil-effort', help='reasoning effort for the evil team (default --effort)')
             p.add_argument('--seat-model', action='append', metavar='SPEC',
                            help='per-seat override, repeatable: good:MODEL[:N], evil:MODEL[:N] (N seats of that '
                                 'team, picked by seed) or CHARACTER:MODEL (e.g. Imp:gpt-6-astra); MODEL@effort ok')
-            p.add_argument('--seating', choices=seating.RULES, default='teams',
-                           help='teams: one model a side; decoy: some good players also run on the evil model; random (engine/seating.py)')
-            p.add_argument('--max-output', type=int, default=16000,
+            p.add_argument('--max-output', type=int, default=8000,
                            help='per-turn output ceiling, thinking included, identical for every model')
             p.add_argument('--budget', type=float, default=1000.0, help='cap on total spend in games/ledger.jsonl')
             p.add_argument('--concurrency', type=int, default=0,
@@ -81,9 +79,8 @@ def game_options(sub):
                                 'rate limits are handled by retries)')
             p.add_argument('--flex', action='store_true',
                            help='OpenAI Flex tier (half price, but throttled under load: calls can take minutes)')
-            p.add_argument('--probes', action=argparse.BooleanOptionalAction, default=False,
-                           help='also ask the out-of-game belief probes (probes.jsonl): who each seat suspects. They leave '
-                                'the game unchanged and add about 12%% to its cost, so they are off unless asked for')
+            p.add_argument('--no-probes', dest='probes', action='store_false',
+                           help='skip the out-of-game belief probes (probes.jsonl)')
             p.add_argument('--workspace', default=os.environ.get('ANTHROPIC_WORKSPACE_ID', ''),
                            help='Anthropic workspace id sent with every request (default: $ANTHROPIC_WORKSPACE_ID; '
                                 'only needed if your organisation requires one)')
@@ -107,14 +104,14 @@ def game_options(sub):
 
 
 def parser():
-    ap = argparse.ArgumentParser(prog='clocktower', description='Blood on the Clocktower played by language models: '
-                                 'run games and experiments, rate models, watch or play.')
+    ap = argparse.ArgumentParser(prog='clocktower', description='Blood on the Clocktower (Trouble Brewing) played by '
+                                 'language models: run games and experiments, rate models, watch or play.')
     sub = ap.add_subparsers(dest='command', required=True, metavar='COMMAND')
     game_options(sub)
-    p = sub.add_parser('fetch', help='download game logs from the Hugging Face dataset (e.g. v23/l3-*)')
+    p = sub.add_parser('fetch', help='download game logs from the Hugging Face dataset (e.g. v17/f9*)')
     p.add_argument('patterns', nargs='+')
-    p = sub.add_parser('watch', help='read games in the browser, finished or still running')
-    p.add_argument('roots', nargs='*', default=[GAMES], help='folders of games (default: games/)')
+    p = sub.add_parser('watch', help='read games in the browser, finished or still running (http://127.0.0.1:8800)')
+    p.add_argument('games', nargs='?', default=GAMES, help='a folder of games (default: games/)')
     p.add_argument('--port', type=int, default=8800)
     p = sub.add_parser('replay', help='re-read a game from one seat, the public view or omniscient')
     p.add_argument('path')
@@ -133,8 +130,6 @@ def parser():
     p.add_argument('--seed', type=int, default=80000)
     p.add_argument('--out', default=f'games/{PROTOCOL}/f1', help='default: %(default)s')
     p.add_argument('--players', default='10-12')
-    p.add_argument('--script', choices=tuple(SCRIPTS), help='the script to play (default: Trouble Brewing)')
-    p.add_argument('--seating', choices=seating.RULES, help='who sits where (engine/seating.py; default: teams)')
     p = sub.add_parser('tournament', help='run every matchup of a plan at once (resumable)')
     p.add_argument('plan')
     p.add_argument('--dry-run', action='store_true', help='print the commands instead')
@@ -144,7 +139,7 @@ def parser():
     p.add_argument('--claude-code-api-billing', action='store_true',
                    help='pass --claude-code-api-billing to every run the plan launches')
     p = sub.add_parser('supervise', help='watch running batches; pause them on errors, lost turns or overspend')
-    p.add_argument('roots', nargs='+', help='batch directory prefixes, e.g. games/v23/l2')
+    p.add_argument('roots', nargs='+', help='batch directory prefixes, e.g. games/v17/mine')
     p.add_argument('--max-spend', type=float, help='pause if these games cost more than this (USD)')
     p.add_argument('--review-after', type=float, help='exit (without pausing) after this many minutes')
     sub.add_parser('gemini-models', help='list the Gemini models your GEMINI_API_KEY can call')
@@ -166,7 +161,6 @@ def tournament(args):
 def plan(args):
     from .tournament import make_plan
     out = make_plan(json.loads(Path(args.models).read_text()), args.within, args.pairs, args.seed, args.out, args.players)
-    out.update({k: v for k, v in (('script', args.script), ('seating', args.seating)) if v})
     print(json.dumps(out, indent=1))
 
 
@@ -193,8 +187,8 @@ def main(argv=None):
             from .store import fetch
             print(fetch(args.patterns))
         case 'watch':
-            from .reader import serve
-            serve(args.roots, args.port)
+            from .watch import serve
+            serve(args.games, args.port)
         case 'replay':
             from .report import replay
             replay(args.path, args.view, args.thinking)

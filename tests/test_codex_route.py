@@ -221,8 +221,8 @@ class CodexRouteTest(unittest.TestCase):
     def test_whole_game(self):
         out = self.root / 'games'
         args = ['run', '--model', MODEL, '--players', '5', '--days', '1', '--seed', '3', '--private-beats', '1',
-                '--public-beats', '1', '--out', str(out)]
-        with mock.patch.object(runner, 'GAMES', self.root / 'ledger'), contextlib.redirect_stdout(io.StringIO()):
+                '--public-beats', '1', '--waves', '1', '--out', str(out)]
+        with mock.patch.object(cli, 'GAMES', self.root / 'ledger'), contextlib.redirect_stdout(io.StringIO()):
             with mock.patch.object(sys, 'argv', ['clocktower', *args]):
                 cli.main()
         config = json.loads(next(out.rglob('config.json')).read_text())

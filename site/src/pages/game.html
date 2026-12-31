@@ -1,29 +1,24 @@
-<!-- title: Replay: Clocktower Bench | description: Replay one game of Blood on the Clocktower between AI models: the town square, the votes, every whisper, and what each player was really thinking. | nav: games -->
+<!-- title: Game replay: Clocktower Bench | description: A replay of one game of Blood on the Clocktower between AI models: the town square, nominations and votes, and, if you choose, every secret role, private whisper and private reasoning. | nav: games -->
 <div class="game-head">
-  <h1 id="title">Opening the game</h1>
-  <p id="about"></p>
-  <p id="tagline" class="lede" hidden></p>
-  <nav id="moments" aria-label="Key moments" hidden></nav>
-</div>
-<div id="read" hidden>
-  <aside id="stage">
-    <div id="square"></div>
-    <div id="card" hidden></div>
-    <div id="steer">
-      <button type="button" class="btn small" id="prev" title="Back one line (left arrow)">Back</button>
-      <button type="button" class="btn small solid" id="play" title="Play or pause (space)">Play</button>
-      <button type="button" class="btn small" id="next" title="Forward one line (right arrow)">Next</button>
-      <select id="speed" aria-label="Speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
-    </div>
-  </aside>
-  <div id="told">
-    <div id="bar">
-      <nav id="days" aria-label="Days"></nav>
-      <select id="eyes" aria-label="Whose eyes"></select>
-      <label class="check"><input type="checkbox" id="thoughts" checked> Thoughts</label>
-    </div>
-    <div id="page"></div>
+  <div class="wrap">
+    <a class="back" href="games.html">← All games</a>
+    <div id="g-title"><p class="loading">Loading the game…</p></div>
+    <p class="game-meta" id="g-meta"></p>
   </div>
 </div>
-<script src="assets/square.js"></script>
-<script src="assets/replay.js"></script>
+<div class="viewbar" id="toolbar" hidden>
+  <div class="wrap">
+    <div class="daytabs" role="tablist" aria-label="Days" id="daytabs"></div>
+    <div class="viewctl">
+      <label class="toggle" title="Show roles, private whispers, night actions and reasoning"><input type="checkbox" id="secrets"><span class="knob" aria-hidden="true"></span><span>Reveal secrets</span></label>
+      <label class="follow"><span class="sr-only">See the game as</span><select id="follow"><option value="">See as: everyone</option></select></label>
+    </div>
+  </div>
+</div>
+<div class="wrap">
+  <div class="viewer" id="viewer">
+    <div id="day" class="loading">Fetching the game…</div>
+    <aside id="aside"></aside>
+  </div>
+</div>
+<script src="assets/viewer.js"></script>

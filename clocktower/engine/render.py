@@ -31,7 +31,6 @@ def render(ev, viewer, dead=()):
         return None
     k, d = ev['kind'], ev['data']
     nm = lambda n: _name(n, viewer, dead)
-    turned = lambda d: f", to {_name(d['to'], viewer)}" if d.get('to') else ''
     if k in ('intro', 'info', 'notice', 'text'):
         return d['text']
     if k == 'header':
@@ -40,41 +39,20 @@ def render(ev, viewer, dead=()):
         deaths = d['deaths']
         s = d.get('narration') or ''
         tail = (f"Died in the night: {', '.join(deaths)}." if deaths else 'Nobody died in the night.')
-        if d.get('risen'):
-            tail += f" {', '.join(d['risen'])} {'is' if len(d['risen']) == 1 else 'are'} alive again!"
         return (s + ' ' if s else '') + tail
     if k == 'say':
-        return f"{nm(d['speaker'])}{turned(d)}: {d['text']}"
+        return f"{nm(d['speaker'])}: {d['text']}"
     if k == 'whisper':
         to = ', '.join(nm(x) for x in d['to'])
         if viewer in ('storyteller', 'omniscient') or viewer == d['from'] or viewer in d['to']:
             return f"[whisper] {nm(d['from'])} → {to}: {d['text']}"
         return f"[{d['from']} whispered to {', '.join(d['to'])}]"
-    if k == 'meeting':
-        return f"({' and '.join(map(nm, d['players']))} {'go on talking' if d['still'] else 'step aside to talk'}.)"
     if k == 'whisper_log':
         sent = ' · '.join(f"{nm(p)} → {' and '.join(nm(x) for x in to) if to else 'no one'}" for p, to in d['sent'].items())
         return f"Who whispered to whom in private time {d['beat']}: {sent}"
     if k == 'slayer':
         head = f"{nm(d['shooter'])} claims the Slayer's power and shoots at {d['target']}."
         return head + (f" {d['target']} dies!" if d['died'] else ' Nothing happens.')
-    if k == 'gossip':
-        return f"{nm(d['speaker'])} makes a Gossip statement: \"{d['text']}\""
-    if k == 'juggle':
-        return f"{nm(d['speaker'])} juggles: " + ', '.join(f'{x} is the {c}' for x, c in d['guesses'].items()) + '.'
-    if k == 'damsel_guess':
-        return f"{nm(d['speaker'])} publicly guesses that {d['target']} is the Damsel." + (' They are right!' if d['right'] else ' Nothing happens.')
-    if k == 'boom':
-        died = f" {' and '.join([', '.join(d['dead'][:-1])] * (len(d['dead']) > 1) + d['dead'][-1:])} {'dies' if len(d['dead']) == 1 else 'die'}." if d['dead'] else ''
-        return (f"BOOM! {d['player']} was the Boomdandy.{died} Only {', '.join(d['left'])} are still alive. When the countdown ends "
-                'everyone, dead players too, points at one of them, and whoever has the most fingers pointing at them dies.')
-    if k == 'pointing':
-        s = ', '.join(f'{nm(x)} at {t}' for x, t in d['fingers'].items())
-        return f"Everyone points: {s}. " + (f"{d['died']} dies!" if d['died'] else 'It is a tie, and nobody dies.')
-    if k == 'struck':
-        return f"{d['player']} drops dead! The nomination stands."
-    if k == 'last_words':
-        return f"{nm(d['player'])} claims the {d['role']}'s power and chooses {d['target']}."
     if k == 'nominations_open':
         return 'The Storyteller opens nominations.'
     if k == 'nomination':
@@ -82,7 +60,7 @@ def render(ev, viewer, dead=()):
     if k == 'virgin':
         return f"{d['nominator']} is executed immediately! The day ends."
     if k == 'defense':
-        return f"{nm(d['nominee'])} (defense{turned(d)}): {d['text']}" if d['text'] else f"{nm(d['nominee'])} says nothing in their defense."
+        return f"{nm(d['nominee'])} (defense): {d['text']}" if d['text'] else f"{nm(d['nominee'])} says nothing in their defense."
     if k == 'vote':
         ghost = ' (spending their ghost vote)' if d.get('ghost') else ''
         remark = f" — {d['text']}" if d.get('text') else ''
@@ -93,10 +71,6 @@ def render(ev, viewer, dead=()):
                     'tie': ' That ties the leader, so nobody is about to be executed.',
                     'short': ''}[d['outcome']]
     if k == 'execution':
-        if d.get('by') == 'storyteller':
-            return f"The Storyteller executes {d['player']}. The day ends."
-        if d.get('survived'):
-            return f"{d['player']} is executed, but does not die."
         return f"{d['player']} is executed." + ('' if d['died'] else ' (They were already dead.)')
     if k == 'no_execution':
         return 'Nobody is executed today.'
@@ -117,12 +91,6 @@ def render(ev, viewer, dead=()):
         return f"[{d['player']} dies: {d.get('cause', '')}]"
     if k == 'becomes':
         return f"[{d['player']} is now the {d['character']}]"
-    if k == 'turns':
-        return f"[{d['player']} is now {d['team']} ({d['cause']})]"
-    if k == 'revived':
-        return f"[{d['player']} is alive again ({d['cause']})]"
-    if k == 'st_note':
-        return f"[storyteller] {d['text']}"
     if k == 'thinking':
         return '\n'.join('    > ' + line for line in f"💭 {d['player']}: {d['text']}".split('\n'))
     return f"[{k}] {d}"

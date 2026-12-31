@@ -15,7 +15,7 @@ from ..llm import Reply
 
 @dataclass
 class Request:
-    kind: str                   # night | ravenkeeper | last_words | beat | nominate | defense | comment | vote
+    kind: str                   # night | ravenkeeper | beat | nominate | defense | comment | vote
     prompt: str
     day: int
     beat: int | None = None
@@ -23,8 +23,6 @@ class Request:
     options: list = field(default_factory=list)   # legal targets / nominees
     alive: bool = True
     mode: str = ''              # 'private' (whispers only) or 'public' (speech only)
-    optional: bool = False      # a night choice the player may decline (no targets)
-    characters: list = field(default_factory=list)  # legal values of `character`, when one is asked for
 
 
 class ModelSeat:
@@ -44,24 +42,17 @@ LINES = ['I have info, will share soon.', 'Who wants to claim first?', 'I trust 
 
 
 class RandomSeat:
-    """Plays legal random moves. For tests only. Given a `script` with abilities used out
-    loud (schema.py), it claims one on a tenth of its turns."""
+    """Plays legal random moves. For tests only."""
 
-    def __init__(self, name, rng: random.Random, names, script=None):
-        self.name, self.rng, self.names, self.script = name, rng, names, script
+    def __init__(self, name, rng: random.Random, names):
+        self.name, self.rng, self.names = name, rng, names
 
     async def act(self, text, request: Request) -> Reply:
         r, others = self.rng, [n for n in self.names if n != self.name]
         a = {'say': '', 'whispers': [], 'nominate': None, 'vote': None, 'targets': [],
-             'slayer_shot': None, 'character': None, 'gossip': None}
-        if request.kind == 'point':
-            a['targets'] = [r.choice(request.options)]
-        elif request.kind in ('night', 'ravenkeeper'):
-            if not (request.optional and r.random() < 0.6):
-                a['targets'] = r.sample(request.options, min(request.n_targets, len(request.options)))
-                a['character'] = r.choice(request.characters) if request.characters else None
-        elif request.kind == 'last_words':
-            if r.random() < 0.5: a['targets'] = [r.choice(request.options)]
+             'slayer_shot': None}
+        if request.kind in ('night', 'ravenkeeper'):
+            a['targets'] = r.sample(request.options, min(request.n_targets, len(request.options)))
         elif request.kind == 'beat':
             if r.random() < 0.5: a['say'] = r.choice(LINES)
             if r.random() < 0.3: a['whispers'] = [{'to': [r.choice(others)], 'text': 'psst, what are you?'}]
@@ -76,14 +67,6 @@ class RandomSeat:
             a['say'] = 'I am good, I promise.'
         elif request.kind == 'vote':
             a['vote'] = r.random() < 0.5
-        spoken = {'gossip', 'juggle', 'ask_storyteller', 'damsel_guess', 'puzzle_guess'} & set(self.script.fields if self.script else ())
-        if spoken and request.mode and r.random() < 0.1:
-            guess = {'player': r.choice(others), 'character': r.choice(self.script.all)}
-            text = f"{guess['player']} is {r.choice(['evil', 'good', guess['character']])}"
-            field = r.choice(sorted(spoken))
-            a[field] = [guess] if field == 'juggle' else guess['player'] if field.endswith('_guess') else text
-        if a['say'] and request.mode == 'public' and r.random() < 0.3:
-            a['turn_to'] = r.choice(others)
         return Reply(a)
 
 
@@ -99,7 +82,7 @@ class ScriptedStoryteller:
 
 
 class HumanSeat:
-    """Waits for a move submitted through the web UI (clocktower/play). `timeout` (seconds, optional) passes
+    """Waits for a move submitted through the web UI (see play/table.py). `timeout` (seconds, optional) passes
     the turn when nobody answers in time, the way a seat that says nothing passes; so does `away()`
     turning true (the player's page has stopped checking in), so a closed tab never stalls the table."""
 

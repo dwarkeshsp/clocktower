@@ -12,12 +12,10 @@ predict what the good players believe (a theory-of-mind read that can be scored 
 good seats' answers).
 """
 from __future__ import annotations
-import json
 import re
+import json
 from collections import defaultdict
 from pathlib import Path
-
-from .characters import EVERY_DEMON as DEMONS
 
 HEAD = ('[A survey from the game organisers, outside the game. This is not a turn: nothing you write here '
         'reaches any player or the Storyteller, and the game continues as if it had never been asked. '
@@ -102,7 +100,7 @@ def load(path, names=(), events=()):
         dead = {r['player'] for r in rs if r.get('alive') is False}
         if point == 'nominations':
             dead.update(dead_at.get(day, ()))
-        demons = [n for n, t in truth.items() if t['character'] in DEMONS
+        demons = [n for n, t in truth.items() if t['character'] == 'Imp'
                   and t.get('alive', True) and n not in dead]
         demon = demons[0] if len(demons) == 1 else None
         for r in rs:
