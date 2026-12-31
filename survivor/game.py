@@ -5,8 +5,8 @@ import json
 import random
 from collections import Counter
 from pathlib import Path
-from clocktower.engine.pace import clip
 from . import prompts as P
+from .text import clip
 from .world import CAMPS, DIE, FINAL, IDOLS_END, MERGE, SPOTS, SWAP
 
 
