@@ -11,7 +11,8 @@ from pathlib import Path
 from unittest import mock
 
 from clocktower.llm import BudgetExceeded, NO_LIMIT, OpenAIConversation
-from clocktower.web import PlayLedger, Settings, Store, today
+from clocktower.play.settings import Settings
+from clocktower.play.store import PlayLedger, Store, today
 
 
 class BudgetTest(unittest.TestCase):
@@ -59,11 +60,11 @@ class BudgetTest(unittest.TestCase):
         before = datetime(2026, 11, 5, 15, 59, 59, tzinfo=timezone.utc).timestamp()
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / 'spend.db'
-            with mock.patch('clocktower.web.time.time', return_value=before):
+            with mock.patch('clocktower.play.store.time.time', return_value=before):
                 store = Store(path)
                 reservation = self.ledger(store, daily=1).reserve(1, 'seat')
                 store.db.close()
-            with mock.patch('clocktower.web.time.time', return_value=before + 2):
+            with mock.patch('clocktower.play.store.time.time', return_value=before + 2):
                 store = Store(path)
                 with self.assertRaises(BudgetExceeded):
                     self.ledger(store, game='new', daily=1).reserve(.1, 'seat')
@@ -75,9 +76,9 @@ class BudgetTest(unittest.TestCase):
     def test_singapore_boundary_and_previous_spend(self):
         midnight = datetime(2026, 11, 5, 16, tzinfo=timezone.utc).timestamp()
         store = Store()
-        with mock.patch('clocktower.web.time.time', return_value=midnight - .01):
+        with mock.patch('clocktower.play.store.time.time', return_value=midnight - .01):
             store.add_spend('old', 'old', 30, 'house')
-        with mock.patch('clocktower.web.time.time', return_value=midnight + .01):
+        with mock.patch('clocktower.play.store.time.time', return_value=midnight + .01):
             self.assertEqual(today('Asia/Singapore'), midnight)
             self.ledger(store).reserve(.1, 'seat')
             self.assertAlmostEqual(store.spent(today('Asia/Singapore'), 'house'), .1)
@@ -85,11 +86,11 @@ class BudgetTest(unittest.TestCase):
     def test_monthly_period_counts_since_the_first(self):
         first = datetime(2026, 11, 1, tzinfo=timezone.utc).timestamp()
         store = Store()
-        with mock.patch('clocktower.web.time.time', return_value=first - 1):
+        with mock.patch('clocktower.play.store.time.time', return_value=first - 1):
             store.add_spend('oct', 'oct', 50, 'house')
-        with mock.patch('clocktower.web.time.time', return_value=first + 4 * 86400):
+        with mock.patch('clocktower.play.store.time.time', return_value=first + 4 * 86400):
             store.add_spend('nov', 'nov', 7, 'house')
-        with mock.patch('clocktower.web.time.time', return_value=first + 9 * 86400):
+        with mock.patch('clocktower.play.store.time.time', return_value=first + 9 * 86400):
             self.assertEqual(today('UTC', 'month'), first)
             self.assertEqual(store.spent(today('UTC', 'month'), 'house'), 7)
             self.assertEqual(store.spent(today('UTC'), 'house'), 0)

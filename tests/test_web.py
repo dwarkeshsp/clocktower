@@ -1,4 +1,4 @@
-"""The multiplayer table (web.py): lobby rules, seat assignment, whole games played by people through the
+"""The multiplayer table (clocktower/play): lobby rules, seat assignment, whole games played by people through the
 API against practice bots, persistence across a restart, spend caps, own-key handling, rate limits and the
 HTTP layer. No API calls: AI seats are `random` bots and costs are faked."""
 import argparse
@@ -18,14 +18,17 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-import clocktower.web as web
-from clocktower.agents import HumanSeat, Request
-from clocktower.characters import SCRIPTS
-from clocktower.check_play import PlayCheck
-from clocktower.game import Game
+from clocktower.engine.agents import HumanSeat, Request
+from clocktower.engine.characters import SCRIPTS
+from clocktower.play.check import PlayCheck
+from clocktower.engine.game import Game
 from clocktower.llm import BudgetExceeded
-from clocktower.state import Grimoire
-from clocktower.web import Hub, PlayLedger, RateLimited, Settings, Table, assign, clean, evil_seats, redact, run_game
+from clocktower.engine.state import Grimoire
+from clocktower.play import server, settings, table
+from clocktower.play.server import Hub
+from clocktower.play.settings import Settings, redact
+from clocktower.play.store import PlayLedger
+from clocktower.play.table import RateLimited, Table, assign, clean, evil_seats, run_game
 
 # No test may reach a paid API: the house keys are taken out of the environment for this module (a test
 # that needs the server to "have" a key patches in a fake one, with a runner that plays no model).
@@ -140,13 +143,13 @@ class LobbyTest(unittest.TestCase):
         t = Table(args())
         tok = t.join('  <img src=x onerror=alert(1)>\u0000‮  long name that goes on and on ', 'good')
         name = t.people[tok]['name']
-        self.assertLessEqual(len(name), web.NAME_LEN)
+        self.assertLessEqual(len(name), settings.NAME_LEN)
         self.assertNotIn('\u0000', name)
         with self.assertRaises(ValueError):
             t.join(' \u0000 ', 'good')
         a = clean({'say': 'x' * 10_000, 'whispers': [{'to': ['A', 'B', 'C', 'D'], 'text': 'hi\u0007'}, {'to': ['E']}],
                    'vote': 'yes', 'targets': 'Alex', 'nominate': ['x']})
-        self.assertEqual(len(a['say']), web.TEXT_LEN)
+        self.assertEqual(len(a['say']), settings.TEXT_LEN)
         self.assertEqual(a['whispers'], [{'to': ['A', 'B', 'C'], 'text': 'hi'}])
         self.assertIsNone(a['vote'])
         self.assertEqual(a['targets'], [])
@@ -273,7 +276,7 @@ class PaceTest(unittest.TestCase):
         self.assertEqual(Table(args()).config['effort'], 'high')  # an explicit --effort wins over the setting
 
     def test_the_engine_is_given_the_tables_effort(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch('clocktower.cli.play_one') as play_one:
+        with tempfile.TemporaryDirectory() as d, mock.patch('clocktower.runner.play_one') as play_one:
             async def fake(a_, seed, out, env, humans=None, serve=None):
                 return vars(a_)
             play_one.side_effect = fake
@@ -293,7 +296,7 @@ class PaceTest(unittest.TestCase):
         """The benchmark commands keep --effort low; only `play` leaves it to the play server."""
         from clocktower import cli
         got = {}
-        with mock.patch('clocktower.web.main', side_effect=lambda a_: got.update(play=a_.effort)), \
+        with mock.patch('clocktower.play.server.main', side_effect=lambda a_: got.update(play=a_.effort)), \
                 mock.patch.object(cli, 'run_batch', new=lambda a_: got.update(run=a_.effort)), \
                 mock.patch.object(cli.asyncio, 'run', new=lambda x: None):
             cli.main(['play'])
@@ -301,7 +304,7 @@ class PaceTest(unittest.TestCase):
             cli.main(['play', '--effort', 'high'])
         self.assertEqual(got['run'], 'low')
         self.assertEqual(got['play'], 'high')
-        with mock.patch('clocktower.web.main', side_effect=lambda a_: got.update(play=a_.effort)):
+        with mock.patch('clocktower.play.server.main', side_effect=lambda a_: got.update(play=a_.effort)):
             cli.main(['play'])
         self.assertIsNone(got['play'])
 
@@ -361,7 +364,7 @@ class StallTest(unittest.TestCase):
     def test_absent_player_and_host_end(self):
         """A player whose page never checks in passes (no stall); the host can end the game early."""
         with tempfile.TemporaryDirectory() as d:
-            old, web.AWAY = web.AWAY, 1
+            old, table.AWAY = table.AWAY, 1
             try:
                 t = Table(args(d))
                 a = t.join('Ann', 'good')
@@ -380,7 +383,7 @@ class StallTest(unittest.TestCase):
                 self.assertTrue(wait(lambda: t.status == 'over', 30))
                 self.assertEqual(t.state(a, 0)['reveal']['reason'], 'The host ended the game.')
             finally:
-                web.AWAY = old
+                table.AWAY = old
 
 
 def hub(d, runner=None, model='random', **kw):
@@ -397,7 +400,7 @@ class PersistenceTest(unittest.TestCase):
         def fixed_seats(people, players, rng):
             return assign(people, players, random.Random(0))
 
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(web, 'assign', side_effect=fixed_seats):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(table, 'assign', side_effect=fixed_seats):
             h1 = hub(d)
             t = h1.create('1.2.3.4')
             a, b = t.join('Ann', 'good'), t.join('Bo', 'any')
@@ -669,7 +672,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 """
 
     def page(self, script):
-        js = (web.PAGE / 'table.js').read_text()
+        js = (server.PAGE / 'table.js').read_text()
         js = js[:js.index('// ---------------------------------------------------------------- turn alerts')]
         js = js.replace('async function api(', 'let api = async function (', 1)
         tail = 'function alertTurn() {}\nfunction renderReveal() {}\n'
@@ -775,11 +778,11 @@ class ReadsTest(unittest.TestCase):
                     {'player': 'Dee', 'team': 'evil', 'day': 2, 'players': {'Bo': {'evil': 0.9, 'demon': 0.9, 'character': 'x'}}},
                     {'player': 'Bo', 'team': 'good', 'day': 2, 'players': {'Alex': {'evil': 1.0}}}]
             (Path(d) / 'probes.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in rows) + 'not json\n')
-            r = web.reads(d, {'Bo'})
+            r = table.reads(d, {'Bo'})
             self.assertEqual(set(r), {'Bo'})
             self.assertAlmostEqual(r['Bo']['evil'], 0.5)  # Alex's last read and Cy's; evil seats and humans skipped
             self.assertEqual([b['seat'] for b in r['Bo']['by']], ['Alex', 'Cy'])
-            self.assertEqual(web.reads(d, set()), {})
+            self.assertEqual(table.reads(d, set()), {})
 
 
 class LimitsTest(unittest.TestCase):
@@ -820,7 +823,7 @@ class LimitsTest(unittest.TestCase):
             self.assertEqual(h.running(), [second])
 
     def test_bucket(self):
-        b = web.Bucket(rate=1, burst=3)
+        b = server.Bucket(rate=1, burst=3)
         self.assertEqual([b.allow('ip', 100.0) for _ in range(4)], [True, True, True, False])
         self.assertTrue(b.allow('ip', 101.5))
         self.assertTrue(b.allow('other', 101.5))
@@ -862,7 +865,7 @@ class HTTPTest(unittest.TestCase):
     def setUpClass(cls):
         cls.dir = tempfile.TemporaryDirectory()
         cls.hub = hub(cls.dir.name)
-        cls.server = web.serve(cls.hub, '127.0.0.1', 0, sweep_every=3600)
+        cls.server = server.serve(cls.hub, '127.0.0.1', 0, sweep_every=3600)
         cls.base = f'http://127.0.0.1:{cls.server.server_address[1]}'
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
 
@@ -882,15 +885,15 @@ class HTTPTest(unittest.TestCase):
 
     def test_hourly_check_starts_and_ends_a_real_practice_game(self):
         check = PlayCheck(self.base, poll_interval=0.1)
-        with mock.patch.object(web, 'assign', side_effect=lambda people, players, rng: assign(people, players, random.Random(0))):
+        with mock.patch.object(table, 'assign', side_effect=lambda people, players, rng: assign(people, players, random.Random(0))):
             check.run()
-        table = self.hub.get(check.table)
-        self.assertEqual(table.status, 'over')
-        self.assertEqual(table.ended, 'host')
-        self.assertIsNone(table.paid_by)
-        self.assertEqual((table.config['good_model'], table.config['evil_model']), ('random', 'random'))
-        self.assertTrue(table.state(check.token, 0)['seated'])
-        self.assertNotIn(table, self.hub.running())
+        t = self.hub.get(check.table)
+        self.assertEqual(t.status, 'over')
+        self.assertEqual(t.ended, 'host')
+        self.assertIsNone(t.paid_by)
+        self.assertEqual((t.config['good_model'], t.config['evil_model']), ('random', 'random'))
+        self.assertTrue(t.state(check.token, 0)['seated'])
+        self.assertNotIn(t, self.hub.running())
 
     def test_flow(self):
         code, _, body = self.call('/healthz')
@@ -917,7 +920,7 @@ class HTTPTest(unittest.TestCase):
         self.assertEqual(self.call(f'/api/t/{tid}/join', raw=b'[1, 2]')[0], 400)
         self.assertEqual(self.call(f'/api/t/{tid}/me', {'name': 'x'}, {'X-Token': token, 'Origin': 'https://evil.example'})[0], 403)
         self.assertEqual(self.call(f'/api/t/{tid}/me', {'name': 'x'}, {'X-Token': token, 'Origin': self.base})[0], 200)
-        self.assertEqual(self.call('/../web.py')[0], 404)
+        self.assertEqual(self.call('/../server.py')[0], 404)
         js = self.call('/table.js')[2].decode()
         self.assertIn('const esc', js)
 
@@ -940,7 +943,7 @@ class HTTPTest(unittest.TestCase):
         self.assertEqual(self.call('/fonts/OFL.txt')[0], 404)  # only the listed types are served
 
     def test_post_rate_limit(self):
-        old, self.hub.posts = self.hub.posts, web.Bucket(1, 5)
+        old, self.hub.posts = self.hub.posts, server.Bucket(1, 5)
         try:
             codes = [self.call('/api/t/nosuchtable1/join', {'name': 'a', 'team': 'good'})[0] for _ in range(8)]
             self.assertIn(429, codes)
@@ -952,7 +955,7 @@ class HTTPTest(unittest.TestCase):
 class TablePollTest(unittest.TestCase):
     def test_overlapping_polls_paint_each_event_once(self):
         """submit() polls while the timer's poll is in flight: both ask for the same events, one may paint them."""
-        js = (web.PAGE / 'table.js').read_text()
+        js = (server.PAGE / 'table.js').read_text()
         poll = js[js.index('let tableTimer = null;'):js.index('// ---------------------------------------------------------------- derived')]
         script = """
 const painted = [], replies = [], el = { scrollHeight: 0, scrollTop: 0, clientHeight: 0 };

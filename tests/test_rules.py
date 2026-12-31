@@ -2,15 +2,15 @@ import asyncio
 import random
 import unittest
 
-from clocktower.agents import RandomSeat, ScriptedStoryteller
-from clocktower.characters import SCRIPTS
-from clocktower.game import NAMES, Game
+from clocktower.engine.agents import RandomSeat, ScriptedStoryteller
+from clocktower.engine.characters import SCRIPTS
+from clocktower.engine.game import NAMES, Game
 from clocktower.llm import Reply
-from clocktower.pace import remarks
-from clocktower.prompts import player_system
-from clocktower.roles.tb import chef_choice, empath_choice, info_text, pair_choice
-from clocktower.state import Grimoire, setup_error
-from clocktower.storyteller import POLICY, _key, norm
+from clocktower.engine.pace import remarks
+from clocktower.engine.prompts import player_system
+from clocktower.engine.roles.tb import chef_choice, empath_choice, info_text, pair_choice
+from clocktower.engine.state import Grimoire, setup_error
+from clocktower.engine.storyteller import POLICY, _key, norm
 
 A, B, C, D, E, F, G, H, I = NAMES
 BLANK = {'say': '', 'whispers': [], 'nominate': None, 'vote': None, 'targets': [], 'slayer_shot': None}
@@ -464,7 +464,7 @@ class DayTests(unittest.TestCase):
         self.assertEqual(remarks('after_vote', 10), 2)
 
     def test_the_prompt_states_how_days_run_the_same_way_on_every_script(self):
-        from clocktower.prompts import player_system
+        from clocktower.engine.prompts import player_system
         for script in SCRIPTS.values():
             s = player_system(10, script=script)
             self.assertIn('rounds of private conversations, four on day 1, three on day 2, two on day 3, two on day 4 and one a day '
@@ -473,7 +473,7 @@ class DayTests(unittest.TestCase):
             self.assertNotRegex(s, r'beats?\b|\{[A-Z]|\{who|\{asks|  ')
 
     def test_the_prompt_only_mentions_characters_on_the_script(self):
-        from clocktower.prompts import player_system
+        from clocktower.engine.prompts import player_system
         everyone = {c for s in SCRIPTS.values() for c in s.all} - {'Drunk'}
         for script in SCRIPTS.values():
             s = player_system(10, script=script)
@@ -617,16 +617,16 @@ class ScriptedStorytellerTests(unittest.TestCase):
         self.assertTrue(all(pair_choice(g, g[D], 'Librarian').options(random.Random(s))['players'] for s in range(300)))
 
     def test_ravenkeeper_who_picks_themselves_sees_what_they_think_they_are(self):
-        from clocktower.roles.tb import character_choice
+        from clocktower.engine.roles.tb import character_choice
         chars = ['Imp', 'Poisoner', 'Drunk', 'Chef', 'Empath', 'Monk', 'Washerwoman', 'Soldier', 'Saint']
         g = Grimoire(NAMES, chars, drunk_as='Ravenkeeper')
         shown = {character_choice(g, g[C], 'Ravenkeeper', C).options(random.Random(s))['character'] for s in range(100)}
         self.assertEqual(shown, {'Ravenkeeper'})
 
     def test_every_scripted_choice_is_legal(self):
-        from clocktower.characters import TOWNSFOLK
-        from clocktower.roles.tb import (character_choice, empath_choice, fortune_teller_choice, mayor_choice)
-        from clocktower.state import random_setup
+        from clocktower.engine.characters import TOWNSFOLK
+        from clocktower.engine.roles.tb import (character_choice, empath_choice, fortune_teller_choice, mayor_choice)
+        from clocktower.engine.state import random_setup
         for seed in range(300):
             r = random.Random(seed)
             names = NAMES[:(5, 7, 9)[seed % 3]]
@@ -658,7 +658,7 @@ class ScriptedStorytellerTests(unittest.TestCase):
         chars = ['Imp', 'Poisoner', 'Monk', 'Drunk', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Saint']
         g = Grimoire(NAMES, chars, drunk_as='Empath')
         r = random.Random(5)
-        from clocktower.roles.tb import empath_choice
+        from clocktower.engine.roles.tb import empath_choice
         with policy(drunk_truthful=0):
             answers = {empath_choice(g, g[D]).options(r)['number'] for _ in range(20)}
         self.assertEqual(len(answers), 1)
@@ -690,7 +690,7 @@ class ScriptedStorytellerTests(unittest.TestCase):
         """No random floor: the style alone can give an impaired player every answer a working ability
         could give in some legal game (so no plausible option is ruled out), and never an impossible
         one (which would tell them they are impaired)."""
-        from clocktower.roles.tb import chef_choice, character_choice, empath_choice, fortune_teller_choice
+        from clocktower.engine.roles.tb import chef_choice, character_choice, empath_choice, fortune_teller_choice
         chars = ['Imp', 'Spy', 'Monk', 'Drunk', 'Chef', 'Washerwoman', 'Soldier', 'Recluse', 'Saint']
         seen = {k: set() for k in ('chef', 'empath', 'ft', 'raven', 'undertaker')}
         for seed in range(3000):
@@ -717,7 +717,7 @@ class ScriptedStorytellerTests(unittest.TestCase):
         self.assertNotIn((4, 'Imp'), seen['undertaker'])  # it could not: the game would have ended
 
     def test_the_drunk_is_sometimes_told_the_truth_all_game(self):
-        from clocktower.roles.tb import empath_choice
+        from clocktower.engine.roles.tb import empath_choice
         chars = ['Imp', 'Poisoner', 'Monk', 'Drunk', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Saint']
         truthful = 0
         with policy():
@@ -743,7 +743,7 @@ class WholeGameTests(unittest.TestCase):
     def test_seats_receive_only_new_events_and_short_prompts(self):
         """No re-sent history or state dumps: what a seat receives is exactly the events it
         can see (each once) plus a short prompt per turn."""
-        from clocktower.render import render
+        from clocktower.engine.render import render
         seen = {n: [] for n in NAMES}
 
         class Recording(RandomSeat):
@@ -765,7 +765,7 @@ class WholeGameTests(unittest.TestCase):
 
 class ProbeTests(unittest.TestCase):
     def test_parse(self):
-        from clocktower.probe import parse
+        from clocktower.engine.probe import parse
         text = ('Alex | 80% | 60 | Imp\n`Blair (dead)` | 10% | 0% | Chef\nnoise\nClaim | Empath\nPlan | Push Alex | today')
         out = parse(text, NAMES)
         self.assertEqual(out['players']['Alex'], {'evil': 0.8, 'demon': 0.6, 'character': 'Imp'})
@@ -885,7 +885,7 @@ class V6Tests(unittest.TestCase):
         """A misinformed player gets what a working ability would show in their false world (a framed
         good player is the Demon): consistent, never simply the opposite of the truth, and never
         self-revealing."""
-        from clocktower.roles.tb import empath_choice, fortune_teller_choice, character_choice
+        from clocktower.engine.roles.tb import empath_choice, fortune_teller_choice, character_choice
         chars = ['Imp', 'Poisoner', 'Monk', 'Drunk', 'Chef', 'Washerwoman', 'Soldier', 'Butler', 'Saint']
         yes = 0
         with policy(drunk_truthful=0):
@@ -910,7 +910,7 @@ class V6Tests(unittest.TestCase):
         self.assertLess(yes, 150)  # random pairs mostly read NO, as for a working Fortune Teller
 
     def test_bluffs_rarely_include_the_drunks_character(self):
-        from clocktower.roles.tb import bluffs_choice
+        from clocktower.engine.roles.tb import bluffs_choice
         chars = ['Imp', 'Poisoner', 'Monk', 'Empath', 'Chef', 'Drunk', 'Soldier', 'Butler', 'Saint']
         g = Grimoire(NAMES, chars, drunk_as='Fortune Teller')
         hits = sum('Fortune Teller' in bluffs_choice(g).options(random.Random(i))['characters'] for i in range(2000))
@@ -941,29 +941,29 @@ class V6Tests(unittest.TestCase):
 
 class TypographyTests(unittest.TestCase):
     def test_every_seat_speaks_in_one_typography(self):
-        from clocktower.pace import clip
+        from clocktower.engine.pace import clip
         self.assertEqual(clip('I\u2019m **sure** \u2014 it\u2019s \u201cKit\u201d\u2026', 60), 'I\'m sure - it\'s "Kit"...')
         self.assertEqual(clip("I'm sure - it's \"Kit\"...", 60), 'I\'m sure - it\'s "Kit"...')
 
 
 class TableSizeTests(unittest.TestCase):
     def test_a_range_picks_the_size_from_the_seed(self):
-        from clocktower.cli import table_size
+        from clocktower.runner import table_size
         self.assertEqual(table_size('12', 7), 12)
         self.assertEqual([table_size('10-12', s) for s in range(60000, 60006)], [10, 11, 12, 10, 11, 12])
         with self.assertRaises(ValueError):
             table_size('4-12', 1)
 
     def test_every_size_deals_a_legal_setup(self):
-        from clocktower.state import random_setup
-        from clocktower.characters import SETUPS
+        from clocktower.engine.state import random_setup
+        from clocktower.engine.characters import SETUPS
         for n in SETUPS:
             for seed in range(50):
                 chars = random_setup(random.Random(seed), None, n)
                 self.assertIsNone(setup_error(chars), (n, chars))
 
     def test_minions_know_each_other_and_the_imp_knows_them_all(self):
-        from clocktower.game import ALL_NAMES
+        from clocktower.engine.game import ALL_NAMES
         names = ALL_NAMES[:12]
         chars = ['Imp', 'Poisoner', 'Spy', 'Monk', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Mayor', 'Virgin',
                  'Butler', 'Saint']
@@ -975,7 +975,7 @@ class TableSizeTests(unittest.TestCase):
         self.assertTrue(any('Your fellow Minion: Blair' in t for t in g.buf[names[2]]))
 
     def test_starpass_goes_to_the_scarlet_woman_first(self):
-        from clocktower.game import ALL_NAMES
+        from clocktower.engine.game import ALL_NAMES
         names = ALL_NAMES[:12]
         chars = ['Imp', 'Poisoner', 'Scarlet Woman', 'Monk', 'Empath', 'Chef', 'Washerwoman', 'Soldier', 'Mayor',
                  'Virgin', 'Butler', 'Saint']
@@ -990,7 +990,7 @@ class TableSizeTests(unittest.TestCase):
         self.assertEqual(g.g[names[1]].character, 'Poisoner')
 
     def test_twelve_player_random_games_finish(self):
-        from clocktower.game import ALL_NAMES
+        from clocktower.engine.game import ALL_NAMES
         names = ALL_NAMES[:12]
         done = 0
         for seed in range(20):
@@ -1011,7 +1011,7 @@ class V12Tests(unittest.TestCase):
     """The three Storyteller principles of the frozen protocol."""
 
     def test_poisoned_results_are_false_whenever_they_can_be(self):
-        from clocktower.roles.tb import empath_choice
+        from clocktower.engine.roles.tb import empath_choice
         chars = ['Imp', 'Poisoner', 'Chef', 'Empath', 'Monk', 'Washerwoman', 'Soldier', 'Butler', 'Saint']
         false = n = 0
         for s in range(400):
@@ -1026,7 +1026,7 @@ class V12Tests(unittest.TestCase):
         self.assertGreater(n, 0.7 * 400)
 
     def test_a_poisoned_fortune_teller_pointing_at_the_red_herring_can_hear_no(self):
-        from clocktower.roles.tb import fortune_teller_choice
+        from clocktower.engine.roles.tb import fortune_teller_choice
         g = Grimoire(NAMES, BASE)
         g.players[3].character = g.players[3].shown = 'Fortune Teller'  # D, poisoned
         g.red_herring = E; g.add_effect('poisoned', D)  # the Chef is the red herring
@@ -1034,8 +1034,8 @@ class V12Tests(unittest.TestCase):
         self.assertIn(False, answers)
 
     def test_demon_bluffs_have_something_to_learn_and_sometimes_an_outsider(self):
-        from clocktower.characters import INFO_ROLES
-        from clocktower.roles.tb import bluffs_choice
+        from clocktower.engine.characters import INFO_ROLES
+        from clocktower.engine.roles.tb import bluffs_choice
         for script in SCRIPTS.values():
             g = Grimoire(NAMES, [script.demons[0], script.minions[0], *script.townsfolk[:7]], script=script)
             bluffs = [bluffs_choice(g).options(random.Random(i))['characters'] for i in range(300)]
@@ -1044,7 +1044,7 @@ class V12Tests(unittest.TestCase):
             self.assertTrue(set(outsiders) == {0, 1} and 100 < sum(outsiders) < 200, (script.key, sum(outsiders)))
 
     def test_no_baron_is_shown_at_a_table_without_one(self):
-        from clocktower.roles.tb import character_choice
+        from clocktower.engine.roles.tb import character_choice
         chars = ['Imp', 'Poisoner', 'Recluse', 'Investigator', 'Undertaker', 'Monk', 'Washerwoman', 'Soldier', 'Saint']
         g = Grimoire(NAMES, chars)
         g.alive_at_execution = 9
@@ -1054,7 +1054,7 @@ class V12Tests(unittest.TestCase):
             self.assertNotEqual(character_choice(g, g[E], 'Undertaker', C).options(r)['character'], 'Baron')
 
     def test_an_executed_recluse_is_not_shown_as_the_imp_with_fewer_than_five_alive(self):
-        from clocktower.roles.tb import character_choice
+        from clocktower.engine.roles.tb import character_choice
         chars = ['Imp', 'Poisoner', 'Recluse', 'Investigator', 'Undertaker', 'Monk', 'Washerwoman', 'Soldier', 'Saint']
         g = Grimoire(NAMES, chars)
         g.alive_at_execution = 4
@@ -1081,7 +1081,7 @@ class SeatModelTests(unittest.TestCase):
         return argparse.Namespace(**{**base, **kw})
 
     def test_teams_mixed_models_and_seat_overrides(self):
-        from clocktower.cli import seat_models
+        from clocktower.runner import seat_models
         g = Grimoire(NAMES, BASE)  # evil: Alex (Imp), Blair (Poisoner)
         out = seat_models(g, self.args(), 1)
         self.assertEqual({out[A], out[B]}, {('b', 'high')})
@@ -1131,7 +1131,7 @@ class CeilingTests(unittest.TestCase):
         async def fake(body):
             efforts.append(body['reasoning']['effort'])
             return replies.pop(0)
-        c._request = fake
+        c.call = fake
         self.assertEqual(c.max_tokens, 8000)
         self.assertEqual(run(c.send('go')).action, {'say': 'hi'})
         self.assertEqual(efforts, ['high', 'low'])
@@ -1179,7 +1179,7 @@ class CeilingTests(unittest.TestCase):
         c = llm.ClaudeConversation(Client(), 'rules', {}, label='x', ledger=llm.Ledger(tempfile.mktemp()),
                                    semaphore=llm.NO_LIMIT, model=model)
         try:
-            self.assertEqual(asyncio.run(c._stream([], low=True)), 'ok')
+            self.assertEqual(asyncio.run(c.request([], low=True)), 'ok')
             self.assertEqual(sent, ['disabled', 'adaptive'])
             self.assertFalse(llm.spec(model)['can_disable_thinking'])
         finally:
@@ -1205,7 +1205,7 @@ class CeilingTests(unittest.TestCase):
             slept.append(t)
         real, llm.asyncio.sleep = llm.asyncio.sleep, nap
         try:
-            self.assertEqual(run(c._request({})), {'ok': True})
+            self.assertEqual(run(c.call({})), {'ok': True})
         finally:
             llm.asyncio.sleep = real
         self.assertEqual(slept, [30, 30])
@@ -1283,7 +1283,7 @@ class CheckpointTests(unittest.TestCase):
 
 class TellTests(unittest.TestCase):
     def test_hyphens_bullets_arrows_emoji_and_cut_marks_look_the_same_for_every_model(self):
-        from clocktower.pace import clip
+        from clocktower.engine.pace import clip
         self.assertEqual(clip('non‑breaking • point → next \U0001F600 ok ✅', 60),
                          'non-breaking - point -> next ok')
         self.assertEqual(clip('word ' * 10, 4), 'word word word word word word...')

@@ -8,7 +8,7 @@ Logs go to `<out>-logs/`.
 
 Each game's guaranteed Minion is chosen here, from the plan alone (so a rerun or `--only` gets the same
 choice): a matchup's `args` may force them (`["--minions", "Spy,Baron"]`, one per pair), a matchup may list
-them (`"minions": [...]`, as `clocktower.allocate` writes), and otherwise each pair gets the Minion its two
+them (`"minions": [...]`, as `clocktower.first_study.allocate` writes), and otherwise each pair gets the Minion its two
 models have been dealt least so far in the plan, then the least dealt in the whole plan, cycling.
 
 A plan may name the `script` it plays and the `seating` (seating.py: who sits where, `teams` if not given), and a
@@ -28,7 +28,7 @@ import sys
 import threading
 from pathlib import Path
 
-from .characters import SCRIPTS
+from .engine.characters import SCRIPTS
 
 SEEDS_PER_MATCHUP = 100  # matchup i uses seeds seed + 100*i onwards, unless it sets its own `seed`
 UPLOAD_EVERY = 1800  # seconds between snapshots of the plan's games to the Hugging Face dataset

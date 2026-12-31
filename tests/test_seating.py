@@ -3,8 +3,8 @@ import random
 import unittest
 from collections import Counter
 
-from clocktower import seat_ratings
-from clocktower.seating import seat
+from clocktower import ratings
+from clocktower.engine.seating import seat
 
 GOOD, EVIL = [f'g{i}' for i in range(8)], ['e0', 'e1', 'e2']
 
@@ -37,9 +37,9 @@ class SeatingTests(unittest.TestCase):
             s = seat(rule, GOOD, EVIL, good, evil, k)
             team = Counter(s[x] for x in GOOD)
             edge = sum(true[m] * n for m, n in team.items()) / 8 - true[evil] - 60 + (100 if rule == 'teams' else 0)
-            games.append({'pair': k, 'won': r.random() < 1 / (1 + math.exp(-edge / seat_ratings.K)), 'good': team,
+            games.append({'pair': k, 'won': r.random() < 1 / (1 + math.exp(-edge / ratings.K)), 'good': team,
                           'evil': Counter({evil: 3}), 'script': 'tb', 'players': 11})
-        f = seat_ratings.fit(games)
+        f = ratings.fit(games)
         for m, x in true.items():
             self.assertAlmostEqual(f['ratings'][m], x, delta=30)
         self.assertAlmostEqual(f['voice'], 100, delta=30)

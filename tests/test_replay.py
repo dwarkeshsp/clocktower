@@ -10,9 +10,9 @@ import random
 import unittest
 from pathlib import Path
 
-from clocktower.agents import RandomSeat
-from clocktower.characters import SCRIPTS
-from clocktower.game import ALL_NAMES, Game
+from clocktower.engine.agents import RandomSeat
+from clocktower.engine.characters import SCRIPTS
+from clocktower.engine.game import ALL_NAMES, Game
 
 
 class HashedSeat(RandomSeat):

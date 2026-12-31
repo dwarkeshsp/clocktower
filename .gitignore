@@ -2,7 +2,6 @@
 __pycache__/
 *.egg-info/
 site/dist/
-site/legacy/
 # Game logs live in the Hugging Face dataset dwarkesh/clocktower-games (python -m clocktower fetch);
 # git keeps each game's config.json and result.json and the batch analyses.
 games/v*/**
@@ -29,4 +28,3 @@ scripts/deploy-matt.sh
 CLAUDE.md
 .claude/
 docs/blog/
-games/ledger.jsonl

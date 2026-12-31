@@ -79,9 +79,9 @@ jobs:
             git diff --name-only -z "$BEFORE" "$GITHUB_SHA" > "$RUNNER_TEMP/changed-paths"
             while IFS= read -r -d '' path; do
               case "$path" in
-                .github/workflows/tests.yml|pyproject.toml|requirements.txt)
+                .github/workflows/tests.yml|pyproject.toml)
                   site=true; play=true ;;
-                site/*|games/*|docs/plans/*|docs/charts/*|docs/analysis/b2-mixed-rating.json|clocktower/export.py|clocktower/site_build.py)
+                site/*|games/*|results/*|docs/first-study/*|experiments/models-2026.json|clocktower/export.py|clocktower/site_build.py)
                   site=true ;;
                 clocktower/*)
                   site=true; play=true ;;

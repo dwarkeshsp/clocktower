@@ -5,16 +5,16 @@ import unittest
 from unittest import mock
 from collections import Counter
 
-from clocktower.agents import RandomSeat, ScriptedStoryteller
-from clocktower.characters import SV, TB, BMR
-from clocktower.game import ALL_NAMES, Game
+from clocktower.engine.agents import RandomSeat, ScriptedStoryteller
+from clocktower.engine.characters import SV, TB, BMR
+from clocktower.engine.game import ALL_NAMES, Game
 from clocktower.llm import Reply
-from clocktower.prompts import player_system
-from clocktower.referee import ModelReferee, PatternReferee
-from clocktower.roles.sv import a_false_evil, vortox
-from clocktower.schema import player_schema
-from clocktower.state import random_setup, setup_error
-from clocktower.storyteller import POLICY
+from clocktower.engine.prompts import player_system
+from clocktower.engine.referee import ModelReferee, PatternReferee
+from clocktower.engine.roles.sv import a_false_evil, vortox
+from clocktower.engine.schema import player_schema
+from clocktower.engine.state import random_setup, setup_error
+from clocktower.engine.storyteller import POLICY
 from test_bmr import Seat, Storyteller, alive, asked, heard, run
 
 A, B, C, D, E, F, G, H = ALL_NAMES[:8]

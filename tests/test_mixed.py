@@ -2,15 +2,15 @@
 import random
 import unittest
 
-from clocktower.agents import RandomSeat, ScriptedStoryteller
-from clocktower.characters import ABILITY, CAT, ECP, EXT, SCRIPTS
-from clocktower.game import ALL_NAMES, Game
-from clocktower.prompts import player_system
-from clocktower.roles.more import AMNESIAC
-from clocktower.roles.tb import grimoire_text
-from clocktower.schema import player_schema
-from clocktower.state import ROLES, beside_demon, random_setup, setup_error
-from clocktower.storyteller import POLICY
+from clocktower.engine.agents import RandomSeat, ScriptedStoryteller
+from clocktower.engine.characters import ABILITY, CAT, ECP, EXT, SCRIPTS
+from clocktower.engine.game import ALL_NAMES, Game
+from clocktower.engine.prompts import player_system
+from clocktower.engine.roles.more import AMNESIAC
+from clocktower.engine.roles.tb import grimoire_text
+from clocktower.engine.schema import player_schema
+from clocktower.engine.state import ROLES, beside_demon, random_setup, setup_error
+from clocktower.engine.storyteller import POLICY
 from test_bmr import Seat, Storyteller, asked, heard, run
 from test_sv import at, play
 
@@ -349,7 +349,7 @@ class ExtensionCordTests(unittest.TestCase):
     def test_barber_swaps_the_marionette_without_a_word(self):
         chars = ['Barber', 'Investigator', 'Empath', 'Artist', 'Monk', 'Oracle', 'Marionette', 'No Dashii']
         g = play(table('ext', chars), 1)
-        from clocktower.roles.sv import transform
+        from clocktower.engine.roles.sv import transform
         transform(g, g.g[C], 'Marionette', 'barber')
         self.assertFalse(g.g[C].evil)
         self.assertNotIn('Marionette', heard(g, C))

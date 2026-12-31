@@ -26,4 +26,4 @@ jobs:
           python-version: '3.12'
       # Public API, practice bots only: no deployment or model credentials needed.
       - name: Start and end a practice game
-        run: python -m clocktower.check_play --base-url https://play.clocktowerbench.com
+        run: python -m clocktower.play.check --base-url https://play.clocktowerbench.com

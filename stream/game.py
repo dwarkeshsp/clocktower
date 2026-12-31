@@ -2,7 +2,7 @@
 import json, os, re
 from pathlib import Path
 
-from clocktower.characters import TOWNSFOLK, OUTSIDERS, MINIONS, DEMONS
+from clocktower.engine.characters import TOWNSFOLK, OUTSIDERS, MINIONS, DEMONS
 
 REPO = Path(__file__).resolve().parent.parent
 ROOTS = [Path(p) for p in [os.environ.get("CLOCKTOWER_GAMES", ""), REPO / "games", "/home/user/clocktower/games"] if p]

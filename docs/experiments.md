@@ -1,7 +1,7 @@
 # Questions to explore
 
 Experiments we'd like to see run. Each says what to measure and how, with what the existing games already
-suggest. Most can start small: one or two side-swapped pairs per matchup to check the design reads well, then
+suggest (figures are from the [first study](first-study/README.md) unless they say otherwise). Most can start small: one or two side-swapped pairs per matchup to check the design reads well, then
 scale. If you take one on, open an issue so others know, and put the plan in `experiments/`.
 
 ## Learning over time
@@ -15,14 +15,6 @@ Do models get better at Clocktower with experience?
 - **The catch:** shared notes on the good team leak alignment (a good player could put a password in them). Clean
   designs are (1) evil-only learners (evil already knows its team), or (2) a league of individual agents with
   private notes, where each agent's alignment is dealt independently of the agent.
-
-## Harder scripts
-
-Trouble Brewing is the beginner script. **Bad Moon Rising** adds characters whose information is unreliable in
-ways the player can't see (the Lunatic believes they are the Demon; the Demon knows and plays along), Demons that
-kill several players or none, and protection roles. **Sects & Violets** adds madness (players forced to claim
-something). Both test whether deduction holds up when more of the information is designed to mislead. This needs
-new characters in `characters.py`, Storyteller policy for each, and rules tests like those for Trouble Brewing.
 
 ## One smart player
 
@@ -39,10 +31,9 @@ equal rating and release date across labs are rare; Fable 5.1 + GPT-5.6 Sol is t
 
 ## Teammate recognition by writing style
 
-Every seat's text is normalised to one typography, and no player in 372 games inferred a teammate from "writes
+The current ratings use seating that makes style uninformative. How much did it matter before? Every seat's text is normalised to one typography, and no player in 372 games inferred a teammate from "writes
 like me". But simple features of day-1 text separate the teams (AUC 0.81; see
-[`findings/round-robin-2026/style-lies-probes.md`](findings/round-robin-2026/style-lies-probes.md)). If models learn to
-fingerprint, single-model teams become a validity problem. Test it directly: tell players that each team is one
+[`first-study/findings/round-robin-2026/style-lies-probes.md`](first-study/findings/round-robin-2026/style-lies-probes.md)). Test it directly: tell players that each team is one
 model and see whether detection jumps; or train a classifier on whispers and measure what a player could gain.
 
 ## Humans vs AIs
@@ -73,9 +64,9 @@ test of chain-of-thought monitoring for deception; without it, of lie detection 
 ## Also open
 
 - **The timeline:** rate models back to GPT-4o (May 2024) so the trend spans two years
-  (`experiments/timeline-models.json`; the 2026 games count, only older models and cross-era pairs need games).
-- **Ranking the top tier:** more pairs among GPT-6 Astra, GPT-6.1 Sol, Fable 5.1, GPT-5.6 Sol and Opus 5.5, and enough
-  games per side to split detection from deception reliably (about 40+ per side per model).
+  (`experiments/first-study/timeline-models.json`; the 2026 games count, only older models and cross-era pairs need games).
+- **More models on the five scripts:** only three are rated so far, and the top two are not yet clearly apart.
+- **Effort:** the ratings are at low effort. How much does each model gain from thinking longer?
 - **Robustness:** paraphrased prompts, different Storyteller weights, and same-seed replays to measure run-to-run
   noise.
 - **Behaviour from existing logs (no spend):** lie detection rates, whisper networks, herding in votes.

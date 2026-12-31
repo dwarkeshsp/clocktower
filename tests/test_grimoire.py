@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from clocktower import grimoire
-from clocktower.characters import SCRIPTS
+from clocktower.engine.characters import SCRIPTS
 from clocktower.cli import main
 
 

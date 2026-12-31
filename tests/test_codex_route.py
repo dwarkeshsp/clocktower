@@ -1,4 +1,4 @@
-"""The Codex route (llm_codex.py) against a fake `codex` program: no usage, no keys.
+"""The Codex route (llm/codex.py) against a fake `codex` program: no usage, no keys.
 
 The fake keeps threads in files as Codex does: one session file per thread, appended to by every turn, a failed one
 included, with running token totals. Its replies count the turns the thread holds, so a seat continued from the wrong
@@ -15,7 +15,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from clocktower import cli, llm_codex
+from clocktower import cli, runner
+from clocktower.llm import codex
 from clocktower.llm import NO_LIMIT, Ledger, LoginError, SeatFailed, conversation
 
 FAKE = r'''#!PYTHON
@@ -87,15 +88,15 @@ class CodexRouteTest(unittest.TestCase):
         self.state = self.root / 'state'
         self.state.mkdir()
         (self.state / 'login').write_text('Logged in using ChatGPT')
-        (self.state / 'help').write_text(' '.join(llm_codex.NEEDED))
+        (self.state / 'help').write_text(' '.join(codex.NEEDED))
         fake = self.root / 'codex'
         fake.write_text(FAKE.replace('#!PYTHON', '#!' + sys.executable, 1))
         fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
         env = {'CLOCKTOWER_CODEX_BIN': str(fake), 'CLOCKTOWER_CODEX_DIR': str(self.root / 'work'),
                'CODEX_HOME': str(self.root / 'home'), 'CLOCKTOWER_CODEX_HOME': str(self.root / 'games-home'), 'FAKE_CODEX_STATE': str(self.state),
                'OPENAI_API_KEY': 'sk-should-not-pass', 'CODEX_API_KEY': 'sk-should-not-pass'}
-        for p in (mock.patch.dict(os.environ, env), mock.patch.dict(llm_codex.LOGINS, clear=True),
-                  mock.patch.object(llm_codex, 'RETRY_SECONDS', (0, 0, 0))):
+        for p in (mock.patch.dict(os.environ, env), mock.patch.dict(codex.LOGINS, clear=True),
+                  mock.patch.object(codex, 'RETRY_SECONDS', (0, 0, 0))):
             p.start()
             self.addCleanup(p.stop)
         self.records, self.ledger = [], Ledger(self.root / 'ledger.jsonl', cap=1)
@@ -181,7 +182,7 @@ class CodexRouteTest(unittest.TestCase):
         self.assertFalse((home / 'sessions').exists())
         (games / 'AGENTS.md').write_text('x')
         with self.assertRaisesRegex(LoginError, 'AGENTS.md'):
-            llm_codex.game_home()
+            codex.game_home()
 
     def test_text_codex_adds_stops_the_game(self):
         self.plan('extra')
@@ -204,13 +205,13 @@ class CodexRouteTest(unittest.TestCase):
         for text in ('Logged in using an API key - sk-abc***xyz', 'Not logged in'):
             (self.state / 'login').write_text(text)
             with self.assertRaises(LoginError) as e:
-                llm_codex.login()
+                codex.login()
             self.assertNotIn('sk-', str(e.exception))
 
     def test_an_older_codex_is_refused_before_anything_starts(self):
         (self.state / 'help').write_text('--output-schema')
         with self.assertRaisesRegex(LoginError, 'too old.*--effort'):
-            llm_codex.login()
+            codex.login()
 
     def test_models_and_efforts_codex_lacks_are_refused(self):
         for kw in ({'model': 'codex:gpt-6-sol'}, {'model': 'codex:gpt-9'}, {'effort': 'max'}):
@@ -221,7 +222,7 @@ class CodexRouteTest(unittest.TestCase):
         out = self.root / 'games'
         args = ['run', '--model', MODEL, '--players', '5', '--days', '1', '--seed', '3', '--private-beats', '1',
                 '--public-beats', '1', '--out', str(out)]
-        with mock.patch.object(cli, 'GAMES', self.root / 'ledger'), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(runner, 'GAMES', self.root / 'ledger'), contextlib.redirect_stdout(io.StringIO()):
             with mock.patch.object(sys, 'argv', ['clocktower', *args]):
                 cli.main()
         config = json.loads(next(out.rglob('config.json')).read_text())
@@ -239,7 +240,7 @@ class SeatSpecTest(unittest.TestCase):
             players = [P('A', False), P('B', False), P('C', True)]
         args = mock.Mock(good_model=None, evil_model=None, model='m', effort='high', good_effort=None, evil_effort=None,
                          seat_model=['good:codex:x@low:2', 'evil:cc:y'], seating='teams')
-        self.assertEqual(cli.seat_models(G, args, 1),
+        self.assertEqual(runner.seat_models(G, args, 1),
                          {'A': ('codex:x', 'low'), 'B': ('codex:x', 'low'), 'C': ('cc:y', 'high')})
 
 
