@@ -1,0 +1,77 @@
+{
+  "script": "cat",
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 6,
+  "seed": 430304,
+  "starting": {
+    "Alex": "Vigormortis",
+    "Blair": "Mutant",
+    "Casey": "Pit-Hag",
+    "Drew": "Chef",
+    "Ellis": "Cannibal",
+    "Frankie": "Widow",
+    "Gray": "Fortune Teller",
+    "Harper": "Amnesiac",
+    "Indigo": "Dreamer",
+    "Jules": "Grandmother",
+    "Kit": "Gambler",
+    "Logan": "Balloonist"
+  },
+  "final": {
+    "Alex": "Vigormortis",
+    "Blair": "Mutant",
+    "Casey": "Imp",
+    "Drew": "Chef",
+    "Ellis": "Cannibal",
+    "Frankie": "Widow",
+    "Gray": "Fortune Teller",
+    "Harper": "Amnesiac",
+    "Indigo": "Dreamer",
+    "Jules": "Grandmother",
+    "Kit": "Gambler",
+    "Logan": "Balloonist"
+  },
+  "bluffs": [
+    "Ravenkeeper",
+    "Snake Charmer",
+    "Savant"
+  ],
+  "red_herring": "Harper",
+  "drunk_as": null,
+  "cost": 10.3156,
+  "calls": 676,
+  "changes": [
+    {
+      "day": 4,
+      "phase": "night",
+      "player": "Casey",
+      "character": "Imp",
+      "team": "evil",
+      "cause": "pit-hag"
+    }
+  ],
+  "tokens": {
+    "input": 2445,
+    "cache_read": 14755176,
+    "cache_write": 530847,
+    "output": 139937
+  },
+  "seconds": 1676.5,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "claude-opus-5-6",
+    "Casey": "claude-opus-5-6",
+    "Drew": "gpt-6.3-astra",
+    "Ellis": "gpt-6.3-astra",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "claude-opus-5-6",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "claude-opus-5-6",
+    "Kit": "gpt-6.3-astra",
+    "Logan": "claude-opus-5-6"
+  }
+}

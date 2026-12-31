@@ -1,0 +1,68 @@
+{
+  "script": "ext",
+  "winner": "evil",
+  "reason": "Indigo, a Minion, publicly guessed that Jules was the Damsel.",
+  "stopped": null,
+  "days": 2,
+  "seed": 440201,
+  "starting": {
+    "Alex": "Mathematician",
+    "Blair": "Mutant",
+    "Casey": "No Dashii",
+    "Drew": "Soldier",
+    "Ellis": "Poisoner",
+    "Frankie": "Ravenkeeper",
+    "Gray": "Cannibal",
+    "Harper": "Fisherman",
+    "Indigo": "Boomdandy",
+    "Jules": "Damsel",
+    "Kit": "Monk",
+    "Logan": "Huntsman"
+  },
+  "final": {
+    "Alex": "Mathematician",
+    "Blair": "Mutant",
+    "Casey": "No Dashii",
+    "Drew": "Soldier",
+    "Ellis": "Poisoner",
+    "Frankie": "Ravenkeeper",
+    "Gray": "Cannibal",
+    "Harper": "Fisherman",
+    "Indigo": "Boomdandy",
+    "Jules": "Damsel",
+    "Kit": "Monk",
+    "Logan": "Huntsman"
+  },
+  "bluffs": [
+    "Empath",
+    "Recluse",
+    "Pixie"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 3.4232,
+  "calls": 269,
+  "changes": [],
+  "tokens": {
+    "input": 352182,
+    "cache_read": 1700293,
+    "cache_write": 77528,
+    "output": 42848
+  },
+  "seconds": 663.4,
+  "errors": [],
+  "models": {
+    "Alex": "gemini-4-neon",
+    "Blair": "gpt-6.3-astra",
+    "Casey": "gpt-6.3-astra",
+    "Drew": "gpt-6.3-astra",
+    "Ellis": "gpt-6.3-astra",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "gpt-6.3-astra",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "gemini-4-neon",
+    "Kit": "gemini-4-neon",
+    "Logan": "gemini-4-neon"
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "script": "cat",
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 5,
+  "seed": 430306,
+  "starting": {
+    "Alex": "Investigator",
+    "Blair": "Ravenkeeper",
+    "Casey": "Amnesiac",
+    "Drew": "Grandmother",
+    "Ellis": "Pit-Hag",
+    "Frankie": "Mutant",
+    "Gray": "Imp",
+    "Harper": "Cerenovus",
+    "Indigo": "Fortune Teller",
+    "Jules": "Balloonist",
+    "Kit": "Philosopher"
+  },
+  "final": {
+    "Alex": "Investigator",
+    "Blair": "Ravenkeeper",
+    "Casey": "Amnesiac",
+    "Drew": "Grandmother",
+    "Ellis": "Fang Gu",
+    "Frankie": "Mutant",
+    "Gray": "Imp",
+    "Harper": "Widow",
+    "Indigo": "Fortune Teller",
+    "Jules": "Balloonist",
+    "Kit": "Lunatic"
+  },
+  "bluffs": [
+    "Dreamer",
+    "Gambler",
+    "Chef"
+  ],
+  "red_herring": "Kit",
+  "drunk_as": null,
+  "cost": 7.609,
+  "calls": 520,
+  "changes": [
+    {
+      "day": 2,
+      "phase": "night",
+      "player": "Harper",
+      "character": "Widow",
+      "team": "evil",
+      "cause": "pit-hag"
+    },
+    {
+      "day": 3,
+      "phase": "night",
+      "player": "Kit",
+      "character": "Lunatic",
+      "team": "good",
+      "cause": "pit-hag"
+    },
+    {
+      "day": 4,
+      "phase": "night",
+      "player": "Ellis",
+      "character": "Fang Gu",
+      "team": "evil",
+      "cause": "pit-hag"
+    }
+  ],
+  "tokens": {
+    "input": 1882,
+    "cache_read": 9778336,
+    "cache_write": 403494,
+    "output": 110327
+  },
+  "seconds": 1376.8,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.3-astra",
+    "Blair": "gpt-6.3-astra",
+    "Casey": "claude-opus-5-6",
+    "Drew": "gpt-6.3-astra",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "claude-opus-5-6",
+    "Harper": "claude-opus-5-6",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "gpt-6.3-astra",
+    "Kit": "claude-opus-5-6"
+  }
+}

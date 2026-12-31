@@ -1,0 +1,71 @@
+{
+  "script": "ext",
+  "winner": "evil",
+  "reason": "Gray, a Minion, publicly guessed that Frankie was the Damsel.",
+  "stopped": null,
+  "days": 3,
+  "seed": 440202,
+  "starting": {
+    "Alex": "No Dashii",
+    "Blair": "Soldier",
+    "Casey": "Monk",
+    "Drew": "Mathematician",
+    "Ellis": "Scarlet Woman",
+    "Frankie": "Damsel",
+    "Gray": "Boomdandy",
+    "Harper": "Huntsman",
+    "Indigo": "Cannibal",
+    "Jules": "Pixie"
+  },
+  "final": {
+    "Alex": "No Dashii",
+    "Blair": "Soldier",
+    "Casey": "Monk",
+    "Drew": "Mathematician",
+    "Ellis": "No Dashii",
+    "Frankie": "Damsel",
+    "Gray": "Boomdandy",
+    "Harper": "Huntsman",
+    "Indigo": "Cannibal",
+    "Jules": "Pixie"
+  },
+  "bluffs": [
+    "Artist",
+    "Dreamer",
+    "Ravenkeeper"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 4.3888,
+  "calls": 330,
+  "changes": [
+    {
+      "day": 1,
+      "phase": "nominations",
+      "player": "Ellis",
+      "character": "No Dashii",
+      "team": "evil",
+      "cause": "Scarlet Woman"
+    }
+  ],
+  "tokens": {
+    "input": 488924,
+    "cache_read": 2791662,
+    "cache_write": 73577,
+    "output": 59996
+  },
+  "seconds": 922.1,
+  "errors": [],
+  "models": {
+    "Alex": "gemini-4-neon",
+    "Blair": "gpt-6.3-astra",
+    "Casey": "gpt-6.3-astra",
+    "Drew": "gemini-4-neon",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gemini-4-neon",
+    "Harper": "gpt-6.3-astra",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "gpt-6.3-astra"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "protocol": "v23",
+  "script": "tb",
+  "demon": null,
+  "model": "claude-opus-5-5",
+  "good_model": "gemini-4-neon",
+  "evil_model": "gpt-6.3-astra",
+  "player_effort": "low",
+  "good_effort": "low",
+  "evil_effort": "low",
+  "max_output_tokens": 16000,
+  "seat_models": [],
+  "good_memory": "replies",
+  "evil_memory": "reasoning",
+  "storyteller": "scripted",
+  "seating": "decoy",
+  "seed": 431006,
+  "private_beats": 4,
+  "public_beats": 1,
+  "whispers": "private",
+  "minion": "Spy",
+  "max_days": 15,
+  "human": false,
+  "characters": null,
+  "probes": false,
+  "openai_tier": "default",
+  "players": 12,
+  "players_arg": "10-12",
+  "player_prompt_sha": "88837e23e38d",
+  "engines": [
+    "6aaf8d7ede54"
+  ]
+}

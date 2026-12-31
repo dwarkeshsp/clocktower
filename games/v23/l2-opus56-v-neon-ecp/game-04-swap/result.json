@@ -1,0 +1,68 @@
+{
+  "script": "ecp",
+  "winner": "evil",
+  "reason": "Jules was the Saint, and the Saint was executed.",
+  "stopped": null,
+  "days": 5,
+  "seed": 430703,
+  "starting": {
+    "Alex": "Spy",
+    "Blair": "Imp",
+    "Casey": "Gambler",
+    "Drew": "Empath",
+    "Ellis": "Recluse",
+    "Frankie": "Drunk",
+    "Gray": "Slayer",
+    "Harper": "Moonchild",
+    "Indigo": "Baron",
+    "Jules": "Saint",
+    "Kit": "Fool",
+    "Logan": "Ravenkeeper"
+  },
+  "final": {
+    "Alex": "Spy",
+    "Blair": "Imp",
+    "Casey": "Gambler",
+    "Drew": "Empath",
+    "Ellis": "Recluse",
+    "Frankie": "Drunk",
+    "Gray": "Slayer",
+    "Harper": "Moonchild",
+    "Indigo": "Baron",
+    "Jules": "Saint",
+    "Kit": "Fool",
+    "Logan": "Ravenkeeper"
+  },
+  "bluffs": [
+    "Undertaker",
+    "Mayor",
+    "Monk"
+  ],
+  "red_herring": null,
+  "drunk_as": "Grandmother",
+  "cost": 11.5572,
+  "calls": 675,
+  "changes": [],
+  "tokens": {
+    "input": 1172154,
+    "cache_read": 14737964,
+    "cache_write": 269238,
+    "output": 178084
+  },
+  "seconds": 2144.3,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "claude-opus-5-6",
+    "Casey": "gemini-4-neon",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gemini-4-neon",
+    "Harper": "gemini-4-neon",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "claude-opus-5-6",
+    "Kit": "gemini-4-neon",
+    "Logan": "gemini-4-neon"
+  }
+}

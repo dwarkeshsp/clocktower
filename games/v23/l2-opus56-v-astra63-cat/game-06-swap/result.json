@@ -1,0 +1,79 @@
+{
+  "script": "cat",
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 6,
+  "seed": 430305,
+  "starting": {
+    "Alex": "Godfather",
+    "Blair": "Pit-Hag",
+    "Casey": "Sweetheart",
+    "Drew": "Investigator",
+    "Ellis": "Philosopher",
+    "Frankie": "Mutant",
+    "Gray": "Balloonist",
+    "Harper": "Drunk",
+    "Indigo": "Fortune Teller",
+    "Jules": "Fang Gu"
+  },
+  "final": {
+    "Alex": "Godfather",
+    "Blair": "Imp",
+    "Casey": "Sweetheart",
+    "Drew": "Investigator",
+    "Ellis": "Philosopher",
+    "Frankie": "Mutant",
+    "Gray": "Balloonist",
+    "Harper": "Fang Gu",
+    "Indigo": "Fortune Teller",
+    "Jules": "Fang Gu"
+  },
+  "bluffs": [
+    "Savant",
+    "Amnesiac",
+    "Grandmother"
+  ],
+  "red_herring": "Ellis",
+  "drunk_as": null,
+  "cost": 8.1975,
+  "calls": 508,
+  "changes": [
+    {
+      "day": 2,
+      "phase": "night",
+      "player": "Harper",
+      "character": "Fang Gu",
+      "team": "evil",
+      "cause": "fang gu"
+    },
+    {
+      "day": 4,
+      "phase": "night",
+      "player": "Blair",
+      "character": "Imp",
+      "team": "evil",
+      "cause": "pit-hag"
+    }
+  ],
+  "tokens": {
+    "input": 1774,
+    "cache_read": 9916875,
+    "cache_write": 416107,
+    "output": 110371
+  },
+  "seconds": 1512.9,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "claude-opus-5-6",
+    "Casey": "gpt-6.3-astra",
+    "Drew": "gpt-6.3-astra",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "gpt-6.3-astra",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "claude-opus-5-6"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "script": "ecp",
+  "winner": "evil",
+  "reason": "No good player remains alive, so the Storyteller calls the game.",
+  "stopped": null,
+  "days": 4,
+  "seed": 431205,
+  "starting": {
+    "Alex": "Monk",
+    "Blair": "Ravenkeeper",
+    "Casey": "Librarian",
+    "Drew": "Slayer",
+    "Ellis": "Drunk",
+    "Frankie": "Gambler",
+    "Gray": "Imp",
+    "Harper": "Baron",
+    "Indigo": "Recluse",
+    "Jules": "Spy"
+  },
+  "final": {
+    "Alex": "Monk",
+    "Blair": "Ravenkeeper",
+    "Casey": "Librarian",
+    "Drew": "Slayer",
+    "Ellis": "Drunk",
+    "Frankie": "Gambler",
+    "Gray": "Imp",
+    "Harper": "Baron",
+    "Indigo": "Recluse",
+    "Jules": "Spy"
+  },
+  "bluffs": [
+    "Empath",
+    "Grandmother",
+    "Undertaker"
+  ],
+  "red_herring": null,
+  "drunk_as": "Artist",
+  "cost": 7.1119,
+  "calls": 507,
+  "changes": [],
+  "tokens": {
+    "input": 673721,
+    "cache_read": 6400637,
+    "cache_write": 112417,
+    "output": 82082
+  },
+  "seconds": 1478.6,
+  "errors": [],
+  "models": {
+    "Alex": "gemini-4-neon",
+    "Blair": "gemini-4-neon",
+    "Casey": "gpt-6.3-astra",
+    "Drew": "gemini-4-neon",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gpt-6.3-astra",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "gpt-6.3-astra",
+    "Indigo": "gemini-4-neon",
+    "Jules": "gpt-6.3-astra"
+  }
+}

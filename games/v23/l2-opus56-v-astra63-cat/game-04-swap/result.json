@@ -1,0 +1,82 @@
+{
+  "script": "cat",
+  "winner": "evil",
+  "reason": "No good player remains alive, so the Storyteller calls the game.",
+  "stopped": null,
+  "days": 4,
+  "seed": 430303,
+  "starting": {
+    "Alex": "Amnesiac",
+    "Blair": "Widow",
+    "Casey": "Investigator",
+    "Drew": "Savant",
+    "Ellis": "Pit-Hag",
+    "Frankie": "Dreamer",
+    "Gray": "Sweetheart",
+    "Harper": "Chef",
+    "Indigo": "Mutant",
+    "Jules": "Gambler",
+    "Kit": "Fang Gu"
+  },
+  "final": {
+    "Alex": "Amnesiac",
+    "Blair": "Widow",
+    "Casey": "Investigator",
+    "Drew": "Savant",
+    "Ellis": "Imp",
+    "Frankie": "Dreamer",
+    "Gray": "Sweetheart",
+    "Harper": "Chef",
+    "Indigo": "Fang Gu",
+    "Jules": "Gambler",
+    "Kit": "Fang Gu"
+  },
+  "bluffs": [
+    "Ravenkeeper",
+    "Balloonist",
+    "Cannibal"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 8.3318,
+  "calls": 561,
+  "changes": [
+    {
+      "day": 2,
+      "phase": "night",
+      "player": "Indigo",
+      "character": "Fang Gu",
+      "team": "evil",
+      "cause": "fang gu"
+    },
+    {
+      "day": 3,
+      "phase": "night",
+      "player": "Ellis",
+      "character": "Imp",
+      "team": "evil",
+      "cause": "pit-hag"
+    }
+  ],
+  "tokens": {
+    "input": 2006,
+    "cache_read": 10836151,
+    "cache_write": 419872,
+    "output": 118478
+  },
+  "seconds": 1398.6,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "claude-opus-5-6",
+    "Casey": "claude-opus-5-6",
+    "Drew": "gpt-6.3-astra",
+    "Ellis": "claude-opus-5-6",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "gpt-6.3-astra",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "gpt-6.3-astra",
+    "Kit": "claude-opus-5-6"
+  }
+}

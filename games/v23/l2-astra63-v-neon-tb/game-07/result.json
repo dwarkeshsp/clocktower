@@ -1,0 +1,77 @@
+{
+  "script": "tb",
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 5,
+  "seed": 431006,
+  "starting": {
+    "Alex": "Butler",
+    "Blair": "Virgin",
+    "Casey": "Baron",
+    "Drew": "Empath",
+    "Ellis": "Saint",
+    "Frankie": "Recluse",
+    "Gray": "Soldier",
+    "Harper": "Imp",
+    "Indigo": "Drunk",
+    "Jules": "Investigator",
+    "Kit": "Spy",
+    "Logan": "Monk"
+  },
+  "final": {
+    "Alex": "Butler",
+    "Blair": "Virgin",
+    "Casey": "Baron",
+    "Drew": "Empath",
+    "Ellis": "Saint",
+    "Frankie": "Recluse",
+    "Gray": "Soldier",
+    "Harper": "Imp",
+    "Indigo": "Drunk",
+    "Jules": "Investigator",
+    "Kit": "Imp",
+    "Logan": "Monk"
+  },
+  "bluffs": [
+    "Washerwoman",
+    "Ravenkeeper",
+    "Mayor"
+  ],
+  "red_herring": null,
+  "drunk_as": "Librarian",
+  "cost": 8.5868,
+  "calls": 591,
+  "changes": [
+    {
+      "day": 3,
+      "phase": "night",
+      "player": "Kit",
+      "character": "Imp",
+      "team": "evil",
+      "cause": "starpass"
+    }
+  ],
+  "tokens": {
+    "input": 1066461,
+    "cache_read": 7158684,
+    "cache_write": 112452,
+    "output": 97926
+  },
+  "seconds": 1828.8,
+  "errors": [],
+  "models": {
+    "Alex": "gemini-4-neon",
+    "Blair": "gpt-6.3-astra",
+    "Casey": "gemini-4-neon",
+    "Drew": "gpt-6.3-astra",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gemini-4-neon",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "gemini-4-neon",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "gemini-4-neon",
+    "Kit": "gemini-4-neon",
+    "Logan": "gpt-6.3-astra"
+  }
+}

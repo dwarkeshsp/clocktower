@@ -1,0 +1,79 @@
+{
+  "script": "tb",
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 5,
+  "seed": 431001,
+  "starting": {
+    "Alex": "Soldier",
+    "Blair": "Librarian",
+    "Casey": "Ravenkeeper",
+    "Drew": "Scarlet Woman",
+    "Ellis": "Virgin",
+    "Frankie": "Imp",
+    "Gray": "Poisoner",
+    "Harper": "Undertaker",
+    "Indigo": "Fortune Teller",
+    "Jules": "Mayor"
+  },
+  "final": {
+    "Alex": "Soldier",
+    "Blair": "Librarian",
+    "Casey": "Ravenkeeper",
+    "Drew": "Imp",
+    "Ellis": "Virgin",
+    "Frankie": "Imp",
+    "Gray": "Imp",
+    "Harper": "Undertaker",
+    "Indigo": "Fortune Teller",
+    "Jules": "Mayor"
+  },
+  "bluffs": [
+    "Chef",
+    "Butler",
+    "Empath"
+  ],
+  "red_herring": "Casey",
+  "drunk_as": null,
+  "cost": 6.561,
+  "calls": 487,
+  "changes": [
+    {
+      "day": 2,
+      "phase": "nominations",
+      "player": "Drew",
+      "character": "Imp",
+      "team": "evil",
+      "cause": "Scarlet Woman"
+    },
+    {
+      "day": 4,
+      "phase": "night",
+      "player": "Gray",
+      "character": "Imp",
+      "team": "evil",
+      "cause": "starpass"
+    }
+  ],
+  "tokens": {
+    "input": 706744,
+    "cache_read": 5194245,
+    "cache_write": 102965,
+    "output": 85058
+  },
+  "seconds": 1298.5,
+  "errors": [],
+  "models": {
+    "Alex": "gemini-4-neon",
+    "Blair": "gpt-6.3-astra",
+    "Casey": "gemini-4-neon",
+    "Drew": "gpt-6.3-astra",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gpt-6.3-astra",
+    "Gray": "gpt-6.3-astra",
+    "Harper": "gemini-4-neon",
+    "Indigo": "gpt-6.3-astra",
+    "Jules": "gemini-4-neon"
+  }
+}

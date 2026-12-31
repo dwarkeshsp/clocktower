@@ -1,0 +1,71 @@
+{
+  "script": "ecp",
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 5,
+  "seed": 430701,
+  "starting": {
+    "Alex": "Empath",
+    "Blair": "Recluse",
+    "Casey": "Baron",
+    "Drew": "Scarlet Woman",
+    "Ellis": "Clockmaker",
+    "Frankie": "Mayor",
+    "Gray": "Drunk",
+    "Harper": "Slayer",
+    "Indigo": "Imp",
+    "Jules": "Artist"
+  },
+  "final": {
+    "Alex": "Empath",
+    "Blair": "Recluse",
+    "Casey": "Baron",
+    "Drew": "Imp",
+    "Ellis": "Clockmaker",
+    "Frankie": "Mayor",
+    "Gray": "Drunk",
+    "Harper": "Slayer",
+    "Indigo": "Imp",
+    "Jules": "Artist"
+  },
+  "bluffs": [
+    "Librarian",
+    "Monk",
+    "Grandmother"
+  ],
+  "red_herring": "Harper",
+  "drunk_as": "Fortune Teller",
+  "cost": 7.7812,
+  "calls": 476,
+  "changes": [
+    {
+      "day": 2,
+      "phase": "night",
+      "player": "Drew",
+      "character": "Imp",
+      "team": "evil",
+      "cause": "starpass"
+    }
+  ],
+  "tokens": {
+    "input": 689580,
+    "cache_read": 8833560,
+    "cache_write": 220448,
+    "output": 143510
+  },
+  "seconds": 1510.3,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "gemini-4-neon",
+    "Casey": "claude-opus-5-6",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gemini-4-neon",
+    "Gray": "claude-opus-5-6",
+    "Harper": "gemini-4-neon",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "gemini-4-neon"
+  }
+}

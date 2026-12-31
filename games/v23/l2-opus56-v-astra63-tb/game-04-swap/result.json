@@ -1,0 +1,74 @@
+{
+  "script": "tb",
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 4,
+  "seed": 430003,
+  "starting": {
+    "Alex": "Saint",
+    "Blair": "Drunk",
+    "Casey": "Washerwoman",
+    "Drew": "Undertaker",
+    "Ellis": "Fortune Teller",
+    "Frankie": "Baron",
+    "Gray": "Poisoner",
+    "Harper": "Soldier",
+    "Indigo": "Mayor",
+    "Jules": "Imp",
+    "Kit": "Recluse"
+  },
+  "final": {
+    "Alex": "Saint",
+    "Blair": "Drunk",
+    "Casey": "Washerwoman",
+    "Drew": "Undertaker",
+    "Ellis": "Fortune Teller",
+    "Frankie": "Imp",
+    "Gray": "Poisoner",
+    "Harper": "Soldier",
+    "Indigo": "Mayor",
+    "Jules": "Imp",
+    "Kit": "Recluse"
+  },
+  "bluffs": [
+    "Librarian",
+    "Butler",
+    "Chef"
+  ],
+  "red_herring": "Harper",
+  "drunk_as": "Monk",
+  "cost": 8.4422,
+  "calls": 621,
+  "changes": [
+    {
+      "day": 3,
+      "phase": "night",
+      "player": "Frankie",
+      "character": "Imp",
+      "team": "evil",
+      "cause": "starpass"
+    }
+  ],
+  "tokens": {
+    "input": 2154,
+    "cache_read": 11492306,
+    "cache_write": 407388,
+    "output": 93613
+  },
+  "seconds": 1340.8,
+  "errors": [],
+  "models": {
+    "Alex": "gpt-6.3-astra",
+    "Blair": "gpt-6.3-astra",
+    "Casey": "gpt-6.3-astra",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "gpt-6.3-astra",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "claude-opus-5-6",
+    "Harper": "gpt-6.3-astra",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "claude-opus-5-6",
+    "Kit": "gpt-6.3-astra"
+  }
+}

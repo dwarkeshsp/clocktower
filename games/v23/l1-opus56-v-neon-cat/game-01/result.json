@@ -1,0 +1,85 @@
+{
+  "script": "cat",
+  "winner": "good",
+  "reason": "The Demon is dead.",
+  "stopped": null,
+  "days": 2,
+  "seed": 420800,
+  "starting": {
+    "Alex": "Amnesiac",
+    "Blair": "Vigormortis",
+    "Casey": "Gambler",
+    "Drew": "Ravenkeeper",
+    "Ellis": "Cannibal",
+    "Frankie": "Godfather",
+    "Gray": "Grandmother",
+    "Harper": "Investigator",
+    "Indigo": "Chef",
+    "Jules": "Cerenovus",
+    "Kit": "Snake Charmer",
+    "Logan": "Dreamer"
+  },
+  "final": {
+    "Alex": "Amnesiac",
+    "Blair": "Snake Charmer",
+    "Casey": "Gambler",
+    "Drew": "Ravenkeeper",
+    "Ellis": "Cannibal",
+    "Frankie": "Godfather",
+    "Gray": "Grandmother",
+    "Harper": "Investigator",
+    "Indigo": "Chef",
+    "Jules": "Cerenovus",
+    "Kit": "Vigormortis",
+    "Logan": "Dreamer"
+  },
+  "bluffs": [
+    "Balloonist",
+    "Recluse",
+    "Savant"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 5.5482,
+  "calls": 418,
+  "changes": [
+    {
+      "day": 2,
+      "phase": "night",
+      "player": "Kit",
+      "character": "Vigormortis",
+      "team": "evil",
+      "cause": "snake charmer"
+    },
+    {
+      "day": 2,
+      "phase": "night",
+      "player": "Blair",
+      "character": "Snake Charmer",
+      "team": "good",
+      "cause": "snake charmer"
+    }
+  ],
+  "tokens": {
+    "input": 616840,
+    "cache_read": 5725636,
+    "cache_write": 167255,
+    "output": 86580
+  },
+  "seconds": 1216.1,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "gemini-4-neon",
+    "Casey": "claude-opus-5-6",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "gemini-4-neon",
+    "Gray": "claude-opus-5-6",
+    "Harper": "claude-opus-5-6",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "gemini-4-neon",
+    "Kit": "claude-opus-5-6",
+    "Logan": "gemini-4-neon"
+  }
+}

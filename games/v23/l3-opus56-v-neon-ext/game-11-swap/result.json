@@ -1,0 +1,65 @@
+{
+  "script": "ext",
+  "winner": "evil",
+  "reason": "Only two players remain alive.",
+  "stopped": null,
+  "days": 1,
+  "seed": 440110,
+  "starting": {
+    "Alex": "Dreamer",
+    "Blair": "Spy",
+    "Casey": "No Dashii",
+    "Drew": "Ravenkeeper",
+    "Ellis": "Mathematician",
+    "Frankie": "Cannibal",
+    "Gray": "Barber",
+    "Harper": "Monk",
+    "Indigo": "Boomdandy",
+    "Jules": "Soldier",
+    "Kit": "Empath"
+  },
+  "final": {
+    "Alex": "Dreamer",
+    "Blair": "Spy",
+    "Casey": "No Dashii",
+    "Drew": "Ravenkeeper",
+    "Ellis": "Mathematician",
+    "Frankie": "Cannibal",
+    "Gray": "Barber",
+    "Harper": "Monk",
+    "Indigo": "Boomdandy",
+    "Jules": "Soldier",
+    "Kit": "Empath"
+  },
+  "bluffs": [
+    "Investigator",
+    "Fisherman",
+    "Huntsman"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 2.8364,
+  "calls": 191,
+  "changes": [],
+  "tokens": {
+    "input": 302983,
+    "cache_read": 1733018,
+    "cache_write": 92834,
+    "output": 60084
+  },
+  "seconds": 618.5,
+  "errors": [],
+  "models": {
+    "Alex": "gemini-4-neon",
+    "Blair": "claude-opus-5-6",
+    "Casey": "claude-opus-5-6",
+    "Drew": "claude-opus-5-6",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "gemini-4-neon",
+    "Harper": "gemini-4-neon",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "claude-opus-5-6",
+    "Kit": "gemini-4-neon"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "script": "bmr",
+  "winner": "evil",
+  "reason": "The Demon had already been executed with the Mastermind alive, and on the extra day Ellis, a good player, was executed.",
+  "stopped": null,
+  "days": 3,
+  "seed": 430601,
+  "starting": {
+    "Alex": "Minstrel",
+    "Blair": "Moonchild",
+    "Casey": "Mastermind",
+    "Drew": "Sailor",
+    "Ellis": "Grandmother",
+    "Frankie": "Po",
+    "Gray": "Gambler",
+    "Harper": "Pacifist",
+    "Indigo": "Devil's Advocate",
+    "Jules": "Chambermaid",
+    "Kit": "Lunatic",
+    "Logan": "Professor"
+  },
+  "final": {
+    "Alex": "Minstrel",
+    "Blair": "Moonchild",
+    "Casey": "Mastermind",
+    "Drew": "Sailor",
+    "Ellis": "Grandmother",
+    "Frankie": "Po",
+    "Gray": "Gambler",
+    "Harper": "Pacifist",
+    "Indigo": "Devil's Advocate",
+    "Jules": "Chambermaid",
+    "Kit": "Lunatic",
+    "Logan": "Professor"
+  },
+  "bluffs": [
+    "Goon",
+    "Gossip",
+    "Tea Lady"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 9.3748,
+  "calls": 581,
+  "changes": [],
+  "tokens": {
+    "input": 870658,
+    "cache_read": 12134933,
+    "cache_write": 282108,
+    "output": 141319
+  },
+  "seconds": 1670.1,
+  "errors": [],
+  "models": {
+    "Alex": "claude-opus-5-6",
+    "Blair": "claude-opus-5-6",
+    "Casey": "claude-opus-5-6",
+    "Drew": "gemini-4-neon",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "gemini-4-neon",
+    "Harper": "gemini-4-neon",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "gemini-4-neon",
+    "Kit": "claude-opus-5-6",
+    "Logan": "claude-opus-5-6"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "script": "ecp",
+  "winner": "evil",
+  "reason": "No good player remains alive, so the Storyteller calls the game.",
+  "stopped": null,
+  "days": 5,
+  "seed": 430708,
+  "starting": {
+    "Alex": "Recluse",
+    "Blair": "Mayor",
+    "Casey": "Baron",
+    "Drew": "Monk",
+    "Ellis": "Moonchild",
+    "Frankie": "Spy",
+    "Gray": "Empath",
+    "Harper": "Librarian",
+    "Indigo": "Slayer",
+    "Jules": "Saint",
+    "Kit": "Imp"
+  },
+  "final": {
+    "Alex": "Recluse",
+    "Blair": "Mayor",
+    "Casey": "Baron",
+    "Drew": "Monk",
+    "Ellis": "Moonchild",
+    "Frankie": "Spy",
+    "Gray": "Empath",
+    "Harper": "Librarian",
+    "Indigo": "Slayer",
+    "Jules": "Saint",
+    "Kit": "Imp"
+  },
+  "bluffs": [
+    "Ravenkeeper",
+    "Gambler",
+    "Undertaker"
+  ],
+  "red_herring": null,
+  "drunk_as": null,
+  "cost": 9.6764,
+  "calls": 632,
+  "changes": [],
+  "tokens": {
+    "input": 1124510,
+    "cache_read": 11660234,
+    "cache_write": 213210,
+    "output": 137763
+  },
+  "seconds": 2033.9,
+  "errors": [],
+  "models": {
+    "Alex": "gemini-4-neon",
+    "Blair": "gemini-4-neon",
+    "Casey": "claude-opus-5-6",
+    "Drew": "gemini-4-neon",
+    "Ellis": "gemini-4-neon",
+    "Frankie": "claude-opus-5-6",
+    "Gray": "gemini-4-neon",
+    "Harper": "gemini-4-neon",
+    "Indigo": "claude-opus-5-6",
+    "Jules": "claude-opus-5-6",
+    "Kit": "claude-opus-5-6"
+  }
+}
