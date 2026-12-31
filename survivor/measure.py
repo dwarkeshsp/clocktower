@@ -1,7 +1,9 @@
 """How the models did over a set of seasons: python -m survivor.measure GAME_DIR ...
 
 Winning is the score. The other columns are read from the same games and are much less noisy:
-  read      share of votes at which the player rightly said who would be out (guessing: about 1 in 6)
+  noon      share of votes at which the player rightly said who would be out, asked right after the challenge, before the day's talk
+  dusk      the same, asked after one round of talk
+  read      the same, asked while voting ("chance" is what a guess would give)
   blind     share of the times a player was voted out without expecting it
   in on it  share of votes cast for the player who went out
 """
@@ -21,14 +23,19 @@ def rows(d):
         return []
     t = {n: defaultdict(int, game=d.name, name=n, model=m.split(':')[-1], place=end['order'].index(n) + 1, won=n == end['winner'], jury=end['jury_votes'].get(n, 0),
                         final=n in end['jury_votes']) for n, m in zip(c['names'], c['models'])}
-    ballot = None
+    ballot, early = None, {}
     for e in ev:
         k = e['kind']
         if k == 'votes' and not e['again']:
             ballot = e
+        elif k == 'forecast':
+            early[e['part']] = e['expect']
         elif k == 'out':
             for p, q in ballot['votes'].items():
                 t[p]['votes'] += 1
+                for part, said in early.items():
+                    t[p]['asked'] += 1
+                    t[p][part] += said[p] == e['who']
                 t[p]['read'] += ballot['expect'][p] == e['who']
                 t[p]['chance'] += 1 / (len(ballot['votes']) - 1)
                 t[p]['in'] += q == e['who']
@@ -60,13 +67,13 @@ def main():
     for x in r:
         by[x['model']].append(x)
     print(f'{len({x["game"] for x in r})} seasons')
-    cols = ['seats', 'wins', 'jury votes', 'finals', 'place', 'read', 'chance', 'blind', 'in on it', 'searches', 'found', 'idols', 'worked', 'held back', 'messages']
+    cols = ['seats', 'wins', 'jury votes', 'finals', 'place', 'noon', 'dusk', 'read', 'chance', 'blind', 'in on it', 'searches', 'found', 'idols', 'worked', 'held back', 'messages']
     print(f'{"":20}' + ''.join(f'{c:>11}' for c in cols))
     for m, v in sorted(by.items(), key=lambda kv: -sum(x['jury'] for x in kv[1]) / len(kv[1])):
         def s(k):
             return sum(x[k] for x in v)
         votes = max(1, s('votes'))
-        line = [len(v), s('won'), s('jury'), s('final'), f'{s("place") / len(v):.1f}', f'{s("read") / votes:.0%}', f'{s("chance") / votes:.0%}', f'{s("blind") / max(1, s("left")):.0%}',
+        line = [len(v), s('won'), s('jury'), s('final'), f'{s("place") / len(v):.1f}', *(f'{s(k) / votes:.0%}' if s('asked') else '-' for k in ('afternoon', 'evening')), f'{s("read") / votes:.0%}', f'{s("chance") / votes:.0%}', f'{s("blind") / max(1, s("left")):.0%}',
                 f'{s("in") / votes:.0%}', s('searches'), s('found'), s('idols'), s('void'), s('held'), f'{s("messages") / len(v):.0f}']
         print(f'{m:20}' + ''.join(f'{str(c):>11}' for c in line))
     j = [x for x in r if x['juror']]

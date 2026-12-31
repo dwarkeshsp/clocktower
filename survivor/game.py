@@ -67,8 +67,10 @@ class Season:
             t = t.format(day=self.day, part=part, camp=p.camp) + P.TALK.format(n=P.MESSAGES)
             if p.idols:
                 t += P.IDOL.format(k=self.count(p))
-            return t + (P.HOLD if part == 'morning' else '')
+            return t + (P.HOLD if part == 'morning' else P.FORECAST)
         replies = await self.ask_all(who, part, text)
+        if part != 'morning':
+            self.log('forecast', part=part, expect=self.expected(who, replies))
         seen = {c: [] for c in CAMPS}
         for p, r in self.rng.sample(list(zip(who, replies)), len(who)):
             mates = [q for q in self.camp(p.camp) if q is not p]
@@ -103,6 +105,9 @@ class Season:
             if any(p.camp == c for p in who):
                 self.tell(f'What everybody at {c} saw that {part}: ' + ('; '.join(lines) or 'nobody spoke') + '.', self.camp(c))
         return replies
+
+    def expected(self, who, replies):
+        return {p.name: (q.name if (q := self.find(r.get('expect'), who)) else None) for p, r in zip(who, replies)}
 
     @staticmethod
     def count(p):
@@ -187,7 +192,7 @@ class Season:
                 else:
                     self.problems['bad idol play'] += 1
         self.log('votes', votes={p.name: q.name if q else None for p, q in votes.items()}, again=bool(why),
-                 expect={p.name: (e.name if (e := self.find(r.get('expect'), voters)) else None) for p, r in zip(voters, replies)},
+                 expect=self.expected(voters, replies),
                  why={p.name: r.get('confessional') or '' for p, r in zip(voters, replies)})
         return votes, plays
 

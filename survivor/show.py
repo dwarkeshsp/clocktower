@@ -26,6 +26,8 @@ for e in map(json.loads, (Path(x.game) / 'events.jsonl').open()):
             part = e['part']
             print(f'-- {part}')
         print(f'  [{e["camp"]}] {e["sender"]} > {", ".join(e["to"])}: {e["text"]}')
+    elif k == 'forecast':
+        print(f'-- {e["part"]} forecast: ' + ', '.join(f'{p} {q}' for p, q in e['expect'].items()))
     elif k == 'search':
         print(f'  * {e["who"]} searches {e["camp"]} spot {e["spot"]}' + (': FOUND THE IDOL' if e['found'] else ''))
     elif k == 'challenge':

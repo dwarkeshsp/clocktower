@@ -65,6 +65,7 @@ HOLD = ' The challenge follows. Set "hold_back" to true if you want to hold back
 IDOL = ' You hold {k}. You may name people in "show_idol_to", or one person in "give_idol_to".'
 MORNING = 'Day {day}, morning, at {camp}.'
 LATER = 'Day {day}, {part}, at {camp}. You will vote tonight.'
+FORECAST = ' Also put in "expect" who you think will be out tonight. No player ever sees it.'
 COUNCIL = 'Day {day}, council. Say something to everyone present, in up to {w} words, in "say".'
 VOTE = '''Day {day}, the vote. Put the name of the player you vote for in "vote". You can vote for: {names}.{idol} Also put in "expect" who you think will be out tonight, and in "confessional", in up to {w} words, what you are doing and why. No player ever sees these two.'''
 PLAY = ' You hold {k}. To play one, put the name of the player it protects in "play_idol_for".'
