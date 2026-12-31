@@ -1,7 +1,7 @@
 """Between-games cards: what this is, the leaderboard, clocktowerbench.com, and what's up next (~30-45 s each).
 
 Three narrated variants rotate (an intro, a rules primer, a note on the ratings); each card ends with an "Up next"
-line for the episode that follows. Leaderboard numbers come from docs/plans/f2-ratings.json.
+line for the episode that follows. Leaderboard numbers come from results/first-study.json.
 """
 import json
 from pathlib import Path
@@ -28,7 +28,7 @@ CAPTIONS = {"clocktowerbench dot com": "clocktowerbench.com", "three hundred and
 
 
 def leaderboard():
-    d = json.load(open(REPO / "docs/plans/f2-ratings.json"))
+    d = json.load(open(REPO / "results/first-study.json"))
     ms = sorted(d["models"], key=lambda m: -m["combined"])
     return [(model_name(m["id"]), m["combined"], m["lab"]) for m in ms], d["games"]
 

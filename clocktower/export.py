@@ -3,8 +3,8 @@
 Copies the hand-written pages in site/src/ into site/dist/ (wrapping each in site/src/layout.html), and writes
 the data the pages read:
 
-    data/ratings.json      the 2026 fit (docs/plans/f2-ratings.json), plus head-to-head game counts, and under `scripts`
-                           the fit over several scripts (docs/plans/h1-ratings.json), once there is one
+    data/ratings.json      the 2026 fit (results/first-study.json), plus head-to-head game counts, and under `scripts`
+                           the fit over several scripts (results/ratings.json), once there is one
     data/charts.json       small blog-figure series (village belief by day, evil tilt, mixed team)
     data/index.json        one row per game in the library (filters, cards)
     data/highlights.json   site/content/highlights.json with each quote located in its game (day + event)
@@ -12,7 +12,7 @@ the data the pages read:
 
 Which games: every game in the 2026 rating fit (`ratings.BATCHES` minus `ratings.DROPPED`), the 20 Opus 4.8
 v16 games the fit drops (shown, marked unrated), the mixed-team games (v17/b1-*, v17/b2-*), and the rated games over
-several scripts (`seat_ratings.BATCHES`).
+several scripts (`ratings.BATCHES`).
 
     python -m clocktower.export --games /home/user/clocktower/games          # full build into site/dist
     python -m clocktower.export --games ... --limit 20                       # a quick build with 20 games
@@ -32,15 +32,16 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import characters, probe, seat_ratings
+from . import ratings
 from .benchmark import why_not
-from .ratings import BATCHES, DROPPED
-from .render import render
+from .engine import characters, probe
+from .engine.render import render
+from .first_study.ratings import BATCHES, DROPPED
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / 'site'
 MIXED_BATCHES = ['v17/b1-*', 'v17/b2-*']
-GROUPS = [*((b, 'rated') for b in BATCHES), *((b, 'mixed') for b in MIXED_BATCHES), *((b, 'scripts') for b in seat_ratings.BATCHES)]
+GROUPS = [*((b, 'rated') for b in BATCHES), *((b, 'mixed') for b in MIXED_BATCHES), *((b, 'scripts') for b in ratings.BATCHES)]
 EVIL = characters.EVERY_EVIL
 MINIONS = list(dict.fromkeys(m for s in characters.SCRIPTS.values() for m in s.minions))
 SCRIPT_NAMES = {k: s.name for k, s in characters.SCRIPTS.items()}
@@ -363,7 +364,7 @@ def head_to_head(games_root):
     return dict(h)
 
 
-def script_ratings(path=ROOT / 'docs/plans/h1-ratings.json'):
+def script_ratings(path=ROOT / 'results/ratings.json'):
     """The fit over several scripts in the shape the leaderboard reads, or None before there is one."""
     if not path.exists():
         return None
@@ -438,7 +439,7 @@ def build(games_root=ROOT / 'games', out=SITE / 'dist', src=SITE / 'src', conten
     render_pages(src, out, config)
 
     # Ratings, model names, head-to-head counts, blog-figure series.
-    ratings = json.loads((ROOT / 'docs/plans/f2-ratings.json').read_text())
+    ratings = json.loads((ROOT / 'results/first-study.json').read_text())
     ratings['names'] = {k: v[0] for k, v in MODELS.items()}
     ratings['names'][MIXED_ID] = 'Opus 5.5 + GPT-5.6 Sol'
     ratings['labs'] = {k: v[1] for k, v in MODELS.items()}
@@ -447,10 +448,10 @@ def build(games_root=ROOT / 'games', out=SITE / 'dist', src=SITE / 'src', conten
         ratings['scripts'] = {**scripts, 'names': ratings['names'], 'labs': ratings['labs']}
     (out / 'data' / 'ratings.json').write_text(json.dumps(ratings, separators=(',', ':')))
     charts = json.loads((content / 'charts.json').read_text())
-    tilt = ROOT / 'docs/charts/evil-tilt.json'
+    tilt = ROOT / 'docs/first-study/charts/evil-tilt.json'
     if tilt.exists():
         charts['evil_tilt'] = json.loads(tilt.read_text())
-    mixed = ROOT / 'docs/analysis/b2-mixed-rating.json'
+    mixed = ROOT / 'docs/first-study/findings/mixed-teams/b2-mixed-rating.json'
     if mixed.exists():
         m = json.loads(mixed.read_text())
         charts['mixed'] = {k: m[k] for k in ('combined', 'detection', 'deception', 'record_by_opponent', 'p_effect_negative')}

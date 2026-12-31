@@ -22,8 +22,8 @@ import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .characters import ABILITY, SCRIPTS, kind
-from .render import render
+from .engine.characters import ABILITY, SCRIPTS, kind
+from .engine.render import render
 
 ROOT = Path(__file__).resolve().parent.parent
 UI = Path(__file__).with_name('grimoire_ui')

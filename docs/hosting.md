@@ -2,8 +2,8 @@
 
 `python -m clocktower play` is one Python process (stdlib HTTP server, no other dependencies beyond the
 package) that hosts many tables at once. People open the home page, open a table, share its link, and play
-10–12-player games (on any script in `characters.SCRIPTS`) with friends and AI seats. Code: `clocktower/web.py` (API, limits, storage),
-`clocktower/table/` (the page). Tests: `tests/test_web.py`.
+10–12-player games (on any script in `characters.SCRIPTS`) with friends and AI seats. Code: `clocktower/play/` (`server.py`, `table.py`, `store.py`, `settings.py`, and
+the page in `page/`). Tests: `tests/test_web.py`.
 
 ## What it keeps, and where
 
@@ -19,7 +19,7 @@ Everything lives under `PLAY_DATA_DIR` (mount a persistent volume there):
   people answer that day's turns again. Pages reconnect by themselves.
 - **Own-key games** pause at a restart (the key was only in memory). The host sees "paste your key again" and a
   Resume button.
-- **Storage layer:** `web.Store` has five methods (`save_table`, `load_tables`, `delete_table`, `add_spend`,
+- **Storage layer:** `play/store.py`'s `Store` has five methods (`save_table`, `load_tables`, `delete_table`, `add_spend`,
   `spent`). A Postgres version is the same class with `psycopg` and `%s` placeholders.
 - **Disk:** a game's logs are 1–5 MB. Finished tables and their logs are deleted after `PLAY_KEEP_DAYS`.
 - **One instance only:** games run inside the process. Never scale to two machines or instances.
@@ -77,7 +77,7 @@ and pages are served with a strict Content-Security-Policy (scripts from the ser
 | `ANTHROPIC_API_KEY` (+ `ANTHROPIC_WORKSPACE_ID`) | no | used by local benchmark runs; hosted Claude seats require the player's own key |
 | `PLAY_DATA_DIR` | yes | persistent directory (Docker image: `/data`) |
 | `PLAY_PUBLIC_URL` | yes | `https://play.clocktowerbench.com`: invite links, and the origin allowed to post |
-| `PLAY_PROXY_HOPS` | yes behind a proxy | `1` on Render and Fly (client IP = last `X-Forwarded-For` hop); `0` = socket address |
+| `PLAY_PROXY_HOPS` | yes behind a proxy | `1` on Fly (client IP = last `X-Forwarded-For` hop); `0` = socket address |
 | `PLAY_IP_HEADER` | yes on Fly | `Fly-Client-IP`: read the client IP from this header the proxy sets, ahead of `X-Forwarded-For` (Fly's edge can add its own address there, so every visitor behind one edge would share a rate limit) |
 | `PLAY_ALLOWED_ORIGINS` | no | extra origins allowed to post (comma-separated) |
 | `PLAY_FREE_MODELS` | no | default `gpt-6.1-sol`; only models with verified request cost bounds can use the house key (currently GPT-6.1 Sol) |
@@ -88,7 +88,7 @@ and pages are served with a strict Content-Security-Policy (scripts from the ser
 | `PLAY_BYO_GAME_BUDGET` | no | USD per own-key game, default 50 |
 | `PLAY_MAX_GAMES`, `PLAY_TABLES_PER_HOUR`, `PLAY_IDLE_MINUTES` | no | limits above |
 | `PLAY_KEEP_DAYS` | no | days to keep finished tables and their logs, default 14 (0 = forever) |
-| `PLAY_EFFORT` | no | the AI seats' reasoning effort at a new table: `low` (default), `medium` or `high` (the benchmark's). The host can change it per table in the lobby ("AI thinking"); `python -m clocktower play --effort X` overrides the default |
+| `PLAY_EFFORT` | no | the AI seats' reasoning effort at a new table: `low` (default), `medium` or `high`. The host can change it per table in the lobby ("AI thinking"); `python -m clocktower play --effort X` overrides the default |
 | `PLAY_PROBES` | no | `0` (default): no belief survey. `1`: AI seats also answer the eval's belief survey each day (about +15% calls, sent alongside the game's own), shown at the reveal as "what the AIs believed" |
 | `PORT` | set by the host | port to listen on |
 
@@ -99,18 +99,18 @@ each taken by five groups one after another, then an open conversation in the to
 for every nomination one call to all, the defense, more open conversation and the votes, one seat at a time. That is about 100 waits
 on day 1 with three nominations at a table of 10.
 
-- **AI thinking** (`PLAY_EFFORT`, or per table in the lobby) is the main lever: `low` by default. At `high`
-  (the benchmark's setting, which the lobby's ratings were measured at) a day against GPT-6.1 Sol took about an
+- **AI thinking** (`PLAY_EFFORT`, or per table in the lobby) is the main lever: `low` by default, as in the current rated games. At `high`
+  (which the lobby's ratings, from the first study, were measured at) a day against GPT-6.1 Sol took about an
   hour on the public table.
 - **Belief probes** are off by default (`PLAY_PROBES`). They never held a turn up, but each day they sent nine
   more full-context requests on the same key at the same moment as the game's own, and the day's checkpoint
   waits for them.
 - To see where a slow game's time went: each line of its `calls.jsonl` has `latency` (seconds), `attempt`,
-  `stop` (`max_tokens` = the turn hit the 8K ceiling and was retried) and `effort`.
+  `stop` (`max_tokens` = the turn hit the output ceiling and was retried) and `effort`.
 
 The page shows how many players the table is waiting on (counts only: which seats are people stays secret).
 
-## Deploy on Fly.io (recommended: cheap, volumes, one machine)
+## Deploy on Fly.io
 
 ```sh
 fly auth login
@@ -125,18 +125,6 @@ curl https://play.clocktowerbench.com/healthz                  # {"ok": true, "g
 
 Keep one machine (`fly scale count 1`) and auto-stop off (fly.toml does both). A deploy stops the machine for
 a few seconds; running games resume from their last dusk.
-
-## Deploy on Render
-
-`render.yaml` is a Blueprint (Docker runtime, a 5 GB disk at `/data`, one instance, health check `/healthz`,
-the custom domain). A disk needs a paid instance (Starter, ~$7/month); the free plan has none and sleeps.
-
-1. Render → New → Blueprint → this repo (branch `main`). Enter `OPENAI_API_KEY` when asked (leave
-   `ANTHROPIC_API_KEY` empty unless a Claude model is free).
-2. Settings → Custom Domains: `play.clocktowerbench.com`; add the CNAME it shows at your DNS provider.
-3. Check `https://play.clocktowerbench.com/healthz`.
-
-The old free-tier service (`clocktower-ogul.onrender.com`) can be deleted once this one runs.
 
 ## Run it anywhere else
 

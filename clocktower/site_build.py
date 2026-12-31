@@ -18,7 +18,7 @@ from . import export
 from .store import REPO
 
 LOG_FILES = ('events.jsonl', 'probes.jsonl')
-UNPROBED = tuple(export.seat_ratings.BATCHES)  # played with the belief probes off
+UNPROBED = tuple(export.ratings.BATCHES)  # played with the belief probes off
 
 
 def log_files(game):

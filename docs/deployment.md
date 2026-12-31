@@ -79,7 +79,7 @@ The job fails if startup or cleanup fails. It uses only Python's standard librar
 Run the same check locally:
 
 ```sh
-python -m clocktower.check_play --base-url https://play.clocktowerbench.com
+python -m clocktower.play.check --base-url https://play.clocktowerbench.com
 ```
 
 The check spends no model credits. It covers table creation, joining, configuration, game startup and

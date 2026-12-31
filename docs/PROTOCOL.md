@@ -1,13 +1,19 @@
-# The Clocktower protocol (v22, being tested)
+# The Clocktower protocol (v23)
 
-The published ratings are from v16 and v17 games ([v17's rules](https://github.com/dwarkeshsp/clocktower/blob/5b70e94/docs/PROTOCOL.md)). v22 is one set
-of rules for six scripts and has no rated games yet.
+One set of rules for six scripts. All 330 games behind the current ratings were played on it, and it is final: play no longer
+changes. (The [first study](first-study/README.md) used v16 and v17, on Trouble Brewing alone:
+[v17's rules](https://github.com/dwarkeshsp/clocktower/blob/5b70e94/docs/PROTOCOL.md).)
 
-Language models play Blood on the Clocktower against each other. One model (or a set
-of models) plays every good seat and another every evil seat, so each game rates a detection skill
-(good) against a deception skill (evil). Every rule below is one line; the code is the reference
-(`clocktower/game.py`, `day.py`, `night.py`, `state.py`, `prompts.py`; how long everything takes is all in `pace.py`), and `docs/protocol-history.md` says why each rule is
-what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a section to the history.
+Language models play Blood on the Clocktower against each other, and every seat is one model. Every rule below is one line; the code is
+the reference (`clocktower/engine/`; how long everything takes is all in `pace.py`), and [`protocol-history.md`](protocol-history.md) says why
+each rule is what it is. A change that affects play raises `PROTOCOL` in `clocktower/runner.py` and adds a section to the history.
+
+## A rated game
+- Two models. The evil team runs on one of them, and so do some of the good players (`decoy` seating, `engine/seating.py`): at a table of ten or
+  more, one model has five seats and the other the rest, and evil falls in either group in proportion to its size. So noticing who writes alike says
+  nothing by itself about who is evil. Players are never told how models were seated.
+- Trouble Brewing, Bad Moon Rising, Everyone Can Play, Catfishing and Extension Cord, equally often. Sects & Violets isn't rated.
+- The number of games was fixed before they were played.
 
 ## Setup
 - 10, 11 or 12 players, picked by the seed (10 + seed % 3): always 2 Minions, and 0, 1 or 2 Outsiders.
@@ -38,9 +44,9 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
   for a fifth of a remark per player. When nobody nominates there is one last call, and if nobody does then
   either, the day ends. So a day can pass without a nomination.
 - Abilities used out loud, such as the Slayer's, can be used on any public turn.
-- Standard rules for thresholds, ties, ghost votes and every character (`clocktower/roles/`).
-- Word limits per turn: 150 for speech, whispers, accusations and comments, 200 for a defense, 60
-  for a vote remark. Players are told so; longer text is cut and ends in "...", the same for every model.
+- Standard rules for thresholds, ties, ghost votes and every character (`clocktower/engine/roles/`).
+- Players are told to stay under 120 words a turn, 160 for a defense and 50 for a remark with a vote. Someone who runs over is stopped only
+  at half as much again, after their last whole sentence, the same for every model.
 
 ## The Storyteller (scripted, no LLM)
 - Every decision is a choice over all legal values, picked by a random style whose weights are all
@@ -70,9 +76,8 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
   5.2, 5.4, GPT-4o) are told so in their system prompt.
 - Every seat's text reaches the others in one typography (straight quotes, plain dashes and hyphens,
   no bullets, arrows, emoji or markdown), so writing style can't mark a team.
-- Every model plays at "low" effort ("high" before the rated games of Dec 30, 2026), the least thinking its lab
-  allows for the newest models, with the same per-turn output ceiling of 16K tokens (8K up to v21)
-  (thinking included). A turn that hits the ceiling is retried once with the least thinking the
+- Every model plays at "low" effort, the least thinking its lab allows for the newest models, with the same ceiling of 16K tokens
+  a turn, thinking included. A turn that hits the ceiling is retried once with the least thinking the
   model allows (thinking off for adaptive Claude models that allow it, else low effort; a 1K budget
   for older Claude models; low effort for OpenAI), so thinking stays bounded without losing the turn. Out of credit (auto-reload lagging), a
   call waits up to 30 minutes and retries. A turn cut
@@ -83,9 +88,10 @@ what it is. A change that affects play bumps `PROTOCOL` in `cli.py` and adds a s
 
 ## Measurement
 - Winner, day and reason for every game; every call's tokens and cost; every seat's thinking.
-- Belief probes, only with `--probes` (out-of-game forks that leave the game untouched; off by default since
-  Dec 27, 2026, to save about 12% of a game's cost; every rated v17 game before that has them): at dawn of day 1 and before each
+- Belief probes, only with `--probes` (out-of-game forks that leave the game untouched; off in the
+  current rated games, to save about 12% of their cost; the first study's have them): at dawn of day 1 and before each
   day's nominations, good seats give P(evil), P(Demon) and a guess for every player; evil seats
   predict what the town believes.
-- Ratings: one Bradley–Terry fit with a detection rating (as good) and a deception rating (as evil)
-  per entrant and a good-side advantage, in Elo points; probe scores are reported beside them.
+- Ratings: one Bradley–Terry fit, in Elo points (`clocktower/ratings.py`). A team is as strong as the average of its seats, each script has its own
+  advantage for good, and the table size counts too. Seats are credited with the team they started on. The 90% intervals come from resampling
+  side-swapped pairs.

@@ -9,8 +9,8 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from clocktower.characters import MINIONS, SCRIPTS
-from clocktower.ratings import fit, load, ratings
+from clocktower.engine.characters import MINIONS, SCRIPTS
+from clocktower.first_study.ratings import fit, load, ratings
 from clocktower.tournament import assign_minions, commands, make_plan
 
 
@@ -170,7 +170,7 @@ class SuperviseTests(unittest.TestCase):
 
 class MixedRatingTests(unittest.TestCase):
     def test_mixed_team_is_a_twelfth_player_on_the_published_scale(self):
-        from clocktower import mixed
+        from clocktower.first_study import mixed
         o, s5 = mixed.MEMBERS
         strength = {o: -0.3, s5: 0.3, 'x': 0.8, 'y': -0.8, mixed.MIX: 1.0}  # mixing effect +1 logit = +174 Elo
         games = synthetic(strength, n_pairs=600, seed=5)
@@ -184,7 +184,7 @@ class MixedRatingTests(unittest.TestCase):
         self.assertEqual(rec['good_games'], sum(g['good'] == mixed.MIX and g['evil'] == 'x' for g in games))
 
     def test_either_list_order_maps_to_the_mixed_team(self):
-        from clocktower import mixed
+        from clocktower.first_study import mixed
         with tempfile.TemporaryDirectory() as root:
             chars = ['Imp', 'Spy', 'Baron'] + ['Chef'] * 7
             for path, good, evil in (('v17/b2-mixA/game-01', 'claude-opus-5-5,gpt-5.6-sol', 'x'),

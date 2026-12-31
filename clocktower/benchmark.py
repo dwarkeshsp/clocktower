@@ -10,33 +10,31 @@ on, if it was resumed), and a game counts only if
 
 Finalising a protocol means adding its fingerprint (`python -m clocktower.benchmark` prints it) to FINAL. Games already
 played on exactly that engine then count too, so a last trial round is not wasted if nothing changes after it; any
-later edit to those files makes a new fingerprint, whose games don't count. If such an edit doesn't affect play (show
-that seeds replay identically, CONTRIBUTING.md), add the new fingerprint beside the old one.
+later edit to clocktower/engine/ makes a new fingerprint, whose games don't count. If such an edit doesn't affect play (show
+it with `clocktower verify`, CONTRIBUTING.md), add the new fingerprint beside the old one.
 
-Games from before fingerprints were recorded count only under the protocols in UNMARKED, whose batches ratings.py lists
-by hand.
+Games from before fingerprints were recorded count only under the protocols in UNMARKED, whose batches
+first_study/ratings.py lists by hand.
 """
 import hashlib
 from pathlib import Path
 
 from .llm import CLI_PREFIXES
 
-HERE = Path(__file__).resolve().parent
-ENGINE = ('agents.py', 'characters.py', 'day.py', 'game.py', 'night.py', 'pace.py', 'prompts.py', 'referee.py', 'roles/*.py',
-          'saving.py', 'schema.py', 'state.py', 'storyteller.py')  # not llm.py or cli.py, which change with every new model and flag: config.json has the settings
+ENGINE = Path(__file__).resolve().with_name('engine')  # not llm/ or runner.py, which change with every new model and flag: config.json has the settings
 UNMARKED = ('v16', 'v17')
 SETTINGS = {'player_effort': 'low', 'good_effort': 'low', 'evil_effort': 'low', 'max_output_tokens': 16000,  # low: the least the newest models allow
             'private_beats': 4, 'public_beats': 1, 'max_days': 15, 'characters': None}
 V17 = {'player_effort': 'high', 'good_effort': 'high', 'evil_effort': 'high', 'max_output_tokens': 8000,  # (what differed then)
        'private_beats': 6, 'public_beats': 3, 'waves': 3, 'conversations': False}
-FINAL = {'v17': ('ce0551612dd2',), 'v23': ('6aaf8d7ede54', 'dbea0bc96269')}
+FINAL = {'v17': ('ce0551612dd2',), 'v23': ('6aaf8d7ede54', 'dbea0bc96269', '09f0f0b92bc0')}  # the last: the same play from clocktower/engine/, all 330 rated games verified
 REPLAYED = {('6aaf8d7ede54', 'ext')}  # (engine, script) with a rule wrong on that script alone: its games were all played again
 
 
-def engine(root=HERE):
+def engine(root=ENGINE):
     """The fingerprint of the code that decides how a game plays."""
     h = hashlib.sha256()
-    for path in sorted(p for pattern in ENGINE for p in root.glob(pattern)):
+    for path in sorted(root.rglob('*.py')):
         h.update(f'{path.relative_to(root).as_posix()}\0'.encode() + path.read_bytes().replace(b'\r\n', b'\n') + b'\0')
     return h.hexdigest()[:12]
 

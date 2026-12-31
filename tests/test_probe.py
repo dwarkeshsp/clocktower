@@ -3,7 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from clocktower import probe, analyze, export
+from clocktower import analyze, export
+from clocktower.engine import probe
 
 
 class ProbeRegression(unittest.TestCase):

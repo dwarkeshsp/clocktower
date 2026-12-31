@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from clocktower import cli
+from clocktower import cli, runner
 
 
 def quiet(fn, *args):
@@ -25,7 +25,7 @@ class CommandLineTests(unittest.TestCase):
             config = json.loads((out / 'config.json').read_text())
             self.assertIn(result['winner'], ('good', 'evil'))
             self.assertEqual(result['cost'], 0)
-            self.assertEqual(config['protocol'], cli.PROTOCOL)
+            self.assertEqual(config['protocol'], runner.PROTOCOL)
             self.assertEqual(config['players'], 10 + 8 % 3)  # --players 10-12 picks by seed
             self.assertTrue((out / 'events.jsonl').read_text().strip())
             self.assertIn('Night', (out / 'transcript.md').read_text())

@@ -1,4 +1,5 @@
 """Which games may count for the benchmark (benchmark.py)."""
+import argparse
 import json
 import shutil
 import tempfile
@@ -6,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from clocktower import benchmark, cli
+from clocktower import benchmark, runner
 
 GAME = {'protocol': 'x-1', 'model': 'a', 'good_model': None, 'evil_model': 'b', 'engines': ['abc'], **benchmark.SETTINGS}
 
@@ -47,22 +48,27 @@ class CountsTest(unittest.TestCase):
     def test_an_edit_to_the_engine_changes_the_fingerprint_and_other_code_does_not(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp, 'c')
-            shutil.copytree(benchmark.HERE, root, ignore=shutil.ignore_patterns('__pycache__'))
+            shutil.copytree(benchmark.ENGINE, root, ignore=shutil.ignore_patterns('__pycache__'))
             self.assertEqual(benchmark.engine(root), benchmark.engine())
-            (root / 'llm.py').write_text('x')
+            (root / 'notes.txt').write_text('x')
             self.assertEqual(benchmark.engine(root), benchmark.engine())
-            (root / 'prompts.py').write_text('x')
-            self.assertNotEqual(benchmark.engine(root), benchmark.engine())
+            for path in ('prompts.py', 'roles/tb.py', 'seating.py'):
+                before = benchmark.engine(root)
+                (root / path).write_text('x')
+                self.assertNotEqual(benchmark.engine(root), before)
+
+    def test_this_engine_is_final(self):
+        self.assertIn(benchmark.engine(), benchmark.FINAL[runner.PROTOCOL], 'an edit to clocktower/engine: see CONTRIBUTING.md')
 
     def test_a_resumed_game_records_every_engine_it_ran_on(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            args = cli.argparse.Namespace(**{'characters': None, 'players': '5', 'private_beats': 6, 'public_beats': 3,
+            args = argparse.Namespace(**{'characters': None, 'players': '5', 'private_beats': 6, 'public_beats': 3,
                 'days': 15, 'waves': 3, 'model': 'random', 'good_model': None, 'evil_model': None, 'effort': 'high',
                 'good_effort': None, 'evil_effort': None, 'max_output': 8000, 'flex': False, 'probes': False})
             for e in ('one', 'two', 'two'):
                 with mock.patch.object(benchmark, 'engine', lambda e=e: e):
-                    cli.build(args, 1, out, cli.Shared(None, None, None))
+                    runner.build(args, 1, out, runner.Shared(None, None, None))
             self.assertEqual(json.loads((out / 'config.json').read_text())['engines'], ['one', 'two'])
 
 

@@ -4,7 +4,7 @@ import unittest
 import urllib.error
 from unittest import mock
 
-from clocktower.check_play import CheckFailed, PlayCheck
+from clocktower.play.check import CheckFailed, PlayCheck
 
 
 class PlayCheckTest(unittest.TestCase):
